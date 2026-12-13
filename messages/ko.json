@@ -2005,7 +2005,25 @@
       "phoneNumberIdNotNumeric": "전화번호 ID는 숫자만 포함해야 합니다. 전화번호가 아닌, Meta → WhatsApp → API 설정에 표시된 숫자 ID를 복사하세요.",
       "wabaIdNotNumeric": "WhatsApp 비즈니스 계정 ID는 숫자만 포함해야 합니다. Meta → WhatsApp → API 설정에서 복사하세요.",
       "wabaSubscribed": "WhatsApp 비즈니스 계정이 이 앱에 구독되어 있어 수신 웹훅을 받을 수 있습니다.",
-      "wabaNotSubscribed": "WhatsApp 비즈니스 계정이 이 앱에 구독되어 있지 않아 Meta가 수신 웹훅을 전달하지 않습니다. 액세스 토큰을 다시 입력하고 저장해 구독하세요."
+      "wabaNotSubscribed": "WhatsApp 비즈니스 계정이 이 앱에 구독되어 있지 않아 Meta가 수신 웹훅을 전달하지 않습니다. 액세스 토큰을 다시 입력하고 저장해 구독하세요.",
+      "qrTitle": "QR 코드로 연결",
+      "qrDesc": "번호를 연결하는 가장 빠른 방법입니다. Meta 창에서 Facebook으로 로그인하고, 번호가 WhatsApp Business 앱에 있으면 휴대폰으로 QR 코드를 스캔하세요. ID나 토큰을 복사할 필요가 없습니다.",
+      "qrStep1": "버튼을 클릭하고 비즈니스를 관리하는 Facebook 계정으로 로그인하세요.",
+      "qrStep2": "WhatsApp Business 계정과 번호를 선택하거나, 이미 사용 중인 WhatsApp Business 앱을 연결하세요.",
+      "qrStep3": "Meta가 요청하면 해당 휴대폰으로 QR 코드를 스캔하세요. 번호는 휴대폰에서도 계속 작동합니다.",
+      "qrButton": "QR로 연결",
+      "qrConnecting": "Meta 응답 대기 중…",
+      "qrConnected": "WhatsApp 번호가 연결되었습니다",
+      "qrConnectedTo": "{name}에 연결됨",
+      "qrCoexistenceNote": "이 번호는 WhatsApp Business 앱에서도 계속 사용됩니다. 휴대폰에서 보낸 메시지도 여기에 표시됩니다.",
+      "qrCloudNote": "이제 이 번호는 이 CRM을 통해 메시지를 주고받습니다.",
+      "qrSyncRequested": "휴대폰의 연락처와 최근 대화를 가져오는 중입니다. 몇 분 정도 걸릴 수 있으니 WhatsApp Business를 열어 두세요.",
+      "qrPinNotice": "이 번호의 2단계 인증 PIN: {pin}. 지금 저장하세요. 다시 표시되지 않습니다.",
+      "qrSavedNotRegistered": "저장되었지만 번호를 아직 등록하지 못했습니다.",
+      "qrCancelled": "연결이 완료되기 전에 닫혔습니다. 다시 시도할 수 있습니다.",
+      "qrNoNumber": "전화번호 없이 Meta 절차가 끝났습니다. 다시 시도하여 번호를 선택하세요.",
+      "qrFailed": "번호를 연결하지 못했습니다. 다시 시도하세요.",
+      "qrFootnote": "Meta의 공식 가입 절차를 사용합니다. 자격 증명을 직접 붙여넣으려면 아래 양식을 사용하세요."
     },
     "sections": {
       "overview": "개요",
@@ -2988,7 +3006,10 @@
       "phoneCheckFailed": "전화번호 메타데이터 확인 실패: {message}",
       "wabaNoApps": "WABA에 구독된 앱이 없습니다. 설정을 다시 저장해 구독하세요.",
       "wabaCheckFailed": "WABA 구독 확인 실패: {message}",
-      "noWabaId": "등록된 WABA ID가 없습니다 — WABA ID 없이는 웹훅을 연결할 수 없습니다. 양식에 추가한 후 다시 저장하세요."
+      "noWabaId": "등록된 WABA ID가 없습니다 — WABA ID 없이는 웹훅을 연결할 수 없습니다. 양식에 추가한 후 다시 저장하세요.",
+      "embeddedSignupNotConfigured": "이 배포에는 QR 연결이 설정되어 있지 않습니다. META_APP_ID와 META_EMBEDDED_SIGNUP_CONFIG_ID를 설정하거나 수동 양식을 사용하세요.",
+      "embeddedSignupIncomplete": "Meta가 전화번호, WhatsApp 계정, 코드를 반환하지 않았습니다. 다시 연결해 보세요.",
+      "embeddedSignupExchangeFailed": "Meta가 가입 코드를 거부했습니다(30초 후 만료). 다시 연결해 보세요."
     },
     "media": {
       "idRequired": "미디어 ID는 필수입니다",

@@ -36,6 +36,11 @@ import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
+import {
+  handleCoexistenceWebhookChange,
+  isCoexistenceWebhookField,
+  type CoexistenceConfig,
+} from '@/lib/whatsapp/coexistence-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
 
 // The `after()` callback in POST runs within this route's max duration.
@@ -297,10 +302,11 @@ export async function POST(request: Request) {
   return NextResponse.json({ status: 'received' }, { status: 200 })
 }
 
-async function resolveAccountForPhoneNumber(
+async function resolveConfigForPhoneNumber(
   phoneNumberId: string | undefined,
-  signer: WebhookSigner
-): Promise<string | null> {
+  signer: WebhookSigner,
+  what: string
+): Promise<CoexistenceConfig | null> {
   if (!phoneNumberId) return null
   const { data, error } = await supabaseAdmin()
     .from('whatsapp_config')
@@ -308,18 +314,26 @@ async function resolveAccountForPhoneNumber(
     .eq('phone_number_id', phoneNumberId)
 
   if (error) {
-    console.error('Error resolving account for status update:', phoneNumberId, error)
+    console.error(`Error resolving account for ${what}:`, phoneNumberId, error)
     return null
   }
   if (!data || data.length !== 1) {
     console.error(
-      `Status update for phone_number_id ${phoneNumberId} matched ${data?.length ?? 0} configs; statuses skipped`
+      `${what} for phone_number_id ${phoneNumberId} matched ${data?.length ?? 0} configs; skipped`
     )
     return null
   }
   const config = data[0]
   if (!(await isSignedByAccountApp(supabaseAdmin(), config, signer))) return null
-  return config.account_id
+  return config
+}
+
+async function resolveAccountForPhoneNumber(
+  phoneNumberId: string | undefined,
+  signer: WebhookSigner
+): Promise<string | null> {
+  const config = await resolveConfigForPhoneNumber(phoneNumberId, signer, 'Status update')
+  return config?.account_id ?? null
 }
 
 function metaTimestampToIso(timestamp: string): string | null {
@@ -349,6 +363,24 @@ async function processWebhook(
             signer,
           },
           supabaseAdmin(),
+        )
+        continue
+      }
+
+      // Numbers shared with the WhatsApp Business app (coexistence):
+      // messages sent from the phone, the phone's chat history and its
+      // address book arrive on their own fields. See the handler for
+      // why none of them triggers flows, automations or the AI.
+      if (isCoexistenceWebhookField(change.field)) {
+        await handleCoexistenceWebhookChange(
+          { field: change.field, value: change.value as unknown },
+          {
+            admin: supabaseAdmin(),
+            resolveConfig: (phoneNumberId) =>
+              resolveConfigForPhoneNumber(phoneNumberId, signer, change.field),
+            findOrCreateContact,
+            findOrCreateConversation,
+          }
         )
         continue
       }

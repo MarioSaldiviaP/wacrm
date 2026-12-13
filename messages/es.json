@@ -2005,7 +2005,25 @@
       "phoneNumberIdNotNumeric": "El Phone Number ID debe contener solo dígitos. Copia el id numérico desde Meta → WhatsApp → Configuración de la API, no el número de teléfono en sí.",
       "wabaIdNotNumeric": "El ID de la cuenta de WhatsApp Business debe contener solo dígitos. Cópialo desde Meta → WhatsApp → Configuración de la API.",
       "wabaSubscribed": "La cuenta de WhatsApp Business está suscrita a esta app: los webhooks entrantes pueden entregarse.",
-      "wabaNotSubscribed": "La cuenta de WhatsApp Business no está suscrita a esta app, así que Meta no entregará webhooks entrantes. Vuelve a ingresar el token de acceso y guarda de nuevo para suscribirla."
+      "wabaNotSubscribed": "La cuenta de WhatsApp Business no está suscrita a esta app, así que Meta no entregará webhooks entrantes. Vuelve a ingresar el token de acceso y guarda de nuevo para suscribirla.",
+      "qrTitle": "Conectar con código QR",
+      "qrDesc": "La forma más rápida de vincular un número: inicias sesión con Facebook en la ventana de Meta y, si el número está en la app WhatsApp Business, escaneas un código QR desde el teléfono. Sin copiar identificadores ni tokens.",
+      "qrStep1": "Haz clic en el botón e inicia sesión con la cuenta de Facebook que administra el negocio.",
+      "qrStep2": "Elige la cuenta de WhatsApp Business y el número, o conecta la app WhatsApp Business que ya usas.",
+      "qrStep3": "Escanea el código QR con ese teléfono cuando Meta lo pida. El número sigue funcionando en el teléfono.",
+      "qrButton": "Conectar con QR",
+      "qrConnecting": "Esperando a Meta…",
+      "qrConnected": "Número de WhatsApp conectado",
+      "qrConnectedTo": "Conectado a {name}",
+      "qrCoexistenceNote": "Este número sigue activo en la app WhatsApp Business. Los mensajes que envíes desde el teléfono también aparecen aquí.",
+      "qrCloudNote": "Este número ahora envía y recibe desde este CRM.",
+      "qrSyncRequested": "Se están importando los contactos y los chats recientes del teléfono. Puede tardar unos minutos; mantén WhatsApp Business abierto.",
+      "qrPinNotice": "PIN de verificación en dos pasos de este número: {pin}. Guárdalo ahora, no se vuelve a mostrar.",
+      "qrSavedNotRegistered": "Se guardó, pero el número todavía no se pudo registrar.",
+      "qrCancelled": "La conexión se cerró antes de terminar. Puedes intentarlo de nuevo.",
+      "qrNoNumber": "Meta terminó sin un número de teléfono. Inténtalo de nuevo y elige un número.",
+      "qrFailed": "No se pudo conectar el número. Inténtalo de nuevo.",
+      "qrFootnote": "Usa el registro oficial de Meta. ¿Prefieres pegar las credenciales? Usa el formulario de abajo."
     },
     "sections": {
       "overview": "Resumen",
@@ -2988,7 +3006,10 @@
       "phoneCheckFailed": "Falló la verificación de los datos del número: {message}",
       "wabaNoApps": "La WABA no tiene apps suscritas. Vuelve a guardar la configuración para suscribirla.",
       "wabaCheckFailed": "Falló la verificación de la suscripción de la WABA: {message}",
-      "noWabaId": "No hay ningún WABA ID registrado; los webhooks no se pueden conectar sin él. Agrégalo en el formulario y vuelve a guardar."
+      "noWabaId": "No hay ningún WABA ID registrado; los webhooks no se pueden conectar sin él. Agrégalo en el formulario y vuelve a guardar.",
+      "embeddedSignupNotConfigured": "La conexión por QR no está configurada en esta instalación. Define META_APP_ID y META_EMBEDDED_SIGNUP_CONFIG_ID, o usa el formulario manual.",
+      "embeddedSignupIncomplete": "Meta no devolvió el número, la cuenta de WhatsApp y el código. Intenta conectar de nuevo.",
+      "embeddedSignupExchangeFailed": "Meta rechazó el código de registro (vence a los 30 segundos). Intenta conectar de nuevo."
     },
     "media": {
       "idRequired": "El ID del archivo multimedia es obligatorio",

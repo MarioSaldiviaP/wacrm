@@ -2023,6 +2023,7 @@
       "qrCancelled": "A conexão foi fechada antes de terminar. Você pode tentar de novo.",
       "qrNoNumber": "A Meta terminou sem um número de telefone. Tente de novo e escolha um número.",
       "qrFailed": "Não foi possível conectar o número. Tente de novo.",
+      "qrSdkBlocked": "Não foi possível carregar o login do Facebook. Desative o bloqueador de anúncios nesta página ou use o formulário abaixo.",
       "qrFootnote": "Usa o cadastro oficial da Meta. Prefere colar as credenciais? Use o formulário abaixo."
     },
     "sections": {
@@ -2112,6 +2113,10 @@
         "dark": "escuro"
       },
       "themes": {
+        "wsp": {
+          "name": "WSP Commerce",
+          "tagline": "O tema da marca: verde, menta e grafite."
+        },
         "violet": {
           "name": "Violeta",
           "tagline": "O padrão — transmite confiança com um toque descontraído."

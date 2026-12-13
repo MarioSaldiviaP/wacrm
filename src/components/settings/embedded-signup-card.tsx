@@ -82,6 +82,9 @@ export function EmbeddedSignupCard({
 
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [sdkReady, setSdkReady] = useState(false);
+  // The SDK script never arrived: an ad blocker or a network policy is
+  // holding back connect.facebook.net. Say so instead of spinning.
+  const [sdkBlocked, setSdkBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ConnectResult | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -135,6 +138,11 @@ export function EmbeddedSignupCard({
       script.defer = true;
       script.crossOrigin = 'anonymous';
       script.src = `https://connect.facebook.net/${SDK_LOCALES[locale] ?? 'en_US'}/sdk.js`;
+      script.onerror = () => {
+        // Drop the tag so a later visit to this page can try again.
+        script.remove();
+        setSdkBlocked(true);
+      };
       document.body.appendChild(script);
     }
   }, [config, locale]);
@@ -262,13 +270,17 @@ export function EmbeddedSignupCard({
         </ol>
 
         <Button onClick={launch} disabled={busy || !sdkReady}>
-          {busy || !sdkReady ? (
+          {busy || (!sdkReady && !sdkBlocked) ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
             <QrCode className="size-4" />
           )}
           {busy ? t('qrConnecting') : t('qrButton')}
         </Button>
+
+        {sdkBlocked && !sdkReady && (
+          <p className="text-sm text-status-warning">{t('qrSdkBlocked')}</p>
+        )}
 
         {failure && !busy && (
           <Alert className="bg-red-950/30 border-red-700/50">

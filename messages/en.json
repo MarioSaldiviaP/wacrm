@@ -2023,6 +2023,7 @@
       "qrCancelled": "The connection was closed before it finished. You can try again.",
       "qrNoNumber": "Meta finished without a phone number. Try again and pick a number.",
       "qrFailed": "The number could not be connected. Try again.",
+      "qrSdkBlocked": "Facebook's sign-in script could not load. Turn off your ad blocker for this page, or use the form below.",
       "qrFootnote": "Uses Meta's official sign-up. Prefer to paste the credentials yourself? Use the form below."
     },
     "sections": {
@@ -2112,6 +2113,10 @@
         "dark": "dark"
       },
       "themes": {
+        "wsp": {
+          "name": "WSP Commerce",
+          "tagline": "The brand theme — green, mint and graphite."
+        },
         "violet": {
           "name": "Violet",
           "tagline": "The default — confident, slightly playful."

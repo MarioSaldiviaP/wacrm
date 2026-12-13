@@ -14,6 +14,22 @@
 export type ColorUtility = "bg" | "stroke" | "fill" | "text"
 
 export const chartColors = {
+  // Local addition (not in upstream Tremor): series that follow the
+  // active accent theme through --chart-1 / --chart-2 in globals.css,
+  // instead of a fixed Tailwind hue. Used by the dashboard charts so
+  // they stay on-brand in every theme and mode.
+  accent: {
+    bg: "bg-chart-1",
+    stroke: "stroke-chart-1",
+    fill: "fill-chart-1",
+    text: "text-chart-1",
+  },
+  accent2: {
+    bg: "bg-chart-2",
+    stroke: "stroke-chart-2",
+    fill: "fill-chart-2",
+    text: "text-chart-2",
+  },
   blue: {
     bg: "bg-blue-500",
     stroke: "stroke-blue-500",

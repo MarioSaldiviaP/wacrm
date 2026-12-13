@@ -452,6 +452,50 @@ describe('inbound webhook: idempotent insert (#367)', () => {
     expect(h.dispatchWebhookEvent).toHaveBeenCalledTimes(1)
   })
 
+  it('tells the AI dispatcher which messages of a batched burst are not the last', async () => {
+    // Meta batches under load: three messages in one delivery, two from
+    // the same sender. Each is stored and offered to the dispatcher in
+    // turn; only the sender's last one is the one to answer from.
+    const burst = [
+      { ...TEXT_MESSAGE, id: 'wamid.B1', text: { body: 'hola' } },
+      { ...TEXT_MESSAGE, id: 'wamid.B2', from: '15559990000', text: { body: 'buenas' } },
+      { ...TEXT_MESSAGE, id: 'wamid.B3', text: { body: 'quiero info' } },
+    ]
+    const body = {
+      entry: [
+        {
+          changes: [
+            {
+              field: 'messages',
+              value: {
+                metadata: { phone_number_id: 'pn-1' },
+                contacts: LEGACY_CONTACTS,
+                messages: burst,
+              },
+            },
+          ],
+        },
+      ],
+    }
+    await POST(signedPost(JSON.stringify(body)))
+    for (const cb of h.state.afterCallbacks) await cb()
+
+    const flags = Object.fromEntries(
+      h.dispatchInboundToAiReply.mock.calls.map((call) => {
+        const args = call[0] as {
+          inboundMessageId: string
+          supersededInBatch: boolean
+        }
+        return [args.inboundMessageId, args.supersededInBatch]
+      }),
+    )
+    expect(flags).toEqual({
+      'wamid.B1': true,
+      'wamid.B2': false,
+      'wamid.B3': false,
+    })
+  })
+
   it('a replayed delivery is a no-op: no unread bump, no fan-out', async () => {
     // Upsert hits the unique index and returns no row.
     h.state.messageUpsertResult = []
@@ -549,9 +593,15 @@ describe('inbound webhook: template quick-reply buttons (#478)', () => {
       (call) => (call[0] as { triggerType: string }).triggerType,
     )
     expect(triggers).toContain('interactive_reply')
-    // The AI auto-reply must stay out of it — a button tap is not a
-    // free-text question.
-    expect(h.dispatchInboundToAiReply).not.toHaveBeenCalled()
+    // No flow or waiting automation claimed the tap, so it is offered
+    // to the AI dispatcher flagged as a tap: the plain bot ignores those
+    // (a tap is not a free-text question), the sales agent answers them.
+    expect(h.dispatchInboundToAiReply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        inboundMessageId: 'wamid.BTN1',
+        isInteractiveReply: true,
+      }),
+    )
   })
 
   it('falls back to the label when the template button carries no payload', async () => {

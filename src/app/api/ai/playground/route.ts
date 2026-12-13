@@ -7,12 +7,47 @@ import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
 import { AiError, type ChatMessage } from '@/lib/ai/types'
+import { aiRequestTimeoutMs } from '@/lib/ai/defaults'
+import { AGENT_DEFAULTS } from '@/lib/ai/agent/defaults'
+import { chatToAgentMessages } from '@/lib/ai/agent/context'
+import { createSimExecutor } from '@/lib/ai/agent/execute'
+import { buildAgentSystem, runAgentTurn } from '@/lib/ai/agent/run'
+import {
+  buildAgentState,
+  isAgentToolName,
+  type AgentAction,
+} from '@/lib/ai/agent/tools'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
 
+// A sales-agent turn can take several model round-trips (one per tool
+// call); give it the same headroom the webhook has.
+export const maxDuration = 60
+
 // Keep the tested transcript bounded, mirroring the live context window.
 const MAX_TURNS = 20
+
+// Sales-agent mode reads a longer window live; mirror that too.
+const MAX_AGENT_TURNS = 30
+// Actions the client may echo back as "already done in this chat".
+const MAX_AGENT_ACTIONS = 60
+
+/** The client-held action log, validated — it shapes the system prompt. */
+function parseActions(raw: unknown): AgentAction[] {
+  if (!Array.isArray(raw)) return []
+  const out: AgentAction[] = []
+  for (const item of raw.slice(-MAX_AGENT_ACTIONS)) {
+    if (!item || typeof item !== 'object') continue
+    const { tool, detail } = item as { tool?: unknown; detail?: unknown }
+    if (!isAgentToolName(tool)) continue
+    out.push({
+      tool,
+      detail: typeof detail === 'string' ? detail.slice(0, 300) : '',
+    })
+  }
+  return out
+}
 
 /**
  * POST /api/ai/playground  (agent+)
@@ -37,17 +72,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: t('ai.messagesRequired') }, { status: 400 })
     }
 
-    const messages: ChatMessage[] = rawMessages
-      .filter(
-        (m: unknown): m is ChatMessage =>
-          !!m &&
-          typeof m === 'object' &&
-          ((m as ChatMessage).role === 'user' ||
-            (m as ChatMessage).role === 'assistant') &&
-          typeof (m as ChatMessage).content === 'string' &&
-          (m as ChatMessage).content.trim().length > 0,
-      )
-      .slice(-MAX_TURNS)
+    const allMessages: ChatMessage[] = rawMessages.filter(
+      (m: unknown): m is ChatMessage =>
+        !!m &&
+        typeof m === 'object' &&
+        ((m as ChatMessage).role === 'user' ||
+          (m as ChatMessage).role === 'assistant') &&
+        typeof (m as ChatMessage).content === 'string' &&
+        (m as ChatMessage).content.trim().length > 0,
+    )
+    const messages = allMessages.slice(-MAX_TURNS)
 
     if (messages.length === 0) {
       return NextResponse.json(
@@ -81,6 +115,38 @@ export async function POST(request: Request) {
       config,
       latestUserMessage(messages),
     )
+
+    // Sales-agent mode: the same loop the webhook runs, as a dry run.
+    // The tools answer the model as they would live but write nothing;
+    // what they would have done comes back in `actions` so the tester
+    // sees it, and the client echoes the running list on the next turn
+    // (this route is stateless) to keep "already done" accurate.
+    if (config.agentMode && config.provider === 'anthropic') {
+      const done = parseActions(body?.actions)
+      const taken: AgentAction[] = [...done]
+      const result = await runAgentTurn({
+        apiKey: config.apiKey,
+        model: config.model,
+        system: buildAgentSystem({
+          userPrompt: config.systemPrompt,
+          knowledge,
+          state: buildAgentState(done),
+          timezone: config.agentTimezone || AGENT_DEFAULTS.timezone,
+        }),
+        messages: chatToAgentMessages(allMessages.slice(-MAX_AGENT_TURNS)),
+        timeoutMs: aiRequestTimeoutMs(),
+        executeTool: createSimExecutor(taken),
+      })
+      return NextResponse.json({
+        reply: result.reply,
+        handoff: false,
+        agent: true,
+        silent: result.silent,
+        problem: result.problem,
+        actions: taken.slice(done.length),
+      })
+    }
+
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',

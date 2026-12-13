@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Sparkles, CheckCircle2, Trash2, Eye, EyeOff } from 'lucide-react';
+import { Loader2, Sparkles, CheckCircle2, Trash2, Eye, EyeOff, Handshake } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { canEditSettings } from '@/lib/auth/roles';
 import { Button } from '@/components/ui/button';
@@ -32,12 +32,20 @@ import type { AccountMember } from '@/types';
 import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
 import { useTranslations } from 'next-intl';
 import { invalidateAiAccountStatus } from '@/lib/ai/account-status-cache';
+import { AGENT_DEFAULTS } from '@/lib/ai/agent/defaults';
+import { createClient } from '@/lib/supabase/client';
 
 const MASKED_KEY = '••••••••••••••••';
 
 // Radix Select can't use an empty-string item value, so the "leave
 // unassigned" choice gets a sentinel that maps to null in the payload.
 const HANDOFF_QUEUE = '__queue__';
+// Same trick for "let the agent create its own sales pipeline".
+const PIPELINE_AUTO = '__auto__';
+
+/** A sales script is long; give it room once agent mode is on. */
+const PROMPT_ROWS = 5;
+const AGENT_PROMPT_ROWS = 16;
 
 const PROVIDER_LABEL: Record<Exclude<AiProvider, 'openai_compatible'>, string> = {
   openai: 'OpenAI',
@@ -50,7 +58,13 @@ const KEY_PLACEHOLDER: Record<AiProvider, string> = {
   openai_compatible: 'your-api-key',
 };
 
-export function AiConfig() {
+interface AiConfigProps {
+  /** Called after a successful save with what the page around the form
+   *  needs to know (the Agents page shows an extra tab in agent mode). */
+  onSaved?: (saved: { agentMode: boolean }) => void;
+}
+
+export function AiConfig({ onSaved }: AiConfigProps = {}) {
   const { accountId, accountRole, profileLoading } = useAuth();
   const canEdit = accountRole ? canEditSettings(accountRole) : false;
   const t = useTranslations('Settings.aiConfig');
@@ -78,6 +92,20 @@ export function AiConfig() {
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
   const [members, setMembers] = useState<AccountMember[]>([]);
+  // Sales-agent mode (Anthropic only).
+  const [agentMode, setAgentMode] = useState(false);
+  const [agentDebounce, setAgentDebounce] = useState<number>(
+    AGENT_DEFAULTS.debounceSeconds,
+  );
+  const [agentPauseHours, setAgentPauseHours] = useState<number>(
+    AGENT_DEFAULTS.humanPauseHours,
+  );
+  // Empty string = let the agent create / reuse its own pipeline.
+  const [agentPipelineId, setAgentPipelineId] = useState('');
+  const [agentTimezone, setAgentTimezone] = useState<string>(
+    AGENT_DEFAULTS.timezone,
+  );
+  const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([]);
 
   // Guard keyed on the account (not a bare boolean) so an in-place
   // account switch — ownership transfer, multi-account membership —
@@ -104,6 +132,15 @@ export function AiConfig() {
         setAutoReplyEnabled(data.auto_reply_enabled);
         setMaxPerConversation(data.auto_reply_max_per_conversation ?? 3);
         setHandoffAgentId(data.handoff_agent_id ?? '');
+        setAgentMode(data.agent_mode === true);
+        setAgentDebounce(
+          data.agent_debounce_seconds ?? AGENT_DEFAULTS.debounceSeconds,
+        );
+        setAgentPauseHours(
+          data.agent_human_pause_hours ?? AGENT_DEFAULTS.humanPauseHours,
+        );
+        setAgentPipelineId(data.agent_pipeline_id ?? '');
+        setAgentTimezone(data.agent_timezone || AGENT_DEFAULTS.timezone);
         setHasStoredKey(Boolean(data.has_key));
         setApiKey(data.has_key ? MASKED_KEY : '');
         setKeyEdited(false);
@@ -126,6 +163,13 @@ export function AiConfig() {
     // older deployment without the endpoint the picker just shows the
     // queue option.
     void fetchAccountMembers().then(setMembers);
+    // Pipelines populate the "file deals in" picker. Best-effort — with
+    // none loaded the picker just offers the automatic one.
+    void createClient()
+      .from('pipelines')
+      .select('id, name')
+      .order('created_at', { ascending: true })
+      .then(({ data }) => setPipelines(data ?? []));
   }, [accountId, fetchConfig]);
 
   // Swap the model default when the provider changes, unless the user
@@ -138,6 +182,8 @@ export function AiConfig() {
       model === AI_PROVIDER_DEFAULT_MODEL.openai_compatible ||
       model.trim() === '';
     if (isDefaultModel) setModel(next === 'openai_compatible' ? '' : AI_PROVIDER_DEFAULT_MODEL[next]);
+    // Agent mode needs tool use, which only the Anthropic path has.
+    if (next !== 'anthropic') setAgentMode(false);
   };
 
   const keyPayload = () => (keyEdited ? apiKey.trim() : undefined);
@@ -157,6 +203,11 @@ export function AiConfig() {
     auto_reply_enabled: autoReplyEnabled,
     auto_reply_max_per_conversation: maxPerConversation,
     handoff_agent_id: handoffAgentId || null,
+    agent_mode: provider === 'anthropic' && agentMode,
+    agent_debounce_seconds: agentDebounce,
+    agent_human_pause_hours: agentPauseHours,
+    agent_pipeline_id: agentPipelineId || null,
+    agent_timezone: agentTimezone.trim() || AGENT_DEFAULTS.timezone,
   });
 
   const handleTest = async () => {
@@ -206,6 +257,7 @@ export function AiConfig() {
       if (res.ok) {
         invalidateAiAccountStatus();
         toast.success(t('saveSuccess'));
+        onSaved?.({ agentMode: provider === 'anthropic' && agentMode });
         await fetchConfig();
       } else {
         toast.error(data.error ?? t('saveFailed'));
@@ -236,6 +288,8 @@ export function AiConfig() {
         setAutoReplyEnabled(false);
         setSystemPrompt('');
         setHandoffAgentId('');
+        setAgentMode(false);
+        onSaved?.({ agentMode: false });
       } else {
         const data = await res.json();
         toast.error(data.error ?? t('removeFailed'));
@@ -257,6 +311,7 @@ export function AiConfig() {
   }
 
   const disabled = !canEdit || saving;
+  const agentOn = provider === 'anthropic' && agentMode;
 
   return (
     <div>
@@ -431,9 +486,14 @@ export function AiConfig() {
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
                 placeholder={t('promptPlaceholder')}
-                rows={5}
+                rows={agentOn ? AGENT_PROMPT_ROWS : PROMPT_ROWS}
                 disabled={disabled}
               />
+              {agentOn && (
+                <p className="text-xs text-muted-foreground">
+                  {t('agent.scriptHint')}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
@@ -468,6 +528,9 @@ export function AiConfig() {
               />
             </div>
 
+            {/* The per-conversation cap belongs to the plain bot; the
+                sales agent holds a whole conversation. */}
+            {!agentOn && (
             <div className="flex items-center justify-between gap-4">
               <div>
                 <Label htmlFor="ai-max">{t('maxAutoReplies')}</Label>
@@ -490,11 +553,14 @@ export function AiConfig() {
                 className="w-20"
               />
             </div>
+            )}
 
             <div className="space-y-2">
-              <Label htmlFor="ai-handoff">{t('handoffTo')}</Label>
+              <Label htmlFor="ai-handoff">
+                {agentOn ? t('agent.alertsTo') : t('handoffTo')}
+              </Label>
               <p className="text-xs text-muted-foreground">
-                {t('handoffToDesc')}
+                {agentOn ? t('agent.alertsToDesc') : t('handoffToDesc')}
               </p>
               <Select
                 value={handoffAgentId || HANDOFF_QUEUE}
@@ -508,7 +574,7 @@ export function AiConfig() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={HANDOFF_QUEUE}>
-                    {t('handoffQueue')}
+                    {agentOn ? t('agent.alertsToAdmins') : t('handoffQueue')}
                   </SelectItem>
                   {members.map((m) => (
                     <SelectItem key={m.user_id} value={m.user_id}>
@@ -518,6 +584,143 @@ export function AiConfig() {
                 </SelectContent>
               </Select>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Handshake className="h-4 w-4 text-primary" /> {t('agent.title')}
+            </CardTitle>
+            <CardDescription>{t('agent.description')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  {t('agent.enable')}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {provider === 'anthropic'
+                    ? t('agent.enableDesc')
+                    : t('agent.anthropicOnly')}
+                </p>
+              </div>
+              <Switch
+                checked={agentOn}
+                onCheckedChange={setAgentMode}
+                disabled={disabled || provider !== 'anthropic' || !autoReplyEnabled}
+              />
+            </div>
+
+            {agentOn && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="ai-agent-debounce">
+                      {t('agent.debounce')}
+                    </Label>
+                    <Input
+                      id="ai-agent-debounce"
+                      type="number"
+                      min={0}
+                      max={20}
+                      value={agentDebounce}
+                      onChange={(e) =>
+                        setAgentDebounce(
+                          Math.min(20, Math.max(0, Number(e.target.value) || 0)),
+                        )
+                      }
+                      disabled={disabled}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t('agent.debounceDesc')}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="ai-agent-pause">
+                      {t('agent.humanPause')}
+                    </Label>
+                    <Input
+                      id="ai-agent-pause"
+                      type="number"
+                      min={0}
+                      max={168}
+                      value={agentPauseHours}
+                      onChange={(e) =>
+                        setAgentPauseHours(
+                          Math.min(168, Math.max(0, Number(e.target.value) || 0)),
+                        )
+                      }
+                      disabled={disabled}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t('agent.humanPauseDesc')}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="ai-agent-pipeline">
+                      {t('agent.pipeline')}
+                    </Label>
+                    <Select
+                      value={agentPipelineId || PIPELINE_AUTO}
+                      onValueChange={(v) =>
+                        setAgentPipelineId(!v || v === PIPELINE_AUTO ? '' : v)
+                      }
+                      disabled={disabled}
+                    >
+                      <SelectTrigger id="ai-agent-pipeline">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={PIPELINE_AUTO}>
+                          {t('agent.pipelineAuto')}
+                        </SelectItem>
+                        {pipelines.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      {t('agent.pipelineDesc')}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="ai-agent-tz">{t('agent.timezone')}</Label>
+                    <Input
+                      id="ai-agent-tz"
+                      value={agentTimezone}
+                      onChange={(e) => setAgentTimezone(e.target.value)}
+                      placeholder={AGENT_DEFAULTS.timezone}
+                      disabled={disabled}
+                      autoComplete="off"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t('agent.timezoneDesc')}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-md border border-border bg-muted/40 p-3">
+                  <p className="text-sm font-medium text-foreground">
+                    {t('agent.actionsTitle')}
+                  </p>
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+                    <li>{t('agent.actionLead')}</li>
+                    <li>{t('agent.actionQualify')}</li>
+                    <li>{t('agent.actionDemo')}</li>
+                    <li>{t('agent.actionHandoff')}</li>
+                    <li>{t('agent.actionUnanswered')}</li>
+                    <li>{t('agent.actionOptOut')}</li>
+                  </ul>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
 

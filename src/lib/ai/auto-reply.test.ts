@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   engineSendText: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
+  dispatchInboundToSalesAgent: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -25,6 +26,9 @@ vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
+vi.mock('./agent/dispatch', () => ({
+  dispatchInboundToSalesAgent: h.dispatchInboundToSalesAgent,
+}))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
   loadAccountMetaCredentials: h.loadAccountMetaCredentials,
@@ -134,6 +138,96 @@ beforeEach(() => {
     accessToken: 'tok',
   })
   h.sendTypingIndicator.mockResolvedValue(undefined)
+  h.dispatchInboundToSalesAgent.mockReset()
+  h.dispatchInboundToSalesAgent.mockResolvedValue(undefined)
+})
+
+describe('dispatchInboundToAiReply — sales-agent mode', () => {
+  const agentConfig = () =>
+    aiConfig({ provider: 'anthropic', model: 'claude-test', agentMode: true })
+
+  it('hands the inbound to the sales agent instead of the plain bot', async () => {
+    h.loadAiConfig.mockResolvedValue(agentConfig())
+
+    await dispatchInboundToAiReply(ARGS)
+
+    expect(h.dispatchInboundToSalesAgent).toHaveBeenCalledTimes(1)
+    expect(h.dispatchInboundToSalesAgent.mock.calls[0][0]).toMatchObject({
+      accountId: 'acct-1',
+      conversationId: 'conv-1',
+      contactId: 'contact-1',
+      configOwnerUserId: 'user-1',
+      inboundMessageId: 'wamid.inbound-1',
+    })
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('offers the agent media and button taps too', async () => {
+    h.loadAiConfig.mockResolvedValue(agentConfig())
+    await dispatchInboundToAiReply({ ...ARGS, inboundHasText: false })
+    await dispatchInboundToAiReply({ ...ARGS, isInteractiveReply: true })
+    expect(h.dispatchInboundToSalesAgent).toHaveBeenCalledTimes(2)
+  })
+
+  it('skips a message that a later one in the same delivery supersedes', async () => {
+    h.loadAiConfig.mockResolvedValue(agentConfig())
+    await dispatchInboundToAiReply({ ...ARGS, supersededInBatch: true })
+    expect(h.dispatchInboundToSalesAgent).not.toHaveBeenCalled()
+  })
+
+  it('lends the agent the typing indicator', async () => {
+    h.loadAiConfig.mockResolvedValue(agentConfig())
+    await dispatchInboundToAiReply(ARGS)
+    await h.dispatchInboundToSalesAgent.mock.calls[0][0].showTyping()
+    expect(h.sendTypingIndicator).toHaveBeenCalledWith({
+      phoneNumberId: 'pn-1',
+      accessToken: 'tok',
+      messageId: 'wamid.inbound-1',
+    })
+  })
+
+  it('still yields to a deterministic auto-responder', async () => {
+    h.loadAiConfig.mockResolvedValue(agentConfig())
+    h.state.autoResponders = [{ id: 'auto-1' }]
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.dispatchInboundToSalesAgent).not.toHaveBeenCalled()
+  })
+
+  it('stays off when auto-reply is disabled for the account', async () => {
+    h.loadAiConfig.mockResolvedValue({ ...agentConfig(), autoReplyEnabled: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.dispatchInboundToSalesAgent).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the plain bot on a provider without tool use', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ provider: 'openai', agentMode: true }))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.dispatchInboundToSalesAgent).not.toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('never lets an agent failure reach the webhook', async () => {
+    h.loadAiConfig.mockResolvedValue(agentConfig())
+    h.dispatchInboundToSalesAgent.mockRejectedValue(new Error('provider down'))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(dispatchInboundToAiReply(ARGS)).resolves.toBeUndefined()
+    error.mockRestore()
+  })
+})
+
+describe('dispatchInboundToAiReply — the plain bot only answers words', () => {
+  it('ignores an inbound with no text', async () => {
+    await dispatchInboundToAiReply({ ...ARGS, inboundHasText: false })
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('ignores a button tap', async () => {
+    await dispatchInboundToAiReply({ ...ARGS, isInteractiveReply: true })
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
 })
 
 describe('dispatchInboundToAiReply — eligibility gates', () => {

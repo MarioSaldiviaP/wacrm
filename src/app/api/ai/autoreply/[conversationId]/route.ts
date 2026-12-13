@@ -84,6 +84,9 @@ export async function POST(request: Request, { params }: Params) {
       // a human choosing to re-engage the assistant.
       update.ai_reply_count = 0
       update.ai_handoff_summary = null
+      // Sales-agent mode: also lift the pause a teammate's own message
+      // put on the thread, or "Resume AI" would do nothing for hours.
+      update.ai_paused_until = null
     }
 
     const { error: upErr } = await supabase

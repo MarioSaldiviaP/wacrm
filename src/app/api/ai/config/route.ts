@@ -11,9 +11,20 @@ import { embedTexts } from '@/lib/ai/embeddings'
 import { AiError, type AiProvider } from '@/lib/ai/types'
 import { normalizeOpenAiCompatibleBaseUrl } from '@/lib/ai/providers/openai-compatible'
 import { canReuseStoredAiKey } from '@/lib/ai/stored-key'
+import { AGENT_DEFAULTS } from '@/lib/ai/agent/defaults'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
+
+/** True for a zone the runtime can format dates in. */
+function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
 
 function bad(message: string) {
   return NextResponse.json({ error: message }, { status: 400 })
@@ -35,7 +46,7 @@ export async function GET() {
       // `api_key` is selected only to derive `has_key` — it is stripped
       // out below and never returned to the client.
       .select(
-        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key',
+        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key, agent_mode, agent_debounce_seconds, agent_human_pause_hours, agent_pipeline_id, agent_timezone',
       )
       .eq('account_id', accountId)
       .maybeSingle()
@@ -120,6 +131,56 @@ export async function POST(request: Request) {
         .maybeSingle()
       if (!member) return bad(t('ai.handoffNotMember'))
       handoffAgentId = rawHandoff
+    }
+
+    // Sales-agent mode. Each field is only touched when the form sent
+    // it, so an older client (or a partial save) leaves the rest alone.
+    const agentPatch: Record<string, unknown> = {}
+    if ('agent_mode' in body) {
+      // Tool use is Anthropic-only; refuse rather than save a switch
+      // that would silently do nothing.
+      if (body.agent_mode === true && provider !== 'anthropic') {
+        return bad(t('ai.agentModeAnthropicOnly'))
+      }
+      agentPatch.agent_mode = body.agent_mode === true
+    }
+    if ('agent_debounce_seconds' in body) {
+      const n = Number(body.agent_debounce_seconds)
+      agentPatch.agent_debounce_seconds = Number.isFinite(n)
+        ? Math.min(20, Math.max(0, Math.floor(n)))
+        : AGENT_DEFAULTS.debounceSeconds
+    }
+    if ('agent_human_pause_hours' in body) {
+      const n = Number(body.agent_human_pause_hours)
+      agentPatch.agent_human_pause_hours = Number.isFinite(n)
+        ? Math.min(168, Math.max(0, Math.floor(n)))
+        : AGENT_DEFAULTS.humanPauseHours
+    }
+    if ('agent_timezone' in body) {
+      const tz =
+        typeof body.agent_timezone === 'string' ? body.agent_timezone.trim() : ''
+      if (tz && !isValidTimeZone(tz)) return bad(t('ai.agentTimezoneInvalid'))
+      agentPatch.agent_timezone = tz || AGENT_DEFAULTS.timezone
+    }
+    if ('agent_pipeline_id' in body) {
+      const rawPipeline =
+        typeof body.agent_pipeline_id === 'string'
+          ? body.agent_pipeline_id.trim()
+          : ''
+      if (rawPipeline) {
+        // Must be one of this account's pipelines — the agent files
+        // deals there under the service role, which RLS wouldn't stop.
+        const { data: pipeline } = await supabase
+          .from('pipelines')
+          .select('id')
+          .eq('account_id', accountId)
+          .eq('id', rawPipeline)
+          .maybeSingle()
+        if (!pipeline) return bad(t('ai.agentPipelineNotFound'))
+        agentPatch.agent_pipeline_id = rawPipeline
+      } else {
+        agentPatch.agent_pipeline_id = null
+      }
     }
 
     const rawKey = typeof body.api_key === 'string' ? body.api_key.trim() : ''
@@ -232,6 +293,10 @@ export async function POST(request: Request) {
       auto_reply_enabled: autoReplyEnabled,
       auto_reply_max_per_conversation: maxPer,
     }
+    Object.assign(shared, agentPatch)
+    // Switching away from Anthropic turns agent mode off with it, even
+    // when the form didn't mention the switch.
+    if (provider !== 'anthropic') shared.agent_mode = false
     // Only touch the handoff target when the form actually sent the field,
     // so a partial save (e.g. flipping a toggle) doesn't wipe it.
     if (handoffProvided) shared.handoff_agent_id = handoffAgentId

@@ -31,6 +31,19 @@ export interface AiConfig {
    *  knowledge base is embedded and semantic retrieval turns on; when
    *  null, retrieval falls back to lexical full-text search. */
   embeddingsApiKey: string | null
+  /** Sales-agent mode (Anthropic only): the bot keeps the conversation
+   *  going and acts on the CRM through tools instead of answering once
+   *  and handing off. Optional so configs built before migration 072 —
+   *  and the many test fixtures — read as "off". */
+  agentMode?: boolean
+  /** Seconds to wait for the customer to finish a burst of messages. */
+  agentDebounceSeconds?: number
+  /** Hours the agent stays quiet on a thread after a teammate writes. */
+  agentHumanPauseHours?: number
+  /** Pipeline the agent files deals in; null = the default one. */
+  agentPipelineId?: string | null
+  /** IANA time zone for the date line the model sees. */
+  agentTimezone?: string
 }
 
 /** A single conversation turn in the shape both providers accept. */

@@ -194,17 +194,27 @@ export interface Conversation {
    *    checked against the account's per-conversation cap.
    *  - `ai_handoff_summary` — short internal note the bot wrote when it
    *    handed off, shown to whoever takes the thread over.
+   *  - `ai_paused_until` — sales-agent mode (migration 072): the agent
+   *    stays quiet here until this time because a teammate wrote in the
+   *    thread. Expires by itself; "Resume AI" clears it early.
    */
   ai_autoreply_disabled?: boolean;
   ai_reply_count?: number;
   ai_handoff_summary?: string | null;
+  ai_paused_until?: string | null;
 }
 
 // ============================================================
 // Notifications (migration 027)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned';
+export type NotificationType =
+  | 'conversation_assigned'
+  // Raised by the sales agent (migration 072). Their title and body are
+  // stored ready to show — see `notificationText`.
+  | 'ai_agent_handoff'
+  | 'ai_agent_demo'
+  | 'ai_agent_hot_lead';
 
 export interface Notification {
   id: string;

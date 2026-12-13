@@ -51,6 +51,8 @@
     "pipelines": "Pipelines",
     "broadcasts": "Disparos",
     "automations": "Automações",
+    "flows": "Fluxos",
+    "agents": "Agentes de IA",
     "settings": "Configurações",
     "openMenu": "Abrir menu",
     "openAccountMenu": "Abrir menu da conta",
@@ -555,7 +557,9 @@
       "tookOver": "Você assumiu esta conversa.",
       "resumed": "IA retomada.",
       "updateError": "Não foi possível atualizar o assistente de IA.",
-      "networkError": "Não foi possível conectar ao servidor."
+      "networkError": "Não foi possível conectar ao servidor.",
+      "waitingTitle": "O agente de IA está em pausa aqui até {time}",
+      "waitingDesc": "Alguém da equipe escreveu nesta conversa."
     }
   },
   "PhoneCountrySelect": {
@@ -2274,7 +2278,34 @@
       "providerOpenAiCompatible": "API compatível com OpenAI",
       "baseUrl": "URL base",
       "baseUrlHint": "URL base da API compatível com OpenAI, por exemplo https://api.groq.com/openai/v1. O caminho /chat/completions é adicionado automaticamente, a menos que você informe esse caminho.",
-      "missingBaseUrl": "Informe a URL base da API compatível com OpenAI."
+      "missingBaseUrl": "Informe a URL base da API compatível com OpenAI.",
+      "agent": {
+        "title": "Agente de vendas",
+        "description": "Transforma o bot de resposta automática em um agente que mantém a conversa e trabalha o CRM enquanto conversa. As suas instruções acima são o roteiro de vendas dele.",
+        "enable": "Modo agente de vendas",
+        "enableDesc": "O agente continua atendendo em vez de responder uma vez e transferir. Requer que as respostas automáticas estejam ativadas.",
+        "anthropicOnly": "Disponível com Anthropic (Claude) como provedor.",
+        "scriptHint": "No modo agente de vendas, estas instruções são enviadas ao modelo exatamente como estão escritas. Mencione as ações pelo nome (por exemplo solicitar_demo) para definir as suas próprias regras; caso contrário, valem as regras padrão.",
+        "debounce": "Espera antes de responder (segundos)",
+        "debounceDesc": "Dá tempo para o cliente terminar quando envia várias mensagens curtas seguidas.",
+        "humanPause": "Pausa depois que uma pessoa responde (horas)",
+        "humanPauseDesc": "Quando alguém da equipe escreve em uma conversa, o agente fica em silêncio ali durante esse tempo. 0 significa que ele nunca pausa.",
+        "pipeline": "Registrar negócios em",
+        "pipelineAuto": "Criar automaticamente o pipeline «Vendas WhatsApp»",
+        "pipelineDesc": "O agente abre um negócio por prospecto e o avança à medida que o qualifica. As etapas são reconhecidas pelo nome: Novo, Morno, Demo.",
+        "timezone": "Fuso horário",
+        "timezoneDesc": "Serve para dizer ao agente a data de hoje, para que «amanhã à tarde» seja o dia certo. Exemplo: America/Santiago.",
+        "alertsToDesc": "Quem é notificado quando o agente avisa a equipe, pedem uma demo ou um prospecto se qualifica. O agente continua atendendo em todos os casos.",
+        "alertsToAdmins": "Proprietário e administradores",
+        "actionsTitle": "O que o agente faz no CRM",
+        "actionLead": "Salva o nome, a empresa e o e-mail no contato.",
+        "actionQualify": "Pontua a empresa de 0 a 100 e abre um negócio no pipeline.",
+        "actionDemo": "Move o negócio para Demo e notifica a equipe quando pedem uma.",
+        "actionHandoff": "Notifica a equipe quando pedem para falar com uma pessoa, e continua atendendo.",
+        "actionUnanswered": "Deixa em Atividade as perguntas que não soube responder.",
+        "actionOptOut": "Para de responder e etiqueta o contato quando pedem para não serem contatados.",
+        "alertsTo": "Avisar"
+      }
     },
     "aiKnowledge": {
       "loadFailed": "Falha ao carregar a base de conhecimento",
@@ -2450,7 +2481,10 @@
       "placeholder": "Digite uma mensagem de cliente…",
       "notConfigured": "Nenhum agente configurado ainda — conclua a Configuração primeiro.",
       "noReply": "Não foi possível obter uma resposta.",
-      "unreachable": "Não foi possível conectar ao agente."
+      "unreachable": "Não foi possível conectar ao agente.",
+      "silent": "O agente não responderia a esta mensagem.",
+      "problem": "O agente não conseguiu gerar uma resposta. Tente novamente.",
+      "actionsLabel": "O que o agente faria no CRM"
     },
     "usage": {
       "title": "Uso de tokens",
@@ -2468,6 +2502,28 @@
       "byModel": "Por modelo",
       "modelCalls": "{tokens} tok · {count, plural, =1 {# chamada} other {# chamadas}}",
       "partialWindow": "Exibindo uma janela parcial — o uso é alto o suficiente para que apenas os registros mais recentes sejam resumidos aqui."
+    },
+    "tabActivity": "Atividade",
+    "activity": {
+      "title": "Atividade do agente",
+      "description": "O que o agente de vendas fez enquanto conversava: demos a confirmar, pessoas que pediram alguém da equipe e perguntas que ele não soube responder.",
+      "refresh": "Atualizar",
+      "all": "Tudo",
+      "countsWindow": "As contagens cobrem os últimos {days} dias.",
+      "loadFailed": "Erro ao carregar a atividade do agente",
+      "empty": "O agente ainda não registrou nada.",
+      "emptyFiltered": "Ainda não há nada deste tipo.",
+      "emptyHint": "Isto é preenchido à medida que o agente conversa com clientes no WhatsApp. Os testes do Playground não são registrados.",
+      "unknownContact": "Contato desconhecido",
+      "openChat": "Abrir conversa",
+      "tools": {
+        "guardar_lead": "Dados de contato",
+        "pasar_a_humano": "Aviso à equipe",
+        "marcar_sin_respuesta": "Pergunta sem resposta",
+        "calificar": "Qualificação",
+        "solicitar_demo": "Demo solicitada",
+        "registrar_baja": "Descadastro"
+      }
     }
   },
   "Interactive": {
@@ -2527,6 +2583,30 @@
   "Handoff": {
     "summary": "🤖 O agente de IA transferiu a conversa {count, plural, =0 {sem responder} =1 {após # resposta} other {após # respostas}}.",
     "lastMessage": " Última mensagem do cliente: “{message}”"
+  },
+  "AgentEngine": {
+    "unknownContact": "Um contato",
+    "pipelineName": "Vendas WhatsApp",
+    "stageNew": "Novo",
+    "stageWarm": "Morno",
+    "stageDemo": "Demo",
+    "stageCustomer": "Cliente",
+    "stageDiscarded": "Descartado",
+    "nextAction": "Próxima ação",
+    "score": "Pontuação {score}/100",
+    "toBeDefined": "a definir",
+    "confirmDemo": "Confirmar demo: {when}",
+    "noteErp": "ERP",
+    "noteInterest": "Interesse",
+    "optOutNote": "🚫 Pediu para não receber mais mensagens.",
+    "optOutTag": "Não contatar",
+    "handoffNote": "🙋 Equipe avisada: {reason}",
+    "noReason": "pediu para falar com uma pessoa",
+    "handoffTitle": "O agente pede alguém da equipe",
+    "demoTitle": "Demo solicitada",
+    "hotLeadTitle": "Prospecto qualificado",
+    "noReplyNote": "⚠️ O agente não conseguiu responder. Responda esta conversa manualmente.",
+    "noReplyTitle": "O agente não conseguiu responder"
   },
   "Metadata": {
     "description": "Modelo de CRM para WhatsApp que você pode hospedar por conta própria."
@@ -2958,7 +3038,11 @@
         "savedIndexFailed": "Salvo, mas a indexação semântica falhou ({message}). A busca por palavras-chave continua funcionando; use Reindexar para tentar novamente.",
         "savedNotIndexed": "Salvo, mas a indexação falhou ({message}). O documento ainda não pode ser encontrado na busca; use Reindexar para tentar novamente.",
         "savedKeywordOnly": "Salvo apenas com busca por palavras-chave — não foi possível descriptografar sua chave de embeddings (verifique a ENCRYPTION_KEY e informe a chave novamente)."
-      }
+      },
+      "agentModeAnthropicOnly": "O modo agente de vendas precisa de Anthropic (Claude) como provedor.",
+      "agentTimezoneInvalid": "Esse fuso horário não é válido. Use um nome como America/Santiago.",
+      "agentPipelineNotFound": "Esse pipeline não existe nesta conta.",
+      "loadAgentActionsFailed": "Erro ao carregar a atividade do agente"
     },
     "automations": {
       "copyName": "{name} (Cópia)",

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Sparkles, Hand, Undo2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchAiAccountStatus } from "@/lib/ai/account-status-cache";
 
@@ -14,6 +14,9 @@ interface AiThreadBannerProps {
   disabled: boolean;
   /** `conversations.ai_handoff_summary` — note the bot left on handoff. */
   handoffSummary?: string | null;
+  /** `conversations.ai_paused_until` — sales-agent mode: the agent is
+   *  quiet until then because a teammate wrote in the thread. */
+  pausedUntil?: string | null;
   /** Current assignee; when a human owns the thread the bot won't run,
    *  so the "AI active" banner is suppressed. */
   assignedAgentId?: string | null;
@@ -33,6 +36,9 @@ interface AiThreadBannerProps {
  * conversation:
  *   - bot active here → "AI is replying automatically" + [Take over]
  *   - bot paused here → the handoff note (if any) + [Resume AI]
+ *   - sales agent waiting out a teammate's reply → until when + [Resume AI]
+ *   - sales agent active after alerting the team → the alert, under the
+ *     "replying automatically" line
  * Renders nothing when the account has no auto-reply configured, or when
  * the bot is active but a human already owns the thread (nothing to do).
  */
@@ -40,11 +46,13 @@ export function AiThreadBanner({
   conversationId,
   disabled,
   handoffSummary,
+  pausedUntil,
   assignedAgentId,
   currentUserId,
   onChange,
 }: AiThreadBannerProps) {
   const t = useTranslations("Inbox.aiBanner");
+  const format = useFormatter();
   const { accountId } = useAuth();
   const [autoReplyOn, setAutoReplyOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,6 +61,23 @@ export function AiThreadBanner({
   // state via realtime) changes.
   const [paused, setPaused] = useState(disabled);
   useEffect(() => setPaused(disabled), [conversationId, disabled]);
+
+  // The teammate-reply pause ends by itself. `waitingUntil` is the end
+  // time while it is still ahead of us, and a timer clears it when it
+  // passes so the banner flips back without a refresh.
+  const [waitingUntil, setWaitingUntil] = useState<Date | null>(null);
+  useEffect(() => {
+    const until = pausedUntil ? new Date(pausedUntil) : null;
+    const msLeft = until ? until.getTime() - Date.now() : 0;
+    if (!until || !Number.isFinite(msLeft) || msLeft <= 0) {
+      setWaitingUntil(null);
+      return;
+    }
+    setWaitingUntil(until);
+    // setTimeout overflows past ~24.8 days; the pause is capped at 7.
+    const timer = setTimeout(() => setWaitingUntil(null), msLeft);
+    return () => clearTimeout(timer);
+  }, [conversationId, pausedUntil]);
 
   useEffect(() => {
     if (!accountId) return;
@@ -79,6 +104,7 @@ export function AiThreadBanner({
           return;
         }
         setPaused(paused);
+        if (!paused) setWaitingUntil(null);
         onChange?.({
           ai_autoreply_disabled: paused,
           // Take over assigns to the acting agent; resume releases only
@@ -125,14 +151,46 @@ export function AiThreadBanner({
   // Active, but a human already owns it → the bot won't fire; no banner.
   if (assignedAgentId) return null;
 
+  // A teammate wrote here; the sales agent is waiting it out.
+  if (waitingUntil) {
+    return (
+      <Banner tone="muted">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-foreground">
+            {t("waitingTitle", {
+              time: format.dateTime(waitingUntil, {
+                weekday: "short",
+                hour: "numeric",
+                minute: "2-digit",
+              }),
+            })}
+          </p>
+          <p className="truncate text-muted-foreground">{t("waitingDesc")}</p>
+        </div>
+        <BannerButton onClick={() => toggle(false)} busy={busy} icon={Undo2}>
+          {t("resume")}
+        </BannerButton>
+      </Banner>
+    );
+  }
+
   // Active on this thread.
   return (
     <Banner tone="primary">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
-        <span className="truncate font-medium text-foreground">
-          {t("activeText")}
-        </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
+          <span className="truncate font-medium text-foreground">
+            {t("activeText")}
+          </span>
+        </div>
+        {/* Sales-agent mode alerts the team and keeps answering, so the
+            note can be present while the bot is still active. */}
+        {handoffSummary && (
+          <p className="truncate text-muted-foreground" title={handoffSummary}>
+            {handoffSummary}
+          </p>
+        )}
       </div>
       <BannerButton onClick={() => toggle(true)} busy={busy} icon={Hand}>
         {t("takeOver")}

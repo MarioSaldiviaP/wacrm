@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import type { AiConfig } from './types'
+import { AGENT_DEFAULTS } from './agent/defaults'
 
 interface AiConfigRow {
   provider: 'openai' | 'anthropic' | 'openai_compatible'
@@ -13,10 +14,15 @@ interface AiConfigRow {
   auto_reply_max_per_conversation: number
   handoff_agent_id: string | null
   embeddings_api_key: string | null
+  agent_mode?: boolean | null
+  agent_debounce_seconds?: number | null
+  agent_human_pause_hours?: number | null
+  agent_pipeline_id?: string | null
+  agent_timezone?: string | null
 }
 
 const CONFIG_COLUMNS =
-  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key'
+  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key, agent_mode, agent_debounce_seconds, agent_human_pause_hours, agent_pipeline_id, agent_timezone'
 
 /**
  * Load and decrypt the account's AI config for *use* (draft or
@@ -81,6 +87,11 @@ export async function loadAiConfig(
     autoReplyMaxPerConversation: row.auto_reply_max_per_conversation,
     handoffAgentId: row.handoff_agent_id,
     embeddingsApiKey,
+    agentMode: row.agent_mode === true,
+    agentDebounceSeconds: row.agent_debounce_seconds ?? AGENT_DEFAULTS.debounceSeconds,
+    agentHumanPauseHours: row.agent_human_pause_hours ?? AGENT_DEFAULTS.humanPauseHours,
+    agentPipelineId: row.agent_pipeline_id ?? null,
+    agentTimezone: row.agent_timezone || AGENT_DEFAULTS.timezone,
   }
 }
 

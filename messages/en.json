@@ -51,6 +51,8 @@
     "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
     "automations": "Automations",
+    "flows": "Flows",
+    "agents": "AI Agents",
     "settings": "Settings",
     "openMenu": "Open menu",
     "openAccountMenu": "Open account menu",
@@ -555,7 +557,9 @@
       "tookOver": "You’ve taken over this chat.",
       "resumed": "AI resumed.",
       "updateError": "Couldn’t update the AI assistant.",
-      "networkError": "Couldn’t reach the server."
+      "networkError": "Couldn’t reach the server.",
+      "waitingTitle": "The AI agent is paused here until {time}",
+      "waitingDesc": "Someone on the team wrote in this chat."
     }
   },
   "PhoneCountrySelect": {
@@ -2274,7 +2278,34 @@
       "providerOpenAiCompatible": "OpenAI-compatible API",
       "baseUrl": "Base URL",
       "baseUrlHint": "Base URL for the OpenAI-compatible API, for example https://api.groq.com/openai/v1. /chat/completions is added automatically unless you include that path yourself.",
-      "missingBaseUrl": "Enter the Base URL for the OpenAI-compatible API."
+      "missingBaseUrl": "Enter the Base URL for the OpenAI-compatible API.",
+      "agent": {
+        "title": "Sales agent",
+        "description": "Turns the auto-reply bot into an agent that keeps the conversation going and works the CRM while it talks. Your instructions above are its sales script.",
+        "enable": "Sales-agent mode",
+        "enableDesc": "The agent keeps answering instead of replying once and handing off. Requires automatic replies to be on.",
+        "anthropicOnly": "Available with Anthropic (Claude) as the provider.",
+        "scriptHint": "In sales-agent mode these instructions are sent to the model exactly as written. Mention the actions by name (for example solicitar_demo) to set your own rules for them; otherwise the standard rules apply.",
+        "debounce": "Wait before answering (seconds)",
+        "debounceDesc": "Gives the customer time to finish when they send several short messages in a row.",
+        "humanPause": "Pause after a teammate replies (hours)",
+        "humanPauseDesc": "When someone on the team writes in a chat, the agent stays quiet there for this long. 0 means it never pauses.",
+        "pipeline": "File deals in",
+        "pipelineAuto": "Create a “WhatsApp sales” pipeline automatically",
+        "pipelineDesc": "The agent opens a deal per prospect and moves it forward as it qualifies them. Stages are matched by name: New, Warm, Demo.",
+        "timezone": "Time zone",
+        "timezoneDesc": "Used to tell the agent today’s date, so “tomorrow afternoon” means the right day. Example: America/Santiago.",
+        "alertsToDesc": "Who is notified when the agent alerts the team, a demo is requested or a prospect qualifies. The agent keeps answering either way.",
+        "alertsToAdmins": "Owner and admins",
+        "actionsTitle": "What the agent does in the CRM",
+        "actionLead": "Saves the name, company and email on the contact.",
+        "actionQualify": "Scores the company from 0 to 100 and opens a deal in the pipeline.",
+        "actionDemo": "Moves the deal to Demo and notifies the team when someone asks for one.",
+        "actionHandoff": "Notifies the team when someone asks for a person, and keeps answering.",
+        "actionUnanswered": "Lists the questions it could not answer under Activity.",
+        "actionOptOut": "Stops replying and tags the contact when someone asks not to be contacted.",
+        "alertsTo": "Notify"
+      }
     },
     "aiKnowledge": {
       "loadFailed": "Failed to load knowledge base",
@@ -2450,7 +2481,10 @@
       "placeholder": "Type a customer message…",
       "notConfigured": "No agent configured yet — finish Setup first.",
       "noReply": "Couldn't get a reply.",
-      "unreachable": "Couldn't reach the agent."
+      "unreachable": "Couldn't reach the agent.",
+      "silent": "The agent would not reply to this message.",
+      "problem": "The agent could not produce a reply. Try again.",
+      "actionsLabel": "What the agent would do in the CRM"
     },
     "usage": {
       "title": "Token usage",
@@ -2468,6 +2502,28 @@
       "byModel": "By model",
       "modelCalls": "{tokens} tok · {count, plural, =1 {# call} other {# calls}}",
       "partialWindow": "Showing a partial window — usage is high enough that only the most recent records are summarized here."
+    },
+    "tabActivity": "Activity",
+    "activity": {
+      "title": "Agent activity",
+      "description": "What the sales agent did while it talked: demos to confirm, people who asked for someone on the team, and questions it could not answer.",
+      "refresh": "Refresh",
+      "all": "All",
+      "countsWindow": "Counts cover the last {days} days.",
+      "loadFailed": "Failed to load the agent activity",
+      "empty": "The agent has not recorded anything yet.",
+      "emptyFiltered": "Nothing of this kind yet.",
+      "emptyHint": "This fills in as the agent talks to customers on WhatsApp. Test chats in the Playground are not recorded.",
+      "unknownContact": "Unknown contact",
+      "openChat": "Open chat",
+      "tools": {
+        "guardar_lead": "Contact details",
+        "pasar_a_humano": "Team alert",
+        "marcar_sin_respuesta": "Unanswered question",
+        "calificar": "Qualification",
+        "solicitar_demo": "Demo requested",
+        "registrar_baja": "Opt-out"
+      }
     }
   },
   "Interactive": {
@@ -2527,6 +2583,30 @@
   "Handoff": {
     "summary": "🤖 AI agent handed off {count, plural, =0 {without replying} =1 {after # reply} other {after # replies}}.",
     "lastMessage": " Last customer message: “{message}”"
+  },
+  "AgentEngine": {
+    "unknownContact": "A contact",
+    "pipelineName": "WhatsApp sales",
+    "stageNew": "New",
+    "stageWarm": "Warm",
+    "stageDemo": "Demo",
+    "stageCustomer": "Customer",
+    "stageDiscarded": "Discarded",
+    "nextAction": "Next step",
+    "score": "Score {score}/100",
+    "toBeDefined": "to be defined",
+    "confirmDemo": "Confirm demo: {when}",
+    "noteErp": "ERP",
+    "noteInterest": "Interest",
+    "optOutNote": "🚫 Asked not to be contacted again.",
+    "optOutTag": "Do not contact",
+    "handoffNote": "🙋 Team alerted: {reason}",
+    "noReason": "asked for a person",
+    "handoffTitle": "The agent is asking for someone on the team",
+    "demoTitle": "Demo requested",
+    "hotLeadTitle": "Qualified prospect",
+    "noReplyNote": "⚠️ The agent could not reply. Answer this chat by hand.",
+    "noReplyTitle": "The agent could not reply"
   },
   "Metadata": {
     "description": "Self-hostable CRM template for WhatsApp."
@@ -2958,7 +3038,11 @@
         "savedIndexFailed": "Saved, but semantic indexing failed ({message}). Lexical search still works; use Reindex to retry.",
         "savedNotIndexed": "Saved, but indexing failed ({message}). The document is not searchable yet; use Reindex to retry.",
         "savedKeywordOnly": "Saved with keyword search only — your embeddings key could not be decrypted (check ENCRYPTION_KEY, then re-enter the key)."
-      }
+      },
+      "agentModeAnthropicOnly": "Sales-agent mode needs Anthropic (Claude) as the provider.",
+      "agentTimezoneInvalid": "That time zone is not valid. Use a name like America/Santiago.",
+      "agentPipelineNotFound": "That pipeline does not exist in this account.",
+      "loadAgentActionsFailed": "Failed to load the agent activity"
     },
     "automations": {
       "copyName": "{name} (Copy)",

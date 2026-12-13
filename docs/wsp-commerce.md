@@ -5,13 +5,14 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.0.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.1.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
 | Area | Change | Where |
 | --- | --- | --- |
 | Connect a number | "Connect with QR": Meta Embedded Signup and coexistence with the WhatsApp Business app, next to the manual form | [embedded-signup-qr.md](./embedded-signup-qr.md) |
+| Sales agent | The auto-reply bot can run as an agent that holds the whole conversation and works the CRM through tools: saves the lead, qualifies and files a deal, logs demo requests, alerts the team and keeps answering, records opt-outs. Anthropic only | [sales-agent.md](./sales-agent.md) |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
 | Theme | `wsp` accent (green, mint, graphite) as the default, light mode as the default. The upstream accents and dark mode stay in Settings → Appearance | `src/app/globals.css`, `src/lib/themes.ts` |
 | Light mode | Status colours written for dark surfaces (`text-amber-300`, `bg-red-950/30`…) are re-pointed in light mode so warnings and errors stay readable | `src/app/globals.css` |
@@ -30,7 +31,10 @@ META_EMBEDDED_SIGNUP_CONFIG_ID=<configuration id>   # enables "Connect with QR"
 ```
 
 Apply every file in `supabase/migrations/` in order, including
-`071_whatsapp_config_onboarding_method.sql`.
+`071_whatsapp_config_onboarding_method.sql` and
+`072_ai_sales_agent.sql`. Run 072 **before** deploying wsp-1.1.0: the
+AI config loader selects its columns, so the assistant stops loading
+on a database that doesn't have them yet.
 
 ## Staying current with upstream
 
@@ -44,9 +48,29 @@ git merge upstream/main
 Conflicts are most likely in `src/app/globals.css`, `src/app/layout.tsx`
 and the four `messages/*.json` files (this edition only adds keys:
 `Settings.whatsapp.qr*`, `Settings.appearance.themes.wsp`,
-`Api.whatsappConfig.embeddedSignup*`).
+`Api.whatsappConfig.embeddedSignup*`, `Settings.aiConfig.agent.*`,
+`Agents.activity.*`, `Agents.tabActivity`, `Agents.playground.{silent,problem,actionsLabel}`,
+`Inbox.aiBanner.waiting*`, `Api.ai.agent*`, `Api.ai.loadAgentActionsFailed`,
+`Header.{flows,agents}` and the `AgentEngine` namespace). The webhook
+route and `src/lib/ai/auto-reply.ts` each gained a small branch for the
+sales agent; everything else it needs lives in `src/lib/ai/agent/`.
 
 ## Changelog
+
+### wsp-1.1.0 — 2026-12-13
+
+- Sales-agent mode for the AI assistant (Agents → Setup): tool-using
+  agent on Anthropic with six actions wired to contacts, deals,
+  notifications and tags; debounce for bursts of messages; automatic
+  pause after a teammate replies; Activity tab; Playground dry run that
+  shows the actions; migration 072.
+- Inbox banner shows the agent's team alert and the teammate-reply
+  pause, with "Resume AI" lifting it.
+- Notifications: three agent-raised types (team alert, demo requested,
+  qualified prospect).
+- The webhook now offers every unconsumed inbound to the AI dispatcher
+  (the plain bot still answers text only).
+- Header shows the right title on Flows and AI Agents.
 
 ### wsp-1.0.0 — 2026-12-13
 

@@ -1,0 +1,298 @@
+// ============================================================
+// The sales agent's tools.
+//
+// Everything in this file is model-facing: tool names, descriptions and
+// the text each tool answers with. It is in Spanish on purpose — the
+// agent's script is, and the model reads these as part of it. The
+// customer never sees any of it; the agent still replies in whatever
+// language the customer writes in.
+// ============================================================
+
+export const AGENT_TOOL_NAMES = [
+  'guardar_lead',
+  'pasar_a_humano',
+  'marcar_sin_respuesta',
+  'calificar',
+  'solicitar_demo',
+  'registrar_baja',
+] as const
+
+export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number]
+
+export function isAgentToolName(value: unknown): value is AgentToolName {
+  return (
+    typeof value === 'string' &&
+    (AGENT_TOOL_NAMES as readonly string[]).includes(value)
+  )
+}
+
+export type AgentToolInput = Record<string, unknown>
+
+/** One thing the agent did on a thread (a row of `ai_agent_actions`). */
+export interface AgentAction {
+  tool: AgentToolName
+  /** Short human-readable line; empty when the tool has nothing to say. */
+  detail: string
+}
+
+export interface AgentToolDefinition {
+  name: AgentToolName
+  description: string
+  input_schema: Record<string, unknown>
+}
+
+export const AGENT_TOOLS: AgentToolDefinition[] = [
+  {
+    name: 'guardar_lead',
+    description:
+      'Guarda los datos del prospecto cuando ya tienes nombre y empresa (correo y ERP si los dio). Puedes volver a llamarla si agrega el correo o el ERP.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        nombre: { type: 'string', description: 'Nombre de la persona' },
+        empresa: { type: 'string', description: 'Empresa' },
+        correo: { type: 'string', description: 'Correo electrónico' },
+        erp: { type: 'string', description: 'ERP que usan, si lo dijo' },
+        interes: { type: 'string', description: 'Qué le interesa, en una línea' },
+      },
+      required: ['nombre', 'empresa'],
+    },
+  },
+  {
+    name: 'pasar_a_humano',
+    description:
+      'Avisa al equipo para que una persona escriba en este chat. El asistente sigue respondiendo. Úsala una vez por conversación, según las reglas de «Cuándo avisas al equipo».',
+    input_schema: {
+      type: 'object',
+      properties: {
+        motivo: { type: 'string', description: 'Motivo en una línea' },
+      },
+      required: ['motivo'],
+    },
+  },
+  {
+    name: 'marcar_sin_respuesta',
+    description:
+      'Registra una pregunta del cliente que la base de conocimiento no cubre, para mejorar la base.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        pregunta: { type: 'string', description: 'La pregunta, resumida' },
+      },
+      required: ['pregunta'],
+    },
+  },
+  {
+    name: 'calificar',
+    description:
+      'Anota lo que la persona ya dijo sobre su empresa. Uso interno: nunca lo menciones. Marca verdadero solo lo que dijo.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        vende_a_empresas: { type: 'boolean' },
+        problema_claro: {
+          type: 'boolean',
+          description: 'Contó un problema real con sus pedidos',
+        },
+        pedidos_habituales: { type: 'boolean' },
+        sistema_o_listas: {
+          type: 'boolean',
+          description: 'Usa un ERP o tiene sus listas ordenadas',
+        },
+        decide: {
+          type: 'boolean',
+          description: 'Decide o participa en la decisión',
+        },
+        quiere_ahora: { type: 'boolean' },
+        nombre: { type: 'string' },
+        empresa: { type: 'string' },
+        resumen: {
+          type: 'string',
+          description:
+            'Rubro, problema, volumen, sistema y objeción principal, en dos líneas',
+        },
+      },
+      required: [
+        'vende_a_empresas',
+        'problema_claro',
+        'pedidos_habituales',
+        'sistema_o_listas',
+        'decide',
+        'quiere_ahora',
+        'resumen',
+      ],
+    },
+  },
+  {
+    name: 'solicitar_demo',
+    description:
+      'Avisa al equipo que la persona pidió o aceptó una demo. No agenda: el equipo confirma la hora.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        cuando: {
+          type: 'string',
+          description: 'Día y hora propuestos, o «por definir»',
+        },
+        resumen: { type: 'string' },
+      },
+      required: ['cuando'],
+    },
+  },
+  {
+    name: 'registrar_baja',
+    description:
+      'La persona pidió que no le escriban más. El asistente no vuelve a responder en este chat.',
+    input_schema: { type: 'object', properties: {} },
+  },
+]
+
+// ------------------------------------------------------------
+// Qualification score
+// ------------------------------------------------------------
+
+/**
+ * Points per qualification answer. The score is worked out here, not by
+ * the model: it only reports what the person said.
+ */
+export const QUALIFY_POINTS = {
+  vende_a_empresas: 25,
+  problema_claro: 20,
+  pedidos_habituales: 15,
+  sistema_o_listas: 10,
+  decide: 15,
+  quiere_ahora: 15,
+} as const
+
+/** 0–100. Only an explicit `true` counts. */
+export function qualifyScore(input: AgentToolInput): number {
+  let score = 0
+  for (const [key, points] of Object.entries(QUALIFY_POINTS)) {
+    if (input[key] === true) score += points
+  }
+  return score
+}
+
+export type AgentStageKey = 'nuevo' | 'tibio' | 'demo'
+
+/** Which pipeline stage a score lands a prospect in. */
+export function stageForScore(score: number): AgentStageKey {
+  if (score >= 70) return 'demo'
+  if (score >= 40) return 'tibio'
+  return 'nuevo'
+}
+
+// ------------------------------------------------------------
+// Action log line + "already done in this chat" state
+// ------------------------------------------------------------
+
+const DETAIL_MAX = 300
+
+/** Trimmed string field, or '' when the model sent anything else. */
+export function str(input: AgentToolInput, key: string): string {
+  const v = input[key]
+  return typeof v === 'string' ? v.trim() : ''
+}
+
+/** The one-line summary stored with an action and shown in Activity. */
+export function actionDetail(tool: AgentToolName, input: AgentToolInput): string {
+  let detail = ''
+  switch (tool) {
+    case 'guardar_lead':
+      detail = ['nombre', 'empresa', 'correo', 'erp']
+        .map((k) => str(input, k))
+        .filter(Boolean)
+        .join(', ')
+      break
+    case 'solicitar_demo':
+      detail = str(input, 'cuando') || 'por definir'
+      break
+    case 'marcar_sin_respuesta':
+      detail = str(input, 'pregunta')
+      break
+    case 'pasar_a_humano':
+      detail = str(input, 'motivo')
+      break
+    case 'calificar': {
+      const resumen = str(input, 'resumen')
+      detail = `Puntaje ${qualifyScore(input)}/100${resumen ? `. ${resumen}` : ''}`
+      break
+    }
+    case 'registrar_baja':
+      detail = ''
+      break
+  }
+  return detail.slice(0, DETAIL_MAX)
+}
+
+/**
+ * What the agent already did on this thread, as one line it reads on
+ * every turn. Without it the model re-saves the same lead and offers
+ * the same demo again — it cannot see its own earlier tool calls once
+ * they scroll out of the transcript.
+ *
+ * `actions` must be oldest first.
+ */
+export function buildAgentState(actions: AgentAction[]): string {
+  if (actions.length === 0) return 'Ya registrado en este chat: nada todavía.'
+
+  const latest: Partial<Record<AgentToolName, string>> = {}
+  const questions: string[] = []
+  let qualified = 0
+  for (const a of actions) {
+    if (a.tool === 'marcar_sin_respuesta') {
+      if (a.detail && !questions.includes(a.detail)) questions.push(a.detail)
+    } else if (a.tool === 'calificar') {
+      qualified += 1
+    } else {
+      latest[a.tool] = a.detail || 'sí'
+    }
+  }
+
+  const parts: string[] = []
+  if (latest.guardar_lead) {
+    parts.push(`datos de contacto guardados (${latest.guardar_lead})`)
+  }
+  if (latest.solicitar_demo) {
+    parts.push(
+      `demo anotada para ${latest.solicitar_demo}, el equipo confirma la hora`,
+    )
+  }
+  if (questions.length) {
+    parts.push(`dudas ya enviadas al equipo: ${questions.slice(-8).join('; ')}`)
+  }
+  if (latest.pasar_a_humano) {
+    parts.push(
+      `equipo ya avisado para que escriba (${latest.pasar_a_humano}); no lo vuelvas a avisar`,
+    )
+  }
+  if (latest.registrar_baja) parts.push('pidió no recibir más mensajes')
+  if (qualified) {
+    parts.push(
+      `empresa calificada ${qualified} ${qualified === 1 ? 'vez' : 'veces'}`,
+    )
+  }
+  return `Ya registrado en este chat: ${parts.join(' · ')}.`
+}
+
+// ------------------------------------------------------------
+// What each tool tells the model after it runs
+// ------------------------------------------------------------
+
+export const TOOL_RESULT = {
+  leadSaved: 'Lead guardado. Cierra la conversación según el guion.',
+  teamNotified:
+    'Equipo avisado. Di la frase de aviso una vez y sigue atendiendo lo que sí sabes.',
+  teamAlreadyNotified:
+    'El equipo ya estaba avisado. No lo anuncies otra vez; responde lo que sí sabes.',
+  unanswered:
+    'Registrada para el equipo. Sigue la conversación; no ofrezcas la demo si ya la ofreciste.',
+  qualifiedHot: 'Anotado. Encaja: si aún no lo hiciste, propone la demo.',
+  qualified: 'Anotado. Sigue la conversación.',
+  demoRequested:
+    'Equipo avisado. La hora queda anotada, todavía no confirmada.',
+  optedOut: 'Baja registrada. Despídete en una frase, sin preguntas.',
+  unknown: 'Herramienta desconocida.',
+  failed:
+    'No se pudo registrar ahora. No se lo menciones a la persona; sigue la conversación.',
+} as const

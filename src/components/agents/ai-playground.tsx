@@ -6,16 +6,40 @@ import { useTranslations } from 'next-intl';
 import { Bot, RotateCcw, Send, Loader2, UserCircle2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { AGENT_TOOL_ICON } from '@/components/agents/ai-agent-activity';
+import { isAgentToolName, type AgentAction } from '@/lib/ai/agent/tools';
 
 interface Turn {
   role: 'user' | 'assistant';
   content: string;
   /** assistant-only: the agent signalled a human handoff on this turn. */
   handoff?: boolean;
+  /** assistant-only, sales-agent mode: what the agent would have done on
+   *  the CRM this turn (the Playground is a dry run). */
+  actions?: AgentAction[];
+  /** assistant-only, sales-agent mode: the agent chose not to answer. */
+  silent?: boolean;
+  /** assistant-only, sales-agent mode: no reply could be produced. */
+  problem?: string | null;
+}
+
+/** Keep only well-formed actions from the route's response. */
+function readActions(raw: unknown): AgentAction[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (a): a is { tool: AgentAction['tool']; detail?: unknown } =>
+        !!a && typeof a === 'object' && isAgentToolName((a as AgentAction).tool),
+    )
+    .map((a) => ({
+      tool: a.tool,
+      detail: typeof a.detail === 'string' ? a.detail : '',
+    }));
 }
 
 export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
   const t = useTranslations('Agents.playground');
+  const tTools = useTranslations('Agents.activity.tools');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -39,7 +63,14 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
         headers: { 'Content-Type': 'application/json' },
         // Send only role+content — the server ignores anything else.
         body: JSON.stringify({
-          messages: next.map((t) => ({ role: t.role, content: t.content })),
+          messages: next
+            // A turn where the agent stayed silent has no text to replay.
+            .filter((t) => t.content.trim())
+            .map((t) => ({ role: t.role, content: t.content })),
+          // Sales-agent mode: everything the agent already "did" in this
+          // test chat, so it doesn't save the same lead twice. Ignored by
+          // the plain bot.
+          actions: turns.flatMap((t) => t.actions ?? []),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -63,6 +94,9 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
               ? data.reply
               : '',
           handoff: Boolean(data.handoff),
+          actions: readActions(data.actions),
+          silent: data.silent === true,
+          problem: typeof data.problem === 'string' ? data.problem : null,
         },
       ]);
     } catch {
@@ -145,6 +179,41 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
               )}
             >
               {turn.content && <p className="whitespace-pre-wrap">{turn.content}</p>}
+              {turn.role === 'assistant' && turn.silent && (
+                <p className="text-xs italic text-muted-foreground">
+                  {t('silent')}
+                </p>
+              )}
+              {turn.role === 'assistant' && turn.problem && (
+                <p className="text-xs text-destructive">{t('problem')}</p>
+              )}
+              {turn.role === 'assistant' &&
+                turn.actions &&
+                turn.actions.length > 0 && (
+                  <ul
+                    className={cn(
+                      'space-y-1 text-xs text-muted-foreground',
+                      (turn.content || turn.silent || turn.problem) &&
+                        'mt-1.5 border-t border-border/50 pt-1.5',
+                    )}
+                    aria-label={t('actionsLabel')}
+                  >
+                    {turn.actions.map((a, j) => {
+                      const Icon = AGENT_TOOL_ICON[a.tool];
+                      return (
+                        <li key={j} className="flex items-start gap-1.5">
+                          <Icon className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-primary" />
+                          <span>
+                            <span className="font-medium text-foreground">
+                              {tTools(a.tool)}
+                            </span>
+                            {a.detail && <> · {a.detail}</>}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               {turn.role === 'assistant' && turn.handoff && (
                 <p
                   className={cn(

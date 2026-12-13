@@ -1,0 +1,405 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AiConfig } from '../types'
+import type { AgentMessage } from './anthropic'
+import type { AgentTurnResult } from './run'
+
+const h = vi.hoisted(() => ({
+  buildAgentMessages: vi.fn(),
+  runAgentTurn: vi.fn(),
+  createAgentExecutor: vi.fn(),
+  flagUnanswered: vi.fn(),
+  clearUnansweredFlag: vi.fn(),
+  retrieveKnowledge: vi.fn(),
+  logAiUsage: vi.fn(),
+  engineSendText: vi.fn(),
+  checkRateLimit: vi.fn(),
+}))
+
+vi.mock('./context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./context')>()),
+  buildAgentMessages: h.buildAgentMessages,
+}))
+vi.mock('./run', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./run')>()),
+  runAgentTurn: h.runAgentTurn,
+}))
+vi.mock('./execute', () => ({
+  createAgentExecutor: h.createAgentExecutor,
+  flagUnanswered: h.flagUnanswered,
+  clearUnansweredFlag: h.clearUnansweredFlag,
+}))
+vi.mock('../knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
+vi.mock('../usage', () => ({ logAiUsage: h.logAiUsage }))
+vi.mock('@/lib/flows/meta-send', () => ({ engineSendText: h.engineSendText }))
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: h.checkRateLimit,
+  RATE_LIMITS: { aiAutoReplyAccount: { limit: 30, windowMs: 60_000 } },
+}))
+
+import {
+  dispatchInboundToSalesAgent,
+  isAutomatedSender,
+  isHumanPauseActive,
+} from './dispatch'
+
+// ------------------------------------------------------------
+// Thread state the fake database answers from. Tests change it — and
+// `runAgentTurn` can change it mid-turn — to stage what happened.
+// ------------------------------------------------------------
+
+interface Thread {
+  latest: {
+    sender_type: string
+    message_id: string | null
+    content_type: string
+    content_text: string | null
+  } | null
+  gate: {
+    assigned_agent_id: string | null
+    ai_autoreply_disabled: boolean
+    ai_paused_until: string | null
+  } | null
+  contactName: string | null
+  repliesToday: number
+  actions: { tool: string; detail: string | null }[]
+}
+
+let thread: Thread
+
+function fakeDb(): SupabaseClient {
+  return {
+    from(table: string) {
+      let head = false
+      const rows = (): unknown[] => {
+        if (table === 'messages') return thread.latest ? [thread.latest] : []
+        if (table === 'ai_agent_actions') return thread.actions
+        return []
+      }
+      const single = () => {
+        if (table === 'conversations') return thread.gate
+        if (table === 'contacts') return { name: thread.contactName }
+        return null
+      }
+      const chain: Record<string, unknown> = {
+        select: (_cols: string, opts?: { head?: boolean }) => {
+          head = opts?.head === true
+          return chain
+        },
+        eq: () => chain,
+        gte: () => chain,
+        order: () => chain,
+        limit: () => chain,
+        maybeSingle: () => Promise.resolve({ data: single(), error: null }),
+        then: (resolve: (v: unknown) => unknown) =>
+          Promise.resolve(
+            head
+              ? { data: null, error: null, count: thread.repliesToday }
+              : { data: rows(), error: null },
+          ).then(resolve),
+      }
+      return chain
+    },
+  } as unknown as SupabaseClient
+}
+
+const CONFIG: AiConfig = {
+  provider: 'anthropic',
+  model: 'claude-test',
+  baseUrl: null,
+  apiKey: 'sk-ant-test',
+  systemPrompt: 'Guion',
+  isActive: true,
+  autoReplyEnabled: true,
+  autoReplyMaxPerConversation: 3,
+  handoffAgentId: null,
+  embeddingsApiKey: null,
+  agentMode: true,
+  agentDebounceSeconds: 4,
+  agentHumanPauseHours: 12,
+  agentPipelineId: null,
+  agentTimezone: 'America/Santiago',
+}
+
+const TRANSCRIPT: AgentMessage[] = [
+  { role: 'user', content: [{ type: 'text', text: 'hola' }] },
+]
+
+const turn = (over: Partial<AgentTurnResult> = {}): AgentTurnResult => ({
+  reply: '¡Hola! ¿Le vendes a empresas?',
+  silent: false,
+  problem: null,
+  tools: [],
+  usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+  ...over,
+})
+
+const sleep = vi.fn(async () => {})
+const showTyping = vi.fn(async () => {})
+
+function dispatch(config: AiConfig = CONFIG) {
+  return dispatchInboundToSalesAgent({
+    db: fakeDb(),
+    config,
+    accountId: 'acct-1',
+    conversationId: 'conv-1',
+    contactId: 'contact-1',
+    configOwnerUserId: 'owner-1',
+    inboundMessageId: 'wamid.1',
+    showTyping,
+    sleep,
+  })
+}
+
+beforeEach(() => {
+  thread = {
+    latest: {
+      sender_type: 'customer',
+      message_id: 'wamid.1',
+      content_type: 'text',
+      content_text: 'hola',
+    },
+    gate: {
+      assigned_agent_id: null,
+      ai_autoreply_disabled: false,
+      ai_paused_until: null,
+    },
+    contactName: 'Ana',
+    repliesToday: 0,
+    actions: [],
+  }
+  vi.clearAllMocks()
+  h.buildAgentMessages.mockResolvedValue(TRANSCRIPT)
+  h.runAgentTurn.mockResolvedValue(turn())
+  h.createAgentExecutor.mockReturnValue(async () => 'ok')
+  h.flagUnanswered.mockResolvedValue(undefined)
+  h.clearUnansweredFlag.mockResolvedValue(undefined)
+  h.retrieveKnowledge.mockResolvedValue([])
+  h.engineSendText.mockResolvedValue({ whatsapp_message_id: 'out-1' })
+  h.checkRateLimit.mockReturnValue({ success: true })
+})
+
+describe('isAutomatedSender', () => {
+  it('spots platform accounts by name', () => {
+    expect(isAutomatedSender('Facebook', 'hola')).toBe(true)
+    expect(isAutomatedSender(' WhatsApp ', 'hola')).toBe(true)
+    expect(isAutomatedSender('Ana', 'hola')).toBe(false)
+  })
+
+  it('spots one-time codes in Spanish and English', () => {
+    expect(isAutomatedSender('X', 'Tu código de verificación es 482913')).toBe(true)
+    expect(isAutomatedSender('X', '482913 is your verification code')).toBe(true)
+    expect(isAutomatedSender('X', 'No compartas este código: 1234')).toBe(true)
+  })
+
+  it('does not mistake a customer mentioning a number for a code', () => {
+    expect(isAutomatedSender('Ana', 'Hacemos unos 1500 pedidos al mes')).toBe(false)
+    expect(isAutomatedSender(null, null)).toBe(false)
+  })
+})
+
+describe('isHumanPauseActive', () => {
+  const now = Date.parse('2026-12-14T12:00:00Z')
+  it('is active only while the time is still ahead', () => {
+    expect(isHumanPauseActive('2026-12-14T13:00:00Z', now)).toBe(true)
+    expect(isHumanPauseActive('2026-12-14T11:00:00Z', now)).toBe(false)
+    expect(isHumanPauseActive(null, now)).toBe(false)
+    expect(isHumanPauseActive('not a date', now)).toBe(false)
+  })
+})
+
+describe('dispatchInboundToSalesAgent', () => {
+  it('waits, answers and sends on the happy path', async () => {
+    await dispatch()
+
+    expect(sleep).toHaveBeenCalledWith(4000)
+    expect(showTyping).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText).toHaveBeenCalledWith({
+      accountId: 'acct-1',
+      userId: 'owner-1',
+      conversationId: 'conv-1',
+      contactId: 'contact-1',
+      text: '¡Hola! ¿Le vendes a empresas?',
+      aiGenerated: true,
+    })
+    expect(h.logAiUsage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ mode: 'auto_reply', provider: 'anthropic' }),
+    )
+    expect(h.clearUnansweredFlag).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not wait when the debounce is zero', async () => {
+    await dispatch({ ...CONFIG, agentDebounceSeconds: 0 })
+    expect(sleep).not.toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('feeds the model what it already did on this thread', async () => {
+    thread.actions = [
+      { tool: 'solicitar_demo', detail: 'jueves en la tarde' },
+      { tool: 'not_a_tool', detail: 'ignored' },
+    ]
+    await dispatch()
+    const { system } = h.runAgentTurn.mock.calls[0][0]
+    expect(system[1].text).toContain('demo anotada para jueves en la tarde')
+    expect(system[1].text).not.toContain('ignored')
+  })
+
+  it('hands the tools the account context, not just the conversation', async () => {
+    await dispatch({ ...CONFIG, handoffAgentId: 'maria-1', agentPipelineId: 'pipe-7' })
+    expect(h.createAgentExecutor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountId: 'acct-1',
+        conversationId: 'conv-1',
+        contactId: 'contact-1',
+        ownerUserId: 'owner-1',
+        handoffAgentId: 'maria-1',
+        pipelineId: 'pipe-7',
+      }),
+    )
+  })
+
+  describe('stands down before spending a model call when', () => {
+    const expectQuiet = () => {
+      expect(h.runAgentTurn).not.toHaveBeenCalled()
+      expect(h.engineSendText).not.toHaveBeenCalled()
+    }
+
+    it('a newer customer message arrived during the wait', async () => {
+      thread.latest!.message_id = 'wamid.2'
+      await dispatch()
+      expectQuiet()
+    })
+
+    it('a teammate answered during the wait', async () => {
+      thread.latest!.sender_type = 'agent'
+      await dispatch()
+      expectQuiet()
+    })
+
+    it('the newest message has nothing to react to (a reaction)', async () => {
+      thread.latest!.content_text = null
+      await dispatch()
+      expectQuiet()
+    })
+
+    it('a human owns the thread', async () => {
+      thread.gate!.assigned_agent_id = 'maria-1'
+      await dispatch()
+      expectQuiet()
+    })
+
+    it('the bot is turned off on the thread', async () => {
+      thread.gate!.ai_autoreply_disabled = true
+      await dispatch()
+      expectQuiet()
+    })
+
+    it('a teammate wrote recently', async () => {
+      thread.gate!.ai_paused_until = new Date(Date.now() + 3_600_000).toISOString()
+      await dispatch()
+      expectQuiet()
+    })
+
+    it('the sender is a machine', async () => {
+      thread.contactName = 'Facebook'
+      await dispatch()
+      expectQuiet()
+    })
+
+    it('the thread hit the daily reply cap', async () => {
+      thread.repliesToday = 60
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      await dispatch()
+      expectQuiet()
+      warn.mockRestore()
+    })
+
+    it('the account is over its rate limit', async () => {
+      h.checkRateLimit.mockReturnValue({ success: false })
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      await dispatch()
+      expectQuiet()
+      warn.mockRestore()
+    })
+
+    it('the transcript does not end on the customer', async () => {
+      h.buildAgentMessages.mockResolvedValue([
+        ...TRANSCRIPT,
+        { role: 'assistant', content: [{ type: 'text', text: 'hola' }] },
+      ])
+      await dispatch()
+      expectQuiet()
+    })
+  })
+
+  it('answers again once the teammate pause has expired', async () => {
+    thread.gate!.ai_paused_until = new Date(Date.now() - 1000).toISOString()
+    await dispatch()
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  describe('drops a reply that went stale while the model was thinking', () => {
+    it('when the customer wrote again', async () => {
+      h.runAgentTurn.mockImplementation(async () => {
+        thread.latest = { ...thread.latest!, message_id: 'wamid.2' }
+        return turn()
+      })
+      await dispatch()
+      expect(h.engineSendText).not.toHaveBeenCalled()
+    })
+
+    it('when a teammate stepped in', async () => {
+      h.runAgentTurn.mockImplementation(async () => {
+        thread.gate!.ai_paused_until = new Date(Date.now() + 3_600_000).toISOString()
+        return turn()
+      })
+      await dispatch()
+      expect(h.engineSendText).not.toHaveBeenCalled()
+    })
+
+    it('when someone took the thread over', async () => {
+      h.runAgentTurn.mockImplementation(async () => {
+        thread.gate!.assigned_agent_id = 'maria-1'
+        return turn()
+      })
+      await dispatch()
+      expect(h.engineSendText).not.toHaveBeenCalled()
+    })
+  })
+
+  it('still says goodbye after recording an opt-out in the same turn', async () => {
+    h.runAgentTurn.mockImplementation(async () => {
+      thread.gate!.ai_autoreply_disabled = true // what registrar_baja does
+      return turn({ reply: 'Listo, no te escribimos más.', tools: ['registrar_baja'] })
+    })
+    await dispatch()
+    expect(h.engineSendText).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Listo, no te escribimos más.' }),
+    )
+  })
+
+  it('sends nothing when the model chooses silence', async () => {
+    h.runAgentTurn.mockResolvedValue(turn({ reply: '', silent: true }))
+    await dispatch()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.flagUnanswered).not.toHaveBeenCalled()
+  })
+
+  it('tells the team when no reply could be produced', async () => {
+    h.runAgentTurn.mockResolvedValue(turn({ reply: '', problem: 'truncated' }))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await dispatch()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
+    error.mockRestore()
+  })
+
+  it('tells the team and rethrows when the provider fails', async () => {
+    h.runAgentTurn.mockRejectedValue(new Error('Anthropic 529'))
+    await expect(dispatch()).rejects.toThrow('Anthropic 529')
+    expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+})

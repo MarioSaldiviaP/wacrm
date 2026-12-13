@@ -465,7 +465,17 @@ async function processWebhook(
           // Default ON: the column is NOT NULL DEFAULT TRUE, but a row
           // read before migration 039 lands would have it undefined,
           // and losing attachments is the failure mode worth avoiding.
-          config.mirror_inbound_media !== false
+          config.mirror_inbound_media !== false,
+          // Same sender, later in this batch → this one is not the last
+          // word. Compared on both identifiers Meta may send.
+          value.messages
+            .slice(i + 1)
+            .some(
+              (later: WhatsAppMessage) =>
+                (!!message.from && later.from === message.from) ||
+                (!!message.from_user_id &&
+                  later.from_user_id === message.from_user_id)
+            )
         )
       }
     }
@@ -651,7 +661,13 @@ async function processMessage(
   accessToken: string,
   // Per-account opt-out for the inbound-media mirror (migration 039).
   // See parseMessageContent for what it turns off.
-  mirrorMedia: boolean
+  mirrorMedia: boolean,
+  // A later message from the same sender is waiting in this very
+  // delivery. Meta usually sends one message per webhook but batches
+  // under load; the sales agent then answers the last of the burst only
+  // (it can't see the later ones — they aren't stored until this one is
+  // done). Optional: nothing else needs it.
+  supersededInBatch: boolean = false
 ) {
   // Phone number OR business-scoped user ID — Meta sends only the
   // latter for a sender who has adopted a WhatsApp username (#519).
@@ -984,12 +1000,17 @@ async function processMessage(
     }).catch((err) => console.error('[automations] dispatch failed:', err))
   }
 
-  // AI auto-reply. Runs only for plain-text inbound the deterministic
-  // flow runner did NOT consume (flows win over the LLM), and only when
-  // the account has enabled it. Awaited inside `after()` (same reason as
+  // AI auto-reply. Runs only for inbound the deterministic flow runner
+  // did NOT consume (flows win over the LLM), and only when the account
+  // has enabled it. Awaited inside `after()` (same reason as
   // the webhook dispatch below); `dispatchInboundToAiReply` owns its
   // eligibility gates + try/catch and never throws.
-  if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
+  //
+  // Every unconsumed inbound is offered; the dispatcher decides. The
+  // plain bot still only answers text that isn't a button tap (the two
+  // flags below), while sales-agent mode also reacts to media and to
+  // taps nothing else claimed.
+  if (!contentConsumed) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,
@@ -998,6 +1019,9 @@ async function processMessage(
       // Lets the bot show "typing…" (and mark the message read) while
       // the reply is generated.
       inboundMessageId: message.id,
+      inboundHasText: Boolean(inboundText.trim()),
+      isInteractiveReply: Boolean(interactiveReplyId),
+      supersededInBatch,
     })
   }
 

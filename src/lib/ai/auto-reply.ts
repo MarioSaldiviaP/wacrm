@@ -13,6 +13,7 @@ import {
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { dispatchInboundToSalesAgent } from './agent/dispatch'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -26,6 +27,20 @@ interface DispatchArgs {
    *  a typing indicator (which also marks it read) is shown while the
    *  reply is generated. Optional so older callers keep working. */
   inboundMessageId?: string
+  /** The inbound carries words (a text, or a media caption). Defaults to
+   *  true for callers that only ever dispatch text. The plain bot needs
+   *  words to answer; the sales agent also reacts to a voice note or a
+   *  photo ("can you type that?"). */
+  inboundHasText?: boolean
+  /** The inbound is a tap on a button / list row. The plain bot leaves
+   *  those to flows and automations; the sales agent answers a tap that
+   *  nothing else claimed (e.g. a template's quick-reply button). */
+  isInteractiveReply?: boolean
+  /** A later message from the same sender arrived in the same webhook
+   *  delivery and is processed right after this one. The sales agent
+   *  skips this one and answers the burst once, from the last message;
+   *  the plain bot is unaffected. */
+  supersededInBatch?: boolean
 }
 
 /**
@@ -56,6 +71,9 @@ export async function dispatchInboundToAiReply(
     contactId,
     configOwnerUserId,
     inboundMessageId,
+    inboundHasText = true,
+    isInteractiveReply = false,
+    supersededInBatch = false,
   } = args
 
   try {
@@ -80,6 +98,32 @@ export async function dispatchInboundToAiReply(
       .in('trigger_type', ['new_message_received', 'keyword_match'])
       .limit(1)
     if (autoResponders && autoResponders.length > 0) return
+
+    // Sales-agent mode replaces the answer-once-then-hand-off bot below
+    // with an agent that keeps the conversation going and acts on the
+    // CRM through tools. Tool use is Anthropic-only; any other provider
+    // falls through to the plain bot.
+    if (config.agentMode && config.provider === 'anthropic') {
+      if (supersededInBatch) return
+      await dispatchInboundToSalesAgent({
+        db,
+        config,
+        accountId,
+        conversationId,
+        contactId,
+        configOwnerUserId,
+        inboundMessageId,
+        showTyping: async () => {
+          if (inboundMessageId) {
+            await showTypingIndicator(db, accountId, inboundMessageId)
+          }
+        },
+      })
+      return
+    }
+
+    // The plain bot only answers words, and leaves taps to flows.
+    if (!inboundHasText || isInteractiveReply) return
 
     const { data: conv, error: convErr } = await db
       .from('conversations')

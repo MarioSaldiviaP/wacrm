@@ -1,0 +1,616 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { getT } from '@/lib/i18n/translate'
+import {
+  TOOL_RESULT,
+  actionDetail,
+  qualifyScore,
+  stageForScore,
+  str,
+  type AgentAction,
+  type AgentStageKey,
+  type AgentToolInput,
+  type AgentToolName,
+} from './tools'
+
+// ============================================================
+// What each tool does to the CRM.
+//
+// The agent's tools are the same six the sales script was written
+// around; here they land on CRM records instead of a side table:
+//
+//   guardar_lead         → the contact's name / company / email
+//   calificar            → a deal in the sales pipeline, staged by score
+//   solicitar_demo       → that deal moved to "Demo" + a team alert
+//   pasar_a_humano       → a team alert; the agent keeps answering
+//   marcar_sin_respuesta → a line in the Activity tab
+//   registrar_baja       → the bot off on the thread + a "do not
+//                          contact" tag
+//
+// Every tool also appends to `ai_agent_actions`. All writes are
+// best-effort: a failed write is logged and the model is told to carry
+// on, because the customer waiting for an answer matters more than the
+// bookkeeping.
+// ============================================================
+
+const t = getT('AgentEngine')
+
+export type AgentToolExecutor = (
+  name: AgentToolName,
+  input: AgentToolInput,
+) => Promise<string>
+
+export interface AgentExecContext {
+  /** Service-role client — the webhook has no signed-in user. */
+  db: SupabaseClient
+  accountId: string
+  conversationId: string
+  contactId: string
+  /** Fills the NOT NULL `user_id` audit column on rows the agent creates. */
+  ownerUserId: string
+  /** Who gets the agent's alerts; null = the account's owner and admins. */
+  handoffAgentId: string | null
+  /** Pipeline to file deals in; null = the default sales pipeline. */
+  pipelineId: string | null
+}
+
+const ALERT_REPEAT_MS = 24 * 60 * 60 * 1000
+
+/** Stages the agent may move a deal between, lowest first. */
+const STAGE_ORDER: AgentStageKey[] = ['nuevo', 'tibio', 'demo']
+
+/** How a stage is recognised by name in a pipeline the team built. */
+const STAGE_MATCH: Record<AgentStageKey, RegExp> = {
+  nuevo: /nuevo|novo|new|lead|prospect/,
+  tibio: /tibio|morno|warm|interes|calific|qualif/,
+  demo: /demo|reuni|meeting|agend/,
+}
+
+/** Lower-case, accent-free — stage names are typed by people. */
+function fold(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+}
+
+/** The names the agent gives its own stages, in the app's language. */
+function seededStageName(key: AgentStageKey): string {
+  return t({ nuevo: 'stageNew', tibio: 'stageWarm', demo: 'stageDemo' }[key])
+}
+
+export function stageKeyOf(name: string): AgentStageKey | null {
+  const folded = fold(name).trim()
+  // The stages the agent seeded itself, whatever language they're in —
+  // the patterns below only know Spanish, English and Portuguese roots.
+  for (const key of STAGE_ORDER) {
+    if (fold(seededStageName(key)).trim() === folded) return key
+  }
+  // Highest first, so "Demo agendada" reads as demo, not as a new lead.
+  for (const key of [...STAGE_ORDER].reverse()) {
+    if (STAGE_MATCH[key].test(folded)) return key
+  }
+  return null
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const AGENT_NOTE = '🤖 '
+
+/**
+ * Rewrite the agent's own lines in a deal's notes, leaving anything a
+ * person wrote untouched. The agent's lines carry a prefix so the two
+ * never mix.
+ */
+export function mergeDealNotes(
+  existing: string | null,
+  update: { summary?: string; next?: string },
+): string {
+  const lines = (existing ?? '').split('\n')
+  const human = lines.filter((l) => !l.startsWith(AGENT_NOTE))
+  const nextPrefix = `${AGENT_NOTE}${t('nextAction')}: `
+  let summary = lines.find(
+    (l) => l.startsWith(AGENT_NOTE) && !l.startsWith(nextPrefix),
+  )
+  let next = lines.find((l) => l.startsWith(nextPrefix))
+  if (update.summary) summary = `${AGENT_NOTE}${oneLine(update.summary)}`
+  if (update.next) next = `${nextPrefix}${oneLine(update.next)}`
+  const rest = human.join('\n').trim()
+  return [summary, next, rest].filter(Boolean).join('\n')
+}
+
+function oneLine(s: string): string {
+  return s.replace(/\s+/g, ' ').trim()
+}
+
+interface ContactRow {
+  name: string | null
+  phone: string | null
+  company: string | null
+}
+
+async function loadContact(ctx: AgentExecContext): Promise<ContactRow | null> {
+  const { data } = await ctx.db
+    .from('contacts')
+    .select('name, phone, company')
+    .eq('id', ctx.contactId)
+    .eq('account_id', ctx.accountId)
+    .maybeSingle()
+  return (data as ContactRow | null) ?? null
+}
+
+function contactLabel(c: ContactRow | null): string {
+  return c?.name?.trim() || c?.phone?.trim() || t('unknownContact')
+}
+
+async function logAction(
+  ctx: AgentExecContext,
+  tool: AgentToolName,
+  input: AgentToolInput,
+): Promise<void> {
+  const { error } = await ctx.db.from('ai_agent_actions').insert({
+    account_id: ctx.accountId,
+    conversation_id: ctx.conversationId,
+    contact_id: ctx.contactId,
+    tool,
+    detail: actionDetail(tool, input) || null,
+    payload: input,
+  })
+  if (error) console.error('[ai agent] action log insert failed:', error)
+}
+
+/** Alert the handoff agent, or the owner and admins when none is set. */
+export async function notifyTeam(
+  ctx: AgentExecContext,
+  type: 'ai_agent_handoff' | 'ai_agent_demo' | 'ai_agent_hot_lead',
+  title: string,
+  body: string,
+): Promise<void> {
+  let recipients: string[] = []
+  if (ctx.handoffAgentId) {
+    recipients = [ctx.handoffAgentId]
+  } else {
+    const { data } = await ctx.db
+      .from('profiles')
+      .select('user_id')
+      .eq('account_id', ctx.accountId)
+      .in('account_role', ['owner', 'admin'])
+    recipients = ((data ?? []) as { user_id: string }[]).map((p) => p.user_id)
+  }
+  if (recipients.length === 0) return
+  const { error } = await ctx.db.from('notifications').insert(
+    recipients.map((userId) => ({
+      account_id: ctx.accountId,
+      user_id: userId,
+      type,
+      conversation_id: ctx.conversationId,
+      contact_id: ctx.contactId,
+      title,
+      body: body.slice(0, 500),
+    })),
+  )
+  if (error) console.error('[ai agent] notification insert failed:', error)
+}
+
+interface StageRow {
+  id: string
+  name: string
+  position: number
+}
+
+/** The pipeline the agent files deals in, created on first use. */
+async function resolvePipeline(
+  ctx: AgentExecContext,
+): Promise<{ id: string; stages: StageRow[] } | null> {
+  const loadStages = async (pipelineId: string): Promise<StageRow[]> => {
+    const { data } = await ctx.db
+      .from('pipeline_stages')
+      .select('id, name, position')
+      .eq('pipeline_id', pipelineId)
+      .order('position', { ascending: true })
+    return (data ?? []) as StageRow[]
+  }
+
+  if (ctx.pipelineId) {
+    const { data } = await ctx.db
+      .from('pipelines')
+      .select('id')
+      .eq('id', ctx.pipelineId)
+      .eq('account_id', ctx.accountId)
+      .maybeSingle()
+    if (data) {
+      const stages = await loadStages(data.id as string)
+      if (stages.length > 0) return { id: data.id as string, stages }
+    }
+  }
+
+  const name = t('pipelineName')
+  const { data: existing } = await ctx.db
+    .from('pipelines')
+    .select('id')
+    .eq('account_id', ctx.accountId)
+    .eq('name', name)
+    .order('created_at', { ascending: true })
+    .limit(1)
+  const found = (existing ?? [])[0] as { id: string } | undefined
+  if (found) {
+    const stages = await loadStages(found.id)
+    if (stages.length > 0) return { id: found.id, stages }
+  }
+
+  const { data: created, error } = await ctx.db
+    .from('pipelines')
+    .insert({ user_id: ctx.ownerUserId, account_id: ctx.accountId, name })
+    .select('id')
+    .single()
+  if (error || !created) {
+    console.error('[ai agent] pipeline create failed:', error)
+    return null
+  }
+  const pipelineId = created.id as string
+  const seed: { name: string; color: string }[] = [
+    { name: t('stageNew'), color: '#64748b' },
+    { name: t('stageWarm'), color: '#f59e0b' },
+    { name: t('stageDemo'), color: '#16a34a' },
+    { name: t('stageCustomer'), color: '#0ea5e9' },
+    { name: t('stageDiscarded'), color: '#ef4444' },
+  ]
+  const { error: stageErr } = await ctx.db.from('pipeline_stages').insert(
+    seed.map((s, position) => ({ pipeline_id: pipelineId, position, ...s })),
+  )
+  if (stageErr) {
+    console.error('[ai agent] pipeline stages create failed:', stageErr)
+    return null
+  }
+  return { id: pipelineId, stages: await loadStages(pipelineId) }
+}
+
+interface DealUpdate {
+  stage: AgentStageKey
+  name?: string
+  company?: string
+  summary?: string
+  next?: string
+}
+
+/**
+ * Create or update the prospect's open deal. The stage only ever moves
+ * forward, and never out of a stage the agent doesn't recognise
+ * (Customer, Discarded, anything the team added) — those were set by a
+ * person. Returns whether the deal just reached the demo stage.
+ */
+async function upsertDeal(
+  ctx: AgentExecContext,
+  update: DealUpdate,
+): Promise<{ reachedDemo: boolean }> {
+  const pipeline = await resolvePipeline(ctx)
+  if (!pipeline) return { reachedDemo: false }
+
+  const stageFor = (key: AgentStageKey) =>
+    pipeline.stages.find((s) => stageKeyOf(s.name) === key) ?? null
+  const target = stageFor(update.stage)
+
+  const { data: deals } = await ctx.db
+    .from('deals')
+    .select('id, stage_id, title, notes')
+    .eq('account_id', ctx.accountId)
+    .eq('pipeline_id', pipeline.id)
+    .eq('contact_id', ctx.contactId)
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(1)
+  const deal = (deals ?? [])[0] as
+    | { id: string; stage_id: string; title: string; notes: string | null }
+    | undefined
+
+  const contact = await loadContact(ctx)
+  const autoTitles = [contact?.name, contact?.phone, t('unknownContact')]
+    .map((v) => v?.trim())
+    .filter(Boolean)
+  const company = update.company?.trim() || contact?.company?.trim() || ''
+
+  if (!deal) {
+    const stage = target ?? pipeline.stages[0]
+    const { data: account } = await ctx.db
+      .from('accounts')
+      .select('default_currency')
+      .eq('id', ctx.accountId)
+      .maybeSingle()
+    const { error } = await ctx.db.from('deals').insert({
+      user_id: ctx.ownerUserId,
+      account_id: ctx.accountId,
+      pipeline_id: pipeline.id,
+      stage_id: stage.id,
+      contact_id: ctx.contactId,
+      conversation_id: ctx.conversationId,
+      title: company || update.name?.trim() || contactLabel(contact),
+      value: 0,
+      currency: (account?.default_currency as string | undefined) ?? 'USD',
+      notes: mergeDealNotes(null, update) || null,
+      status: 'open',
+    })
+    if (error) {
+      console.error('[ai agent] deal insert failed:', error)
+      return { reachedDemo: false }
+    }
+    return { reachedDemo: stageKeyOf(stage.name) === 'demo' }
+  }
+
+  const current = pipeline.stages.find((s) => s.id === deal.stage_id)
+  const currentKey = current ? stageKeyOf(current.name) : null
+  const patch: Record<string, unknown> = {}
+  let reachedDemo = false
+  if (
+    target &&
+    currentKey &&
+    STAGE_ORDER.indexOf(update.stage) > STAGE_ORDER.indexOf(currentKey)
+  ) {
+    patch.stage_id = target.id
+    reachedDemo = update.stage === 'demo'
+  }
+  const notes = mergeDealNotes(deal.notes, update)
+  if (notes !== (deal.notes ?? '')) patch.notes = notes
+  // Replace a placeholder title (the contact's name or number) once the
+  // company is known; never one a person typed.
+  if (company && autoTitles.includes(deal.title.trim())) patch.title = company
+
+  if (Object.keys(patch).length > 0) {
+    const { error } = await ctx.db.from('deals').update(patch).eq('id', deal.id)
+    if (error) {
+      console.error('[ai agent] deal update failed:', error)
+      return { reachedDemo: false }
+    }
+  }
+  return { reachedDemo }
+}
+
+async function saveLead(ctx: AgentExecContext, input: AgentToolInput) {
+  const patch: Record<string, unknown> = {}
+  const name = str(input, 'nombre')
+  const company = str(input, 'empresa')
+  const email = str(input, 'correo')
+  if (name) patch.name = name
+  if (company) patch.company = company
+  if (email && EMAIL.test(email)) patch.email = email
+  if (Object.keys(patch).length > 0) {
+    const { error } = await ctx.db
+      .from('contacts')
+      .update(patch)
+      .eq('id', ctx.contactId)
+      .eq('account_id', ctx.accountId)
+    if (error) console.error('[ai agent] contact update failed:', error)
+  }
+
+  // ERP and interest have no column of their own; keep them as a note on
+  // the contact so they're one click away from the chat.
+  const extra = [
+    str(input, 'erp') && `${t('noteErp')}: ${str(input, 'erp')}`,
+    str(input, 'interes') && `${t('noteInterest')}: ${str(input, 'interes')}`,
+  ].filter(Boolean)
+  if (extra.length > 0) {
+    const { error } = await ctx.db.from('contact_notes').insert({
+      contact_id: ctx.contactId,
+      user_id: ctx.ownerUserId,
+      account_id: ctx.accountId,
+      note_text: `${AGENT_NOTE}${extra.join(' · ')}`,
+    })
+    if (error) console.error('[ai agent] contact note insert failed:', error)
+  }
+}
+
+async function alreadyAlerted(ctx: AgentExecContext): Promise<boolean> {
+  const since = new Date(Date.now() - ALERT_REPEAT_MS).toISOString()
+  const { data } = await ctx.db
+    .from('ai_agent_actions')
+    .select('id')
+    .eq('conversation_id', ctx.conversationId)
+    .eq('tool', 'pasar_a_humano')
+    .gte('created_at', since)
+    .limit(1)
+  return (data ?? []).length > 0
+}
+
+async function optOut(ctx: AgentExecContext) {
+  const { error } = await ctx.db
+    .from('conversations')
+    .update({
+      ai_autoreply_disabled: true,
+      ai_handoff_summary: t('optOutNote'),
+    })
+    .eq('id', ctx.conversationId)
+    .eq('account_id', ctx.accountId)
+  if (error) console.error('[ai agent] opt-out update failed:', error)
+
+  const tagName = t('optOutTag')
+  const { data: tags } = await ctx.db
+    .from('tags')
+    .select('id')
+    .eq('account_id', ctx.accountId)
+    .eq('name', tagName)
+    .limit(1)
+  let tagId = ((tags ?? [])[0] as { id: string } | undefined)?.id
+  if (!tagId) {
+    const { data: created, error: tagErr } = await ctx.db
+      .from('tags')
+      .insert({
+        user_id: ctx.ownerUserId,
+        account_id: ctx.accountId,
+        name: tagName,
+        color: '#ef4444',
+      })
+      .select('id')
+      .single()
+    if (tagErr) console.error('[ai agent] opt-out tag create failed:', tagErr)
+    tagId = created?.id as string | undefined
+  }
+  if (tagId) {
+    const { error: linkErr } = await ctx.db
+      .from('contact_tags')
+      .upsert(
+        { contact_id: ctx.contactId, tag_id: tagId },
+        { onConflict: 'contact_id,tag_id', ignoreDuplicates: true },
+      )
+    if (linkErr) console.error('[ai agent] opt-out tag link failed:', linkErr)
+  }
+}
+
+/**
+ * The agent could not answer (the provider failed, refused, or the
+ * reply came back cut off) and the customer is waiting. Leave a note on
+ * the thread and alert the team once — not on every message while the
+ * cause, say an expired key, persists.
+ */
+export async function flagUnanswered(ctx: AgentExecContext): Promise<void> {
+  const note = t('noReplyNote')
+  const { data } = await ctx.db
+    .from('conversations')
+    .select('ai_handoff_summary')
+    .eq('id', ctx.conversationId)
+    .maybeSingle()
+  if (data?.ai_handoff_summary === note) return
+  const { error } = await ctx.db
+    .from('conversations')
+    .update({ ai_handoff_summary: note })
+    .eq('id', ctx.conversationId)
+    .eq('account_id', ctx.accountId)
+  if (error) console.error('[ai agent] no-reply note failed:', error)
+  const contact = await loadContact(ctx)
+  await notifyTeam(
+    ctx,
+    'ai_agent_handoff',
+    t('noReplyTitle'),
+    contactLabel(contact),
+  )
+}
+
+/** The agent answered again — drop a stale "could not answer" note. */
+export async function clearUnansweredFlag(ctx: AgentExecContext): Promise<void> {
+  const { error } = await ctx.db
+    .from('conversations')
+    .update({ ai_handoff_summary: null })
+    .eq('id', ctx.conversationId)
+    .eq('account_id', ctx.accountId)
+    .eq('ai_handoff_summary', t('noReplyNote'))
+  if (error) console.error('[ai agent] clearing no-reply note failed:', error)
+}
+
+/** The real executor: every tool writes to the CRM. */
+export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
+  return async (name, input) => {
+    switch (name) {
+      case 'guardar_lead': {
+        await logAction(ctx, name, input)
+        await saveLead(ctx, input)
+        return TOOL_RESULT.leadSaved
+      }
+      case 'pasar_a_humano': {
+        // Read before logging — the row we're about to write would
+        // otherwise count as the earlier alert.
+        const repeated = await alreadyAlerted(ctx)
+        await logAction(ctx, name, input)
+        const reason = str(input, 'motivo')
+        const { error } = await ctx.db
+          .from('conversations')
+          .update({
+            ai_handoff_summary: t('handoffNote', {
+              reason: reason || t('noReason'),
+            }),
+          })
+          .eq('id', ctx.conversationId)
+          .eq('account_id', ctx.accountId)
+        if (error) console.error('[ai agent] handoff note failed:', error)
+        if (repeated) return TOOL_RESULT.teamAlreadyNotified
+        const contact = await loadContact(ctx)
+        await notifyTeam(
+          ctx,
+          'ai_agent_handoff',
+          t('handoffTitle'),
+          `${contactLabel(contact)}: ${reason || t('noReason')}`,
+        )
+        return TOOL_RESULT.teamNotified
+      }
+      case 'marcar_sin_respuesta': {
+        await logAction(ctx, name, input)
+        return TOOL_RESULT.unanswered
+      }
+      case 'calificar': {
+        await logAction(ctx, name, input)
+        const score = qualifyScore(input)
+        const summary = `${t('score', { score })}. ${str(input, 'resumen')}`.trim()
+        const { reachedDemo } = await upsertDeal(ctx, {
+          stage: stageForScore(score),
+          name: str(input, 'nombre'),
+          company: str(input, 'empresa'),
+          summary,
+        })
+        if (reachedDemo) {
+          const contact = await loadContact(ctx)
+          await notifyTeam(
+            ctx,
+            'ai_agent_hot_lead',
+            t('hotLeadTitle'),
+            `${contactLabel(contact)}: ${summary}`,
+          )
+        }
+        return score >= 70 ? TOOL_RESULT.qualifiedHot : TOOL_RESULT.qualified
+      }
+      case 'solicitar_demo': {
+        await logAction(ctx, name, input)
+        const when = str(input, 'cuando') || t('toBeDefined')
+        await upsertDeal(ctx, {
+          stage: 'demo',
+          summary: str(input, 'resumen') || undefined,
+          next: t('confirmDemo', { when }),
+        })
+        const contact = await loadContact(ctx)
+        await notifyTeam(
+          ctx,
+          'ai_agent_demo',
+          t('demoTitle'),
+          `${contactLabel(contact)}: ${when}`,
+        )
+        return TOOL_RESULT.demoRequested
+      }
+      case 'registrar_baja': {
+        await logAction(ctx, name, input)
+        await optOut(ctx)
+        return TOOL_RESULT.optedOut
+      }
+      default:
+        return TOOL_RESULT.unknown
+    }
+  }
+}
+
+/**
+ * Dry-run executor for the Playground: answers the model exactly as the
+ * real one would, writes nothing, and records what would have happened
+ * in `log` so the tester can see it — and so the next turn's "already
+ * done" state is right.
+ */
+export function createSimExecutor(log: AgentAction[]): AgentToolExecutor {
+  return async (name, input) => {
+    const repeated =
+      name === 'pasar_a_humano' && log.some((a) => a.tool === 'pasar_a_humano')
+    log.push({ tool: name, detail: actionDetail(name, input) })
+    switch (name) {
+      case 'guardar_lead':
+        return TOOL_RESULT.leadSaved
+      case 'pasar_a_humano':
+        return repeated
+          ? TOOL_RESULT.teamAlreadyNotified
+          : TOOL_RESULT.teamNotified
+      case 'marcar_sin_respuesta':
+        return TOOL_RESULT.unanswered
+      case 'calificar':
+        return qualifyScore(input) >= 70
+          ? TOOL_RESULT.qualifiedHot
+          : TOOL_RESULT.qualified
+      case 'solicitar_demo':
+        return TOOL_RESULT.demoRequested
+      case 'registrar_baja':
+        return TOOL_RESULT.optedOut
+      default:
+        return TOOL_RESULT.unknown
+    }
+  }
+}

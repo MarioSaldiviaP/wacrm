@@ -1,0 +1,530 @@
+import { describe, expect, it } from 'vitest'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  clearUnansweredFlag,
+  createAgentExecutor,
+  createSimExecutor,
+  flagUnanswered,
+  mergeDealNotes,
+  stageKeyOf,
+  type AgentExecContext,
+} from './execute'
+import { TOOL_RESULT, type AgentAction } from './tools'
+
+// ------------------------------------------------------------
+// A recording stand-in for the Supabase query builder. Every awaited
+// chain is logged as one operation and answered by `respond`.
+// ------------------------------------------------------------
+
+interface Op {
+  table: string
+  kind: 'select' | 'insert' | 'update' | 'upsert'
+  payload?: unknown
+  filters: Record<string, unknown>
+}
+
+type Rows = Record<string, unknown>[]
+
+function fakeDb(respond: (op: Op) => Rows | null = () => []) {
+  const ops: Op[] = []
+  const db = {
+    from(table: string) {
+      const op: Op = { table, kind: 'select', filters: {} }
+      const settle = (single: boolean) => {
+        ops.push(op)
+        const rows = respond(op) ?? []
+        return Promise.resolve({
+          data: single ? (rows[0] ?? null) : rows,
+          error: null,
+          count: rows.length,
+        })
+      }
+      const chain: Record<string, unknown> = {
+        select: () => chain,
+        insert: (payload: unknown) => {
+          op.kind = 'insert'
+          op.payload = payload
+          return chain
+        },
+        update: (payload: unknown) => {
+          op.kind = 'update'
+          op.payload = payload
+          return chain
+        },
+        upsert: (payload: unknown) => {
+          op.kind = 'upsert'
+          op.payload = payload
+          return chain
+        },
+        eq: (column: string, value: unknown) => {
+          op.filters[column] = value
+          return chain
+        },
+        in: (column: string, value: unknown) => {
+          op.filters[column] = value
+          return chain
+        },
+        gte: () => chain,
+        order: () => chain,
+        limit: () => chain,
+        maybeSingle: () => settle(true),
+        single: () => settle(true),
+        then: (
+          resolve: (v: unknown) => unknown,
+          reject: (e: unknown) => unknown,
+        ) => settle(false).then(resolve, reject),
+      }
+      return chain
+    },
+  }
+  const of = (table: string, kind: Op['kind']) =>
+    ops.filter((o) => o.table === table && o.kind === kind)
+  return { db: db as unknown as SupabaseClient, ops, of }
+}
+
+function ctx(db: SupabaseClient, over: Partial<AgentExecContext> = {}): AgentExecContext {
+  return {
+    db,
+    accountId: 'acct-1',
+    conversationId: 'conv-1',
+    contactId: 'contact-1',
+    ownerUserId: 'owner-1',
+    handoffAgentId: null,
+    pipelineId: null,
+    ...over,
+  }
+}
+
+const CONTACT = { name: 'Ana', phone: '+56911112222', company: null }
+const STAGES = [
+  { id: 's-new', name: 'New', position: 0 },
+  { id: 's-warm', name: 'Warm', position: 1 },
+  { id: 's-demo', name: 'Demo', position: 2 },
+  { id: 's-customer', name: 'Customer', position: 3 },
+]
+
+/** A pipeline that already exists, plus whatever deal the test wants. */
+function withPipeline(deal: Record<string, unknown> | null) {
+  return (op: Op): Rows => {
+    if (op.kind !== 'select') return op.table === 'pipelines' ? [{ id: 'pipe-1' }] : []
+    switch (op.table) {
+      case 'pipelines':
+        return [{ id: 'pipe-1' }]
+      case 'pipeline_stages':
+        return STAGES
+      case 'deals':
+        return deal ? [deal] : []
+      case 'contacts':
+        return [CONTACT]
+      case 'accounts':
+        return [{ default_currency: 'CLP' }]
+      case 'profiles':
+        return [{ user_id: 'owner-1' }, { user_id: 'admin-1' }]
+      default:
+        return []
+    }
+  }
+}
+
+const HOT = {
+  vende_a_empresas: true,
+  problema_claro: true,
+  pedidos_habituales: true,
+  sistema_o_listas: true,
+  decide: true,
+  quiere_ahora: true,
+  empresa: 'Ferretería Sur',
+  resumen: 'Distribuidora, 300 pedidos al mes',
+}
+
+describe('stageKeyOf', () => {
+  it('recognises stages by name, accent- and case-insensitively', () => {
+    expect(stageKeyOf('Nuevo')).toBe('nuevo')
+    expect(stageKeyOf('NEW LEADS')).toBe('nuevo')
+    expect(stageKeyOf('Tibio')).toBe('tibio')
+    expect(stageKeyOf('Calificación')).toBe('tibio')
+    expect(stageKeyOf('Demo agendada')).toBe('demo')
+    expect(stageKeyOf('Reunión')).toBe('demo')
+  })
+
+  it('does not claim stages a person owns', () => {
+    expect(stageKeyOf('Cliente')).toBeNull()
+    expect(stageKeyOf('Descartado')).toBeNull()
+    expect(stageKeyOf('Propuesta enviada')).toBeNull()
+  })
+})
+
+describe('mergeDealNotes', () => {
+  it('writes the agent lines above what a person wrote', () => {
+    expect(
+      mergeDealNotes('Llamar el lunes', { summary: 'Score 70/100. Mayorista' }),
+    ).toBe('🤖 Score 70/100. Mayorista\nLlamar el lunes')
+  })
+
+  it('replaces its own lines and never a person’s', () => {
+    const first = mergeDealNotes('Ojo: paga a 60 días', {
+      summary: 'Score 40/100',
+      next: 'Confirm demo: jueves',
+    })
+    const second = mergeDealNotes(first, { summary: 'Score 85/100' })
+    expect(second).toBe(
+      '🤖 Score 85/100\n🤖 Next step: Confirm demo: jueves\nOjo: paga a 60 días',
+    )
+  })
+
+  it('flattens a multi-line summary so it stays one agent line', () => {
+    expect(mergeDealNotes(null, { summary: 'a\nb' })).toBe('🤖 a b')
+  })
+
+  it('returns an empty string when there is nothing to say', () => {
+    expect(mergeDealNotes(null, {})).toBe('')
+  })
+})
+
+describe('guardar_lead', () => {
+  it('logs the action and saves name, company and a valid email', async () => {
+    const f = fakeDb()
+    const result = await createAgentExecutor(ctx(f.db))('guardar_lead', {
+      nombre: 'Ana Rojas',
+      empresa: 'Ferretería Sur',
+      correo: 'ana@ferreteriasur.cl',
+    })
+    expect(result).toBe(TOOL_RESULT.leadSaved)
+    expect(f.of('ai_agent_actions', 'insert')[0].payload).toMatchObject({
+      account_id: 'acct-1',
+      conversation_id: 'conv-1',
+      tool: 'guardar_lead',
+      detail: 'Ana Rojas, Ferretería Sur, ana@ferreteriasur.cl',
+    })
+    const update = f.of('contacts', 'update')[0]
+    expect(update.payload).toEqual({
+      name: 'Ana Rojas',
+      company: 'Ferretería Sur',
+      email: 'ana@ferreteriasur.cl',
+    })
+    // Scoped to the account: the service role bypasses RLS.
+    expect(update.filters).toMatchObject({ id: 'contact-1', account_id: 'acct-1' })
+    expect(f.of('contact_notes', 'insert')).toHaveLength(0)
+  })
+
+  it('drops an email that is not one and keeps the ERP as a note', async () => {
+    const f = fakeDb()
+    await createAgentExecutor(ctx(f.db))('guardar_lead', {
+      nombre: 'Ana',
+      empresa: 'Sur',
+      correo: 'no tengo',
+      erp: 'Odoo',
+    })
+    expect(f.of('contacts', 'update')[0].payload).toEqual({
+      name: 'Ana',
+      company: 'Sur',
+    })
+    expect(f.of('contact_notes', 'insert')[0].payload).toMatchObject({
+      contact_id: 'contact-1',
+      user_id: 'owner-1',
+      account_id: 'acct-1',
+      note_text: '🤖 ERP: Odoo',
+    })
+  })
+})
+
+describe('pasar_a_humano', () => {
+  it('alerts the owner and admins the first time and keeps the bot on', async () => {
+    const f = fakeDb(withPipeline(null))
+    const result = await createAgentExecutor(ctx(f.db))('pasar_a_humano', {
+      motivo: 'pide que lo llamen',
+    })
+    expect(result).toBe(TOOL_RESULT.teamNotified)
+
+    const note = f.of('conversations', 'update')[0].payload as Record<string, unknown>
+    expect(note.ai_handoff_summary).toContain('pide que lo llamen')
+    // Soft handoff: the agent keeps answering.
+    expect(note).not.toHaveProperty('ai_autoreply_disabled')
+    expect(note).not.toHaveProperty('assigned_agent_id')
+
+    const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
+    expect(rows.map((r) => r.user_id)).toEqual(['owner-1', 'admin-1'])
+    expect(rows[0]).toMatchObject({
+      type: 'ai_agent_handoff',
+      conversation_id: 'conv-1',
+      contact_id: 'contact-1',
+      body: 'Ana: pide que lo llamen',
+    })
+  })
+
+  it('does not alert twice within a day', async () => {
+    const f = fakeDb((op) =>
+      op.table === 'ai_agent_actions' && op.kind === 'select' ? [{ id: 'a1' }] : [],
+    )
+    const result = await createAgentExecutor(ctx(f.db))('pasar_a_humano', {
+      motivo: 'insiste',
+    })
+    expect(result).toBe(TOOL_RESULT.teamAlreadyNotified)
+    expect(f.of('notifications', 'insert')).toHaveLength(0)
+    // Still logged — the Activity tab shows every ask.
+    expect(f.of('ai_agent_actions', 'insert')).toHaveLength(1)
+  })
+
+  it('checks for an earlier alert before logging this one', async () => {
+    const f = fakeDb(withPipeline(null))
+    await createAgentExecutor(ctx(f.db))('pasar_a_humano', { motivo: 'x' })
+    const actionOps = f.ops.filter((o) => o.table === 'ai_agent_actions')
+    expect(actionOps.map((o) => o.kind)).toEqual(['select', 'insert'])
+  })
+
+  it('alerts only the configured teammate when there is one', async () => {
+    const f = fakeDb(withPipeline(null))
+    await createAgentExecutor(ctx(f.db, { handoffAgentId: 'maria-1' }))(
+      'pasar_a_humano',
+      { motivo: 'reclamo' },
+    )
+    const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
+    expect(rows.map((r) => r.user_id)).toEqual(['maria-1'])
+    expect(f.of('profiles', 'select')).toHaveLength(0)
+  })
+})
+
+describe('calificar', () => {
+  it('opens a deal in Demo for a hot prospect and tells the team', async () => {
+    const f = fakeDb(withPipeline(null))
+    const result = await createAgentExecutor(ctx(f.db))('calificar', HOT)
+    expect(result).toBe(TOOL_RESULT.qualifiedHot)
+
+    expect(f.of('deals', 'insert')[0].payload).toMatchObject({
+      account_id: 'acct-1',
+      user_id: 'owner-1',
+      pipeline_id: 'pipe-1',
+      stage_id: 's-demo',
+      contact_id: 'contact-1',
+      conversation_id: 'conv-1',
+      title: 'Ferretería Sur',
+      currency: 'CLP',
+      status: 'open',
+      notes: '🤖 Score 100/100. Distribuidora, 300 pedidos al mes',
+    })
+    const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
+    expect(rows[0].type).toBe('ai_agent_hot_lead')
+  })
+
+  it('files a lukewarm prospect without alerting anyone', async () => {
+    const f = fakeDb(withPipeline(null))
+    const result = await createAgentExecutor(ctx(f.db))('calificar', {
+      vende_a_empresas: true,
+      problema_claro: true,
+      resumen: 'Almacén',
+    })
+    expect(result).toBe(TOOL_RESULT.qualified)
+    expect(f.of('deals', 'insert')[0].payload).toMatchObject({ stage_id: 's-warm' })
+    expect(f.of('notifications', 'insert')).toHaveLength(0)
+  })
+
+  it('moves an existing deal forward', async () => {
+    const f = fakeDb(
+      withPipeline({ id: 'deal-1', stage_id: 's-new', title: 'Ana', notes: null }),
+    )
+    await createAgentExecutor(ctx(f.db))('calificar', HOT)
+    expect(f.of('deals', 'insert')).toHaveLength(0)
+    const patch = f.of('deals', 'update')[0].payload as Record<string, unknown>
+    expect(patch.stage_id).toBe('s-demo')
+    // The placeholder title (the contact's name) becomes the company.
+    expect(patch.title).toBe('Ferretería Sur')
+  })
+
+  it('never moves a deal backwards', async () => {
+    const f = fakeDb(
+      withPipeline({
+        id: 'deal-1',
+        stage_id: 's-demo',
+        title: 'Ferretería Sur',
+        notes: null,
+      }),
+    )
+    await createAgentExecutor(ctx(f.db))('calificar', {
+      vende_a_empresas: true,
+      resumen: 'Ya no está tan seguro',
+    })
+    const patch = f.of('deals', 'update')[0].payload as Record<string, unknown>
+    expect(patch).not.toHaveProperty('stage_id')
+    expect(patch.notes).toContain('Score 25/100')
+    expect(f.of('notifications', 'insert')).toHaveLength(0)
+  })
+
+  it('leaves a deal alone in a stage a person put it in', async () => {
+    const f = fakeDb(
+      withPipeline({
+        id: 'deal-1',
+        stage_id: 's-customer',
+        title: 'Contrato 2027',
+        notes: null,
+      }),
+    )
+    await createAgentExecutor(ctx(f.db))('calificar', HOT)
+    const patch = f.of('deals', 'update')[0].payload as Record<string, unknown>
+    expect(patch).not.toHaveProperty('stage_id')
+    // A title someone typed is theirs.
+    expect(patch).not.toHaveProperty('title')
+    expect(f.of('notifications', 'insert')).toHaveLength(0)
+  })
+})
+
+describe('solicitar_demo', () => {
+  it('moves the deal to Demo, notes the day and alerts the team', async () => {
+    const f = fakeDb(
+      withPipeline({ id: 'deal-1', stage_id: 's-warm', title: 'Ana', notes: 'x' }),
+    )
+    const result = await createAgentExecutor(ctx(f.db))('solicitar_demo', {
+      cuando: 'jueves en la tarde',
+    })
+    expect(result).toBe(TOOL_RESULT.demoRequested)
+    const patch = f.of('deals', 'update')[0].payload as Record<string, unknown>
+    expect(patch.stage_id).toBe('s-demo')
+    expect(patch.notes).toBe('🤖 Next step: Confirm demo: jueves en la tarde\nx')
+    const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
+    expect(rows[0]).toMatchObject({
+      type: 'ai_agent_demo',
+      body: 'Ana: jueves en la tarde',
+    })
+  })
+
+  it('creates the sales pipeline, with its stages, the first time', async () => {
+    const f = fakeDb((op) => {
+      if (op.table === 'pipelines' && op.kind === 'insert') return [{ id: 'pipe-new' }]
+      if (op.table === 'pipeline_stages' && op.kind === 'select') {
+        return [
+          { id: 'n1', name: 'New', position: 0 },
+          { id: 'n2', name: 'Warm', position: 1 },
+          { id: 'n3', name: 'Demo', position: 2 },
+        ]
+      }
+      if (op.table === 'contacts') return [CONTACT]
+      return []
+    })
+    await createAgentExecutor(ctx(f.db))('solicitar_demo', { cuando: 'lunes' })
+
+    expect(f.of('pipelines', 'insert')[0].payload).toEqual({
+      user_id: 'owner-1',
+      account_id: 'acct-1',
+      name: 'WhatsApp sales',
+    })
+    const stages = f.of('pipeline_stages', 'insert')[0].payload as Record<string, unknown>[]
+    expect(stages.map((s) => s.name)).toEqual([
+      'New',
+      'Warm',
+      'Demo',
+      'Customer',
+      'Discarded',
+    ])
+    expect(stages.map((s) => s.position)).toEqual([0, 1, 2, 3, 4])
+    expect(f.of('deals', 'insert')[0].payload).toMatchObject({
+      pipeline_id: 'pipe-new',
+      stage_id: 'n3',
+    })
+  })
+})
+
+describe('marcar_sin_respuesta', () => {
+  it('only records the question', async () => {
+    const f = fakeDb()
+    const result = await createAgentExecutor(ctx(f.db))('marcar_sin_respuesta', {
+      pregunta: '¿Integran con Defontana?',
+    })
+    expect(result).toBe(TOOL_RESULT.unanswered)
+    expect(f.ops).toHaveLength(1)
+    expect(f.ops[0]).toMatchObject({
+      table: 'ai_agent_actions',
+      kind: 'insert',
+    })
+  })
+})
+
+describe('registrar_baja', () => {
+  it('turns the bot off on the thread and tags the contact', async () => {
+    const f = fakeDb((op) =>
+      op.table === 'tags' && op.kind === 'insert' ? [{ id: 'tag-1' }] : [],
+    )
+    const result = await createAgentExecutor(ctx(f.db))('registrar_baja', {})
+    expect(result).toBe(TOOL_RESULT.optedOut)
+    expect(f.of('conversations', 'update')[0].payload).toMatchObject({
+      ai_autoreply_disabled: true,
+    })
+    expect(f.of('tags', 'insert')[0].payload).toMatchObject({
+      account_id: 'acct-1',
+      user_id: 'owner-1',
+      name: 'Do not contact',
+    })
+    expect(f.of('contact_tags', 'upsert')[0].payload).toEqual({
+      contact_id: 'contact-1',
+      tag_id: 'tag-1',
+    })
+  })
+
+  it('reuses the tag when the account already has it', async () => {
+    const f = fakeDb((op) =>
+      op.table === 'tags' && op.kind === 'select' ? [{ id: 'tag-9' }] : [],
+    )
+    await createAgentExecutor(ctx(f.db))('registrar_baja', {})
+    expect(f.of('tags', 'insert')).toHaveLength(0)
+    expect(f.of('contact_tags', 'upsert')[0].payload).toMatchObject({ tag_id: 'tag-9' })
+  })
+})
+
+describe('flagUnanswered / clearUnansweredFlag', () => {
+  it('leaves a note and alerts the team once', async () => {
+    const f = fakeDb(withPipeline(null))
+    await flagUnanswered(ctx(f.db))
+    expect(f.of('conversations', 'update')).toHaveLength(1)
+    expect(f.of('notifications', 'insert')).toHaveLength(1)
+  })
+
+  it('does not alert again while the note is still there', async () => {
+    const f = fakeDb((op) =>
+      op.table === 'conversations' && op.kind === 'select'
+        ? [{ ai_handoff_summary: '⚠️ The agent could not reply. Answer this chat by hand.' }]
+        : [],
+    )
+    await flagUnanswered(ctx(f.db))
+    expect(f.of('conversations', 'update')).toHaveLength(0)
+    expect(f.of('notifications', 'insert')).toHaveLength(0)
+  })
+
+  it('clears only its own note', async () => {
+    const f = fakeDb()
+    await clearUnansweredFlag(ctx(f.db))
+    const op = f.of('conversations', 'update')[0]
+    expect(op.payload).toEqual({ ai_handoff_summary: null })
+    expect(op.filters.ai_handoff_summary).toBe(
+      '⚠️ The agent could not reply. Answer this chat by hand.',
+    )
+  })
+})
+
+describe('createSimExecutor', () => {
+  it('answers like the real one and records what would have happened', async () => {
+    const log: AgentAction[] = []
+    const exec = createSimExecutor(log)
+    expect(await exec('guardar_lead', { nombre: 'Ana', empresa: 'Sur' })).toBe(
+      TOOL_RESULT.leadSaved,
+    )
+    expect(await exec('calificar', HOT)).toBe(TOOL_RESULT.qualifiedHot)
+    expect(await exec('pasar_a_humano', { motivo: 'llamada' })).toBe(
+      TOOL_RESULT.teamNotified,
+    )
+    expect(await exec('pasar_a_humano', { motivo: 'otra vez' })).toBe(
+      TOOL_RESULT.teamAlreadyNotified,
+    )
+    expect(log.map((a) => a.tool)).toEqual([
+      'guardar_lead',
+      'calificar',
+      'pasar_a_humano',
+      'pasar_a_humano',
+    ])
+    expect(log[0].detail).toBe('Ana, Sur')
+  })
+
+  it('treats an alert from an earlier turn as already sent', async () => {
+    const log: AgentAction[] = [{ tool: 'pasar_a_humano', detail: 'antes' }]
+    expect(await createSimExecutor(log)('pasar_a_humano', { motivo: 'x' })).toBe(
+      TOOL_RESULT.teamAlreadyNotified,
+    )
+  })
+})

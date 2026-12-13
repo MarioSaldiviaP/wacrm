@@ -1,0 +1,130 @@
+# Sales agent
+
+The AI assistant has two ways of answering inbound WhatsApp messages on
+its own:
+
+- **Plain bot** (upstream): answers, and when it can't, hands the
+  conversation to a person and goes quiet. Capped at a few replies per
+  conversation.
+- **Sales agent** (this edition): holds the whole conversation and
+  works the CRM while it talks. It never goes quiet on its own — when
+  it needs a person it alerts the team and keeps answering what it can.
+
+Sales-agent mode needs Anthropic (Claude) as the provider: it relies on
+tool use.
+
+## Turning it on
+
+Agents → Setup:
+
+1. Provider **Anthropic (Claude)**, a model, and the API key.
+2. **Business context and instructions** — the sales script. In agent
+   mode it is sent to the model exactly as written.
+3. Switch on **Enable AI assistant** and **Auto-reply to inbound
+   messages**.
+4. In the **Sales agent** card, switch on **Sales-agent mode** and
+   review the four settings below.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Wait before answering | 4 s | Each inbound waits this long; only the last message of a burst is answered, with all of them in view |
+| Pause after a teammate replies | 12 h | A message from a person on the team (inbox, API or the WhatsApp Business app) pauses the agent on that thread. Templates don't count. `0` never pauses |
+| File deals in | automatic | The pipeline for the agent's deals. "Automatic" creates **WhatsApp sales** with the stages New, Warm, Demo, Customer, Discarded |
+| Time zone | `America/Santiago` | For the "today is…" line the model reads, so relative days resolve correctly |
+
+Migration `072_ai_sales_agent.sql` must be applied first.
+
+## What the agent does in the CRM
+
+The model calls a tool; the CRM does the work. The tool names are
+Spanish because the scripts that refer to them are.
+
+| Tool | When the script calls it | Effect |
+| --- | --- | --- |
+| `guardar_lead` | Name and company known | Updates the contact's name, company and (valid) email. ERP and interest go to a contact note |
+| `calificar` | Something new learned about the company | Scores 0–100 from six yes/no answers (the score is computed in code, not by the model) and creates or updates the prospect's open deal: under 40 → New, 40–69 → Warm, 70+ → Demo. Notifies the team the first time a deal reaches Demo |
+| `solicitar_demo` | The person asks for or accepts a demo | Moves the deal to Demo, writes "Next step: Confirm demo: …" in its notes, notifies the team |
+| `pasar_a_humano` | The person asks for someone, complains, is an existing customer… | Notifies the team (at most once per 24 h per conversation) and leaves the reason on the thread's banner. **The agent keeps answering** |
+| `marcar_sin_respuesta` | A question the script doesn't cover | Listed under Activity so the script can be improved |
+| `registrar_baja` | The person asks not to be contacted | Turns the bot off on that thread and tags the contact "Do not contact". The goodbye still goes out |
+
+Every call is also logged to `ai_agent_actions`. That log is what the
+**Activity** tab shows, and what the model is told it has already done
+on the thread ("Ya registrado en este chat: …"), so it doesn't save the
+same lead twice or offer the same demo again.
+
+Deals only move forward, and never out of a stage the agent doesn't
+recognise (Customer, Discarded, or anything the team added): those were
+set by a person. In a pipeline the team built, stages are recognised by
+name — *new/nuevo/lead*, *warm/tibio/qualif…*, *demo/meeting/reunión*.
+The agent's lines in a deal's notes start with 🤖 and are the only ones
+it rewrites.
+
+Notifications go to the teammate chosen under **Notify**, or to the
+owner and admins when none is chosen.
+
+## When the agent does not answer
+
+- A flow or a message-level automation handled the message.
+- A person is assigned to the conversation, or took it over from the
+  inbox banner.
+- A teammate wrote in the thread within the pause window. The inbox
+  banner shows until when; **Resume AI** lifts it.
+- The contact opted out.
+- The sender is a machine: a platform account (Facebook, WhatsApp…) or
+  a one-time code.
+- The message has nothing to react to (a reaction).
+- The model answered `NO_RESPONDER` (the script uses it for spam and
+  abuse).
+- The thread got 60 agent replies in 24 hours — a stop for two bots
+  answering each other, far above any real conversation.
+
+Voice notes, photos and files do reach the agent, described in
+brackets (`[El cliente envió un audio de voz]`), so the script can ask
+for text. The agent does not see inside them.
+
+If the provider fails, refuses, or the reply comes back cut off, nothing
+is sent; the thread gets a "could not reply" note and the team is
+notified once.
+
+## Writing the script
+
+- The script is sent verbatim, followed by a short block with the date
+  and the "already done" state. If it mentions any tool by name it is
+  taken to carry its own rules for them; if it doesn't, a standard set
+  of rules is appended (`DEFAULT_TOOL_PROTOCOL` in
+  `src/lib/ai/agent/run.ts`).
+- Messages written by a person on the team appear to the model
+  prefixed with `[Respuesta del equipo]`. Tell the model to respect
+  them. A customer typing that label has it stripped.
+- Knowledge-base documents are retrieved per question and placed after
+  the script, so they don't disturb prompt caching.
+
+## Testing
+
+Agents → Playground runs the same loop as a dry run: the tools answer
+the model as they would live but write nothing, and what they would have
+done is shown under each reply. Nothing from the Playground reaches
+Activity.
+
+## Where the code is
+
+```
+src/lib/ai/agent/
+  defaults.ts    tunables
+  tools.ts       tool definitions, score, "already done" state
+  context.ts     the transcript the model reads
+  anthropic.ts   Messages API call with tools
+  run.ts         system prompt + the tool loop for one turn
+  execute.ts     what each tool does to the CRM; dry-run executor
+  dispatch.ts    gates, debounce, send
+src/lib/ai/auto-reply.ts            branches into the agent
+src/app/api/ai/agent/actions/       Activity tab data
+src/components/agents/ai-agent-activity.tsx
+supabase/migrations/072_ai_sales_agent.sql
+```
+
+One rule in `run.ts` is load-bearing: the system prompt is built once
+per turn and sent unchanged on every tool round. The model's thinking
+is signed against the prompt it was produced under, and the API rejects
+the next round if the prompt moved in between.

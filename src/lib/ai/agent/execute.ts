@@ -188,6 +188,16 @@ export async function notifyTeam(
       .eq('account_id', ctx.accountId)
       .in('account_role', ['owner', 'admin'])
     recipients = ((data ?? []) as { user_id: string }[]).map((p) => p.user_id)
+    // An owner with several accounts has a profile row only in the one
+    // they have open. Their alert must not depend on which that is: it
+    // waits in this account and shows on the account switcher.
+    const { data: account } = await ctx.db
+      .from('accounts')
+      .select('owner_user_id')
+      .eq('id', ctx.accountId)
+      .maybeSingle()
+    const owner = (account as { owner_user_id?: string } | null)?.owner_user_id
+    if (owner && !recipients.includes(owner)) recipients.push(owner)
   }
   if (recipients.length === 0) return
   const { error } = await ctx.db.from('notifications').insert(

@@ -309,6 +309,35 @@ describe('pasar_a_humano', () => {
     expect(rows.map((r) => r.user_id)).toEqual(['maria-1'])
     expect(f.of('profiles', 'select')).toHaveLength(0)
   })
+
+  // An owner with several accounts has a profile row only in the one
+  // they have open, so the profiles lookup alone would skip them.
+  it('alerts the account owner even while they work in another account', async () => {
+    const base = withPipeline(null)
+    const f = fakeDb((op) => {
+      if (op.kind === 'select' && op.table === 'profiles') return [{ user_id: 'admin-1' }]
+      if (op.kind === 'select' && op.table === 'accounts') {
+        return [{ default_currency: 'CLP', owner_user_id: 'owner-1' }]
+      }
+      return base(op)
+    })
+    await createAgentExecutor(ctx(f.db))('pasar_a_humano', { motivo: 'pide precio' })
+    const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
+    expect(rows.map((r) => r.user_id)).toEqual(['admin-1', 'owner-1'])
+    expect(rows.every((r) => r.account_id === 'acct-1')).toBe(true)
+  })
+
+  it('does not alert the owner twice when they are in this account', async () => {
+    const base = withPipeline(null)
+    const f = fakeDb((op) =>
+      op.kind === 'select' && op.table === 'accounts'
+        ? [{ default_currency: 'CLP', owner_user_id: 'owner-1' }]
+        : base(op),
+    )
+    await createAgentExecutor(ctx(f.db))('pasar_a_humano', { motivo: 'pide precio' })
+    const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
+    expect(rows.map((r) => r.user_id)).toEqual(['owner-1', 'admin-1'])
+  })
 })
 
 describe('calificar', () => {

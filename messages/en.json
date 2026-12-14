@@ -41,7 +41,28 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "accounts": {
+      "trigger": "Switch business account",
+      "label": "Active business",
+      "menuTitle": "Your business accounts",
+      "noWhatsapp": "WhatsApp not connected",
+      "waitingChats": "{count} {count, plural, =1 {chat waiting} other {chats waiting}}",
+      "unreadAlerts": "{count} {count, plural, =1 {unread alert} other {unread alerts}}",
+      "waitingElsewhere": "{count} waiting in your other accounts",
+      "loading": "Loading…",
+      "loadFailed": "Could not load your accounts. Open this menu again.",
+      "new": "New business account",
+      "newTitle": "New business account",
+      "newDescription": "Each business gets its own WhatsApp number, AI agent, contacts and pipeline. Nothing is shared between accounts.",
+      "nameLabel": "Business name",
+      "namePlaceholder": "e.g. Clínica Dental Sur",
+      "cancel": "Cancel",
+      "create": "Create and open",
+      "created": "Account created.",
+      "createFailed": "Could not create the account.",
+      "switchFailed": "Could not switch accounts."
+    }
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -2990,6 +3011,17 @@
       "leave": {
         "ownerCannotLeave": "The account owner cannot leave; transfer ownership first",
         "failed": "Failed to leave the account"
+      },
+      "multi": {
+        "listFailed": "Could not load your accounts.",
+        "accountIdInvalid": "account_id must be a valid account id.",
+        "notOwner": "You can only switch to an account you own.",
+        "leaveFirst": "You are a guest in this account. Leave it before switching to one of your own.",
+        "switchFailed": "Could not switch accounts.",
+        "nameInvalid": "The business name must be between 1 and {max} characters.",
+        "ownerOnly": "Only an account owner can create another account.",
+        "limitReached": "You have reached the limit of business accounts.",
+        "createFailed": "Could not create the account."
       }
     },
     "invitations": {

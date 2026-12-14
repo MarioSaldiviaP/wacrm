@@ -1,0 +1,324 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import {
+  Bell,
+  Building2,
+  Check,
+  ChevronsUpDown,
+  Loader2,
+  MessageSquare,
+  Plus,
+} from "lucide-react";
+
+import { useAuth } from "@/hooks/use-auth";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+// ============================================================
+// Account switcher — one person, several business accounts.
+//
+// Shown to owners in the sidebar. Lists the accounts they own, with
+// what's waiting in each, switches the active one and creates a new
+// one. Switching changes which account every query on the page reads,
+// so it ends in a full reload rather than a client-side navigation:
+// nothing cached from the previous account may survive it.
+// ============================================================
+
+interface MyAccount {
+  id: string;
+  name: string;
+  is_active: boolean;
+  whatsapp_connected: boolean;
+  unread_notifications: number;
+  waiting_conversations: number;
+}
+
+const MAX_NAME_LEN = 80;
+
+async function readError(res: Response, fallback: string): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  return body?.error || fallback;
+}
+
+async function fetchAccounts(): Promise<MyAccount[] | null> {
+  try {
+    const res = await fetch("/api/account/mine", { cache: "no-store" });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { accounts?: MyAccount[] };
+    return body.accounts ?? [];
+  } catch {
+    return null;
+  }
+}
+
+export function AccountSwitcher() {
+  const t = useTranslations("Sidebar.accounts");
+  const { account } = useAuth();
+  const [accounts, setAccounts] = useState<MyAccount[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  // null = not loaded yet. A failed load falls back to the account the
+  // page already knows about, so the menu never spins forever.
+  const applyList = useCallback((list: MyAccount[] | null) => {
+    if (list) {
+      setAccounts(list);
+      setLoadFailed(false);
+    } else {
+      setLoadFailed(true);
+    }
+  }, []);
+
+  const reload = useCallback(() => {
+    void fetchAccounts().then(applyList);
+  }, [applyList]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAccounts().then((list) => {
+      if (!cancelled) applyList(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyList]);
+
+  const others = (accounts ?? []).filter((a) => !a.is_active);
+  const waitingElsewhere = others.reduce(
+    (sum, a) => sum + a.unread_notifications + a.waiting_conversations,
+    0,
+  );
+
+  const switchTo = async (id: string) => {
+    if (busy) return;
+    setBusy(id);
+    try {
+      const res = await fetch("/api/account/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account_id: id }),
+      });
+      if (!res.ok) {
+        toast.error(await readError(res, t("switchFailed")));
+        setBusy(null);
+        return;
+      }
+      window.location.assign("/dashboard");
+    } catch {
+      toast.error(t("switchFailed"));
+      setBusy(null);
+    }
+  };
+
+  const create = async () => {
+    const trimmed = name.trim();
+    if (!trimmed || creating) return;
+    setCreating(true);
+    try {
+      const res = await fetch("/api/account/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed, switch: true }),
+      });
+      if (!res.ok) {
+        toast.error(await readError(res, t("createFailed")));
+        setCreating(false);
+        return;
+      }
+      const body = (await res.json()) as { switched?: boolean };
+      if (body.switched) {
+        // A new account has nothing in it yet; start where it gets its number.
+        window.location.assign("/settings?tab=whatsapp");
+        return;
+      }
+      toast.success(t("created"));
+      setCreating(false);
+      setDialogOpen(false);
+      setName("");
+      reload();
+    } catch {
+      toast.error(t("createFailed"));
+      setCreating(false);
+    }
+  };
+
+  return (
+    <>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) reload();
+        }}
+      >
+        <DropdownMenuTrigger
+          aria-label={t("trigger")}
+          className="mb-2 flex w-full items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-left transition-colors hover:bg-muted focus:bg-muted focus:outline-none data-popup-open:bg-muted"
+        >
+          <Building2 className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              {t("label")}
+            </span>
+            <span
+              className="block truncate text-sm font-medium text-foreground"
+              title={account?.name ?? ""}
+            >
+              {account?.name ?? "…"}
+            </span>
+          </span>
+          {waitingElsewhere > 0 ? (
+            <span
+              className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
+              title={t("waitingElsewhere", { count: waitingElsewhere })}
+            >
+              {waitingElsewhere > 99 ? "99+" : waitingElsewhere}
+            </span>
+          ) : null}
+          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          side="top"
+          sideOffset={6}
+          className="w-72 max-w-[calc(100vw-2rem)] bg-popover text-popover-foreground ring-border"
+        >
+          <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+            {t("menuTitle")}
+          </p>
+          {(accounts ?? []).map((a) => (
+            <DropdownMenuItem
+              key={a.id}
+              disabled={busy !== null}
+              onClick={() => {
+                if (!a.is_active) void switchTo(a.id);
+              }}
+              className="flex cursor-pointer items-center gap-2"
+            >
+              <span className="flex size-4 shrink-0 items-center justify-center">
+                {busy === a.id ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : a.is_active ? (
+                  <Check className="size-4 text-primary" />
+                ) : null}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{a.name}</span>
+                {!a.whatsapp_connected ? (
+                  <span className="block text-[11px] text-muted-foreground">
+                    {t("noWhatsapp")}
+                  </span>
+                ) : null}
+              </span>
+              {a.waiting_conversations > 0 ? (
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+                  title={t("waitingChats", { count: a.waiting_conversations })}
+                >
+                  <MessageSquare className="size-3.5" />
+                  {a.waiting_conversations}
+                </span>
+              ) : null}
+              {a.unread_notifications > 0 ? (
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+                  title={t("unreadAlerts", { count: a.unread_notifications })}
+                >
+                  <Bell className="size-3.5" />
+                  {a.unread_notifications}
+                </span>
+              ) : null}
+            </DropdownMenuItem>
+          ))}
+          {accounts === null && !loadFailed ? (
+            <p className="flex items-center gap-2 px-2 py-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              {t("loading")}
+            </p>
+          ) : null}
+          {loadFailed ? (
+            <p className="px-2 py-2 text-xs text-muted-foreground">
+              {t("loadFailed")}
+            </p>
+          ) : null}
+          <DropdownMenuSeparator className="bg-border" />
+          <DropdownMenuItem
+            onClick={() => setDialogOpen(true)}
+            className="flex cursor-pointer items-center gap-2"
+          >
+            <Plus className="size-4" />
+            {t("new")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          if (!creating) setDialogOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("newTitle")}</DialogTitle>
+            <DialogDescription>{t("newDescription")}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void create();
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="new-account-name">{t("nameLabel")}</Label>
+              <Input
+                id="new-account-name"
+                value={name}
+                maxLength={MAX_NAME_LEN}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t("namePlaceholder")}
+                autoFocus
+                autoComplete="off"
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={creating}
+                onClick={() => setDialogOpen(false)}
+              >
+                {t("cancel")}
+              </Button>
+              <Button type="submit" disabled={creating || !name.trim()}>
+                {creating ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                {t("create")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

@@ -41,7 +41,28 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "accounts": {
+      "trigger": "Cambiar de cuenta de negocio",
+      "label": "Negocio activo",
+      "menuTitle": "Tus cuentas de negocio",
+      "noWhatsapp": "WhatsApp sin conectar",
+      "waitingChats": "{count} {count, plural, =1 {chat esperando} other {chats esperando}}",
+      "unreadAlerts": "{count} {count, plural, =1 {aviso sin leer} other {avisos sin leer}}",
+      "waitingElsewhere": "{count} pendientes en tus otras cuentas",
+      "loading": "Cargando…",
+      "loadFailed": "No se pudieron cargar tus cuentas. Vuelve a abrir este menú.",
+      "new": "Nueva cuenta de negocio",
+      "newTitle": "Nueva cuenta de negocio",
+      "newDescription": "Cada negocio tiene su propio número de WhatsApp, agente de IA, contactos y pipeline. Nada se comparte entre cuentas.",
+      "nameLabel": "Nombre del negocio",
+      "namePlaceholder": "p. ej. Clínica Dental Sur",
+      "cancel": "Cancelar",
+      "create": "Crear y abrir",
+      "created": "Cuenta creada.",
+      "createFailed": "No se pudo crear la cuenta.",
+      "switchFailed": "No se pudo cambiar de cuenta."
+    }
   },
   "Header": {
     "dashboard": "Panel",
@@ -2990,6 +3011,17 @@
       "leave": {
         "ownerCannotLeave": "El propietario de la cuenta no puede salir; primero transfiere la propiedad",
         "failed": "No se pudo salir de la cuenta"
+      },
+      "multi": {
+        "listFailed": "No se pudieron cargar tus cuentas.",
+        "accountIdInvalid": "account_id debe ser un identificador de cuenta válido.",
+        "notOwner": "Solo puedes cambiar a una cuenta de la que eres propietario.",
+        "leaveFirst": "Eres invitado en esta cuenta. Sal de ella antes de cambiar a una tuya.",
+        "switchFailed": "No se pudo cambiar de cuenta.",
+        "nameInvalid": "El nombre del negocio debe tener entre 1 y {max} caracteres.",
+        "ownerOnly": "Solo el propietario de una cuenta puede crear otra.",
+        "limitReached": "Llegaste al límite de cuentas de negocio.",
+        "createFailed": "No se pudo crear la cuenta."
       }
     },
     "invitations": {

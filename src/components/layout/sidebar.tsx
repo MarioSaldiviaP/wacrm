@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { AccountSwitcher } from "@/components/layout/account-switcher";
 
 // Per-role chip metadata used in the sidebar's account strip + the
 // Members tab roster. Keeping this near both consumers in a single
@@ -300,7 +301,12 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               match, so we hide it to avoid duplicating the user name
               below; for renamed or shared accounts it tells the user
               which account they're acting in. */}
-          {showAccountStrip && account?.name ? (
+          {accountRole === "owner" ? (
+            // Owners can run several business accounts: the strip
+            // becomes the switcher (current account, the others with
+            // what's waiting in each, and "new account").
+            <AccountSwitcher />
+          ) : showAccountStrip && account?.name ? (
             <div className="mb-2 flex items-center gap-2 px-3 text-xs text-muted-foreground">
               <UsersRound className="size-3.5 shrink-0" />
               {/* `title=` exposes the full name on hover when it

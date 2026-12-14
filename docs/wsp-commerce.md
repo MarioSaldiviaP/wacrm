@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.1.2** (on wacrm 0.8.0).
+Edition version: **wsp-1.2.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -13,6 +13,7 @@ Edition version: **wsp-1.1.2** (on wacrm 0.8.0).
 | --- | --- | --- |
 | Connect a number | "Connect with QR": Meta Embedded Signup and coexistence with the WhatsApp Business app, next to the manual form | [embedded-signup-qr.md](./embedded-signup-qr.md) |
 | Sales agent | The auto-reply bot can run as an agent that holds the whole conversation and works the CRM through tools: saves the lead, qualifies and files a deal, logs demo requests, alerts the team and keeps answering, records opt-outs. Anthropic only | [sales-agent.md](./sales-agent.md) |
+| Several accounts | One sign-in, several business accounts: an owner creates accounts and switches between them from the sidebar; each keeps its own number, agent, contacts and pipeline | [multi-account.md](./multi-account.md) |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
 | Theme | `wsp` accent (green, mint, graphite) as the default, light mode as the default. The upstream accents and dark mode stay in Settings → Appearance | `src/app/globals.css`, `src/lib/themes.ts` |
 | Light mode | Status colours written for dark surfaces (`text-amber-300`, `bg-red-950/30`…) are re-pointed in light mode so warnings and errors stay readable | `src/app/globals.css` |
@@ -35,6 +36,10 @@ Apply every file in `supabase/migrations/` in order, including
 `072_ai_sales_agent.sql`. Run 072 **before** deploying wsp-1.1.0: the
 AI config loader selects its columns, so the assistant stops loading
 on a database that doesn't have them yet.
+
+Run `073_multi_account_owner.sql` **before** deploying wsp-1.2.0: the
+account switcher calls its RPCs as soon as an owner opens the sidebar.
+The migration is additive, so it can go in while 1.1.x is still live.
 
 ## Staying current with upstream
 
@@ -74,6 +79,19 @@ messages do not start a new AI pause; a pause that was running in the
 Worker is carried over as it was.
 
 ## Changelog
+
+### wsp-1.2.0 — 2026-12-14
+
+- Several business accounts under one sign-in. Owners get an account
+  switcher in the sidebar: the accounts they own, what is waiting in
+  each (unread chats, unread alerts, WhatsApp not connected), "New
+  business account", and switching. Migration 073; three routes under
+  `/api/account/` (`mine`, `switch`, `create`).
+- Agent alerts always reach the account owner, also while they are
+  working in another of their accounts.
+- Leaving or being removed from a shared account returns a user to an
+  account they already own, when they have one, instead of creating an
+  empty one.
 
 ### wsp-1.1.2 — 2026-12-13
 

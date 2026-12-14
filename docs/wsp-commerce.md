@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.7.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.8.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -18,6 +18,7 @@ Edition version: **wsp-1.7.0** (on wacrm 0.8.0).
 | Own qualification | Each account's agent can score prospects on its own signals and call its next step by its own name (an evaluation, a quote, a visit) instead of the built-in B2B signals and "demo" | [sales-agent.md](./sales-agent.md#an-accounts-own-qualification) |
 | Sequences | Automations with waits can stop by themselves: when the contact replies, a person takes the chat, a tag or stage says so, the 24-hour window closed or nothing was left unanswered; hold outside sending hours; count a wait from the start of the run. Plus a scheduler that needs no secret copied by hand | [sequences.md](./sequences.md) |
 | Alerts by WhatsApp | The agent's alerts (demo asked, hot prospect, person asked for) can also go to a phone, by WhatsApp, from the business's own line. Off until a number is typed | [sales-agent.md](./sales-agent.md#the-same-alert-on-whatsapp) |
+| Demo chats | A chat where the team tries the system out can be filed as a demo: it leaves the pipeline, gets no sequence and no broadcast, and is kept under its own inbox filter, where the agent still answers it | [demo-chats.md](./demo-chats.md) |
 | Templates | Meta's own sample template (`hello_world`) is no longer imported by "Sync from Meta": it cannot be sent to a customer for anything useful and cannot be deleted | `src/lib/whatsapp/meta-sample-template.ts` |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
 | Second brand | The same app as **Bossmaker WSP**, in the look of the Bossmaker One home screen, with a switch between the two brands that each business remembers | [brands.md](./brands.md) |
@@ -89,7 +90,8 @@ and the four `messages/*.json` files (this edition only adds keys:
 `Automations.builder.config.waitFrom*`, `Automations.builder.preview.waitFromStart`,
 `Automations.logs.stepStatus.*`, `LibErrors.engine.sequenceStopped.*`,
 `Validation.automations.{waitFromInvalid,rules*}`, `Settings.aiConfig.agent.alert.*`,
-`Api.ai.agentAlertPhoneInvalid` and the `AgentEngine`
+`Api.ai.agentAlertPhoneInvalid`, `Inbox.sidebar.demo.*`, `Inbox.conversationList.filterDemo*`,
+`Api.contacts.demo*`, `LibErrors.engine.sequenceStopped.demo_chat` and the `AgentEngine`
 namespace; `StarterAutomations.follow_up_reminder.description` is reworded). The webhook
 route and `src/lib/ai/auto-reply.ts` each gained a small branch for the
 sales agent; everything else it needs lives in `src/lib/ai/agent/`.
@@ -113,6 +115,20 @@ messages do not start a new AI pause; a pause that was running in the
 Worker is carried over as it was.
 
 ## Changelog
+
+### wsp-1.8.0 — 2026-12-14
+
+- **Demo chats.** New button in the inbox contact panel, "File as a test
+  demo", for conversations where the team is trying the system out. The
+  chat leaves the pipeline (its open deals are removed), no sequence
+  follows it up, no broadcast reaches it, and it moves out of every
+  working inbox list into a filter of its own, "Test demos". The agent
+  keeps answering it, files nothing in the pipeline for it, and marks
+  its alerts as a demo. One click takes it back out. Built on a reserved
+  tag, so there is no migration. See [demo-chats.md](./demo-chats.md).
+- Fix: the Pipelines page opened on the first pipeline created, so an
+  account whose deals are in a second one saw an empty board. It now
+  opens on the pipeline with the most open deals.
 
 ### wsp-1.7.0 — 2026-12-14
 

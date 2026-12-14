@@ -139,6 +139,21 @@ describe('judgeSequence', () => {
   const now = santiago('15:00')
   const start = now.getTime() - 3 * HOUR
 
+  // A chat the team filed as a demo is a test of the system: no
+  // sequence follows it up, even one with no rule against anything.
+  it('stops for a demo chat, before any other rule is looked at', () => {
+    const stop = { kind: 'stop', reason: 'demo_chat' }
+    expect(judgeSequence({}, facts({ demoChat: true }), now)).toEqual(stop)
+    expect(
+      judgeSequence(
+        { stop_on_reply: true, hours: '09:00-10:00', timezone: 'America/Santiago' },
+        facts({ demoChat: true, startedAt: start, lastInboundAt: start + 1 }),
+        now,
+      ),
+    ).toEqual(stop)
+    expect(judgeSequence({}, facts({ demoChat: false }), now)).toEqual({ kind: 'go' })
+  })
+
   it('lets a run go on when no rule objects', () => {
     const all: SequenceRules = {
       stop_on_reply: true,
@@ -433,6 +448,34 @@ describe('loadSequenceFacts', () => {
       tagIds: ['tag-baja'],
       openStageIds: ['st-tibio'],
     })
+  })
+
+  it('marks a demo chat by the demo tag of this account', async () => {
+    const t = tables()
+    t.tags = [
+      { id: 'tag-demo', account_id: ACCOUNT, name: 'Demo de prueba' },
+      { id: 'tag-baja', account_id: ACCOUNT, name: 'No contactar' },
+    ]
+    const args = { accountId: ACCOUNT, contactId: 'c1', conversationId: 'conv-1', logId: 'log-1' }
+    expect((await loadSequenceFacts(db(t), args)).demoChat).toBeUndefined()
+
+    t.contact_tags.push({ id: 'ct3', contact_id: 'c1', tag_id: 'tag-demo' })
+    expect((await loadSequenceFacts(db(t), args)).demoChat).toBe(true)
+
+    // A tag with that name in another account means nothing here.
+    t.tags[0].account_id = 'other'
+    expect((await loadSequenceFacts(db(t), args)).demoChat).toBeUndefined()
+  })
+
+  it('refuses to guess when the tags cannot be read', async () => {
+    await expect(
+      loadSequenceFacts(db(tables(), ['tags']), {
+        accountId: ACCOUNT,
+        contactId: 'c1',
+        conversationId: 'conv-1',
+        logId: 'log-1',
+      }),
+    ).rejects.toThrow('tags unavailable')
   })
 
   it("falls back to the contact's most recent thread in this account", async () => {

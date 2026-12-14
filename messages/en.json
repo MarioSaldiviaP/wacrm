@@ -396,7 +396,9 @@
       "noConversations": "No conversations found",
       "noMessagesYet": "No messages yet",
       "unknown": "Unknown",
-      "newMessage": "New message"
+      "newMessage": "New message",
+      "filterDemo": "Test demos",
+      "filterDemoCount": "Test demos ({count})"
     },
     "messageThread": {
       "backToConversations": "Back to conversations",
@@ -591,7 +593,20 @@
       "removeTag": "Remove {tag}",
       "tagUpdateFailed": "Could not update contact tags.",
       "noDeals": "No deals",
-      "addNotePlaceholder": "Add a note..."
+      "addNotePlaceholder": "Add a note...",
+      "demo": {
+        "file": "File as a test demo",
+        "fileHint": "For chats where you try the system out: they leave the pipeline, sequences and broadcasts, and are kept under the \"Test demos\" filter.",
+        "confirm": "{deals, plural, =0 {This chat moves to \"Test demos\". It stops getting sequences and broadcasts, and the agent will open no deals for it.} one {This chat moves to \"Test demos\" and its open deal is removed from the pipeline. It stops getting sequences and broadcasts.} other {This chat moves to \"Test demos\" and its # open deals are removed from the pipeline. It stops getting sequences and broadcasts.}}",
+        "confirmYes": "File",
+        "confirmNo": "Cancel",
+        "isDemo": "Test demo",
+        "isDemoDesc": "Out of the pipeline, sequences and broadcasts. The agent keeps answering, so you can test.",
+        "restore": "Take out of test demos",
+        "filed": "{deals, plural, =0 {Filed as a test demo.} one {Filed as a test demo. 1 deal was removed from the pipeline.} other {Filed as a test demo. # deals were removed from the pipeline.}}",
+        "restored": "It is a normal chat again.",
+        "failed": "Could not change it. Try again."
+      }
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
@@ -2821,7 +2836,8 @@
     "noReplyTitle": "The agent could not reply",
     "stageHot": "Hot",
     "confirmNextStep": "Confirm {step}: {when}",
-    "nextStepTitle": "Request: {step}"
+    "nextStepTitle": "Request: {step}",
+    "demoChatMark": "test demo"
   },
   "Metadata": {
     "description": "Self-hostable CRM template for WhatsApp."
@@ -3002,7 +3018,8 @@
         "tag": "sequence stopped: the contact has an excluded tag",
         "stage": "sequence stopped: the deal is in an excluded stage",
         "no_open_question": "sequence stopped: no question of ours was left unanswered",
-        "window_closed": "sequence stopped: the 24-hour window has closed"
+        "window_closed": "sequence stopped: the 24-hour window has closed",
+        "demo_chat": "sequence stopped: this is a test demo chat"
       }
     }
   },
@@ -3323,7 +3340,11 @@
       "nameTriggerRequired": "name and trigger_type are required"
     },
     "contacts": {
-      "tagIdRequired": "tag_id required"
+      "tagIdRequired": "tag_id required",
+      "demoInvalid": "Invalid request.",
+      "demoNotFound": "Contact not found.",
+      "demoFailed": "Could not change the chat.",
+      "demoDealsFailed": "Filed as a test demo, but its deals could not be removed from the pipeline."
     },
     "flows": {
       "statusInvalid": "status must be one of 'draft' | 'active' | 'archived'",

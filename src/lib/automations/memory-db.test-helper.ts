@@ -31,7 +31,7 @@ export function createMemoryDb(tables: MemoryTables, options: MemoryDbOptions = 
   function from(table: string) {
     tables[table] ??= []
     const checks: Check[] = []
-    let op: 'select' | 'insert' | 'update' = 'select'
+    let op: 'select' | 'insert' | 'update' | 'delete' = 'select'
     let patch: Row = {}
     let inserted: Row[] = []
     let sort: { column: string; ascending: boolean } | null = null
@@ -48,6 +48,10 @@ export function createMemoryDb(tables: MemoryTables, options: MemoryDbOptions = 
         return { data: inserted.map((r) => ({ ...r })), error: null }
       }
       let rows = tables[table].filter((r) => checks.every((c) => c(r)))
+      if (op === 'delete') {
+        tables[table] = tables[table].filter((r) => !rows.includes(r))
+        return { data: wantsRows ? rows.map((r) => ({ ...r })) : null, error: null }
+      }
       if (op === 'update') {
         for (const r of rows) {
           const refused = options.onUpdate?.(table, r, patch) ?? null
@@ -95,6 +99,11 @@ export function createMemoryDb(tables: MemoryTables, options: MemoryDbOptions = 
         patch = values
         return b
       },
+      delete: () => {
+        op = 'delete'
+        return b
+      },
+      in: (k: string, vs: unknown[]) => (checks.push((r) => vs.includes(r[k] ?? null)), b),
       eq: (k: string, v: unknown) => (checks.push((r) => (r[k] ?? null) === v), b),
       is: (k: string, v: unknown) => (checks.push((r) => (r[k] ?? null) === v), b),
       gt: (k: string, v: unknown) => (checks.push((r) => cmp(r[k], v) > 0), b),

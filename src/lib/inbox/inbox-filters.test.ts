@@ -3,6 +3,7 @@ import type { Conversation } from "@/types";
 import {
   applyInboxFilter,
   isAwaitingReply,
+  isDemoConversation,
   isWindowClosing,
   parseInboxFilter,
 } from "./inbox-filters";
@@ -91,5 +92,61 @@ describe("applyInboxFilter", () => {
     const before = list.map((c) => c.id);
     applyInboxFilter(list, "waiting", NOW);
     expect(list.map((c) => c.id)).toEqual(before);
+  });
+});
+
+describe("demo chats", () => {
+  const tag = (name: string) => ({ id: `t-${name}`, name, color: "#000" });
+  const demo = (id: string, patch: Partial<Conversation> = {}) =>
+    conv(id, {
+      ...patch,
+      contact: {
+        id: `c-${id}`,
+        tags: [tag("Demo de prueba")],
+      } as unknown as Conversation["contact"],
+    });
+  const real = (id: string, patch: Partial<Conversation> = {}) =>
+    conv(id, {
+      ...patch,
+      contact: { id: `c-${id}`, tags: [tag("Demo realizada")] } as unknown as Conversation["contact"],
+    });
+
+  const all = [
+    real("a", { unread_count: 2, last_inbound_at: ago(10) }),
+    demo("d1", { unread_count: 5, last_inbound_at: ago(5) }),
+    real("b", { status: "closed" }),
+    demo("d2", { status: "closed" }),
+    conv("c", { last_inbound_at: ago(30) }),
+  ];
+  const ids = (filter: Parameters<typeof applyInboxFilter>[1]) =>
+    applyInboxFilter(all, filter, NOW).map((c) => c.id);
+
+  it("knows a demo chat by its contact's tag", () => {
+    expect(isDemoConversation(all[1])).toBe(true);
+    expect(isDemoConversation(all[0])).toBe(false);
+    expect(isDemoConversation(all[4])).toBe(false);
+  });
+
+  it("keeps them in a list of their own", () => {
+    expect(ids("demo")).toEqual(["d1", "d2"]);
+  });
+
+  it("leaves them out of every working list", () => {
+    expect(ids("all")).toEqual(["a", "b", "c"]);
+    expect(ids("unread")).toEqual(["a"]);
+    expect(ids("waiting")).toEqual(["c", "a"]);
+    expect(ids("open")).toEqual(["a", "c"]);
+    expect(ids("closed")).toEqual(["b"]);
+    expect(ids("unassigned")).toEqual(["a", "c"]);
+  });
+
+  it("changes nothing for an inbox without demo chats", () => {
+    const plain = [conv("x"), conv("y", { status: "closed" })];
+    expect(applyInboxFilter(plain, "all", NOW)).toBe(plain);
+    expect(applyInboxFilter(plain, "demo", NOW)).toEqual([]);
+  });
+
+  it("is a filter the URL can carry", () => {
+    expect(parseInboxFilter("demo")).toBe("demo");
   });
 });

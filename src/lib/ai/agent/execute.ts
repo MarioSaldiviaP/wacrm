@@ -54,6 +54,9 @@ export interface AgentExecContext {
   /** A phone that also gets each alert by WhatsApp (digits only);
    *  absent or null = alerts stay inside the app. */
   alertPhone?: string | null
+  /** The contact is filed as a demo chat: the agent answers and alerts
+   *  as usual but files nothing in the pipeline. */
+  demoChat?: boolean
   /** Pipeline to file deals in; null = the default sales pipeline. */
   pipelineId: string | null
   /** The account's sales profile; absent or null = the built-in one. */
@@ -199,6 +202,8 @@ export async function notifyTeam(
   body: string,
   contact?: ContactRow | null,
 ): Promise<void> {
+  // Said in the alert itself, so a test is never taken for a prospect.
+  if (ctx.demoChat) title = `${title} · ${t('demoChatMark')}`
   let recipients: string[] = []
   if (ctx.handoffAgentId) {
     recipients = [ctx.handoffAgentId]
@@ -349,6 +354,8 @@ async function upsertDeal(
   ctx: AgentExecContext,
   update: DealUpdate,
 ): Promise<{ reachedDemo: boolean }> {
+  // A demo chat is a test of the system, kept out of the pipeline.
+  if (ctx.demoChat) return { reachedDemo: false }
   const pipeline = await resolvePipeline(ctx)
   if (!pipeline) return { reachedDemo: false }
 

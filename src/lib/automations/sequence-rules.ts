@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { findDemoTagIds } from '@/lib/contacts/demo-chat'
 import { isValidTimeZone, isWithinTimeWindow, minutesInTimeZone } from './time-of-day'
 
 // ------------------------------------------------------------
@@ -43,6 +44,7 @@ export interface SequenceRules {
 }
 
 export type StopReason =
+  | 'demo_chat'
   | 'replied'
   | 'human'
   | 'tag'
@@ -168,6 +170,8 @@ export interface SequenceFacts {
   tagIds: string[]
   /** Stages of the contact's open deals. */
   openStageIds: string[]
+  /** The contact is filed as a demo chat (a test, not a prospect). */
+  demoChat?: boolean
 }
 
 export const NO_FACTS: SequenceFacts = {
@@ -195,6 +199,10 @@ export function judgeSequence(
 ): RulesVerdict {
   const t = now.getTime()
   const since = facts.startedAt
+
+  // A demo chat is the team trying the system, not a prospect: no
+  // sequence follows it up, whatever the rules of this one say.
+  if (facts.demoChat) return { kind: 'stop', reason: 'demo_chat' }
 
   if (
     rules.stop_on_reply &&
@@ -362,6 +370,12 @@ export async function loadSequenceFacts(
     .eq('contact_id', args.contactId)
   if (tagErr) throw new Error(tagErr.message)
   facts.tagIds = ((tags ?? []) as { tag_id: string }[]).map((r) => r.tag_id)
+  if (facts.tagIds.length > 0) {
+    // Throws when the tags can't be read, like every other fact here:
+    // a sequence does not write to someone it knows nothing about.
+    const demoTagIds = await findDemoTagIds(db, args.accountId)
+    if (demoTagIds.some((id) => facts.tagIds.includes(id))) facts.demoChat = true
+  }
 
   const { data: deals, error: dealErr } = await db
     .from('deals')

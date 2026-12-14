@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Pipeline, PipelineStage, Deal } from "@/types";
+import { busiestPipelineId } from "@/lib/pipelines/busiest";
 import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
@@ -156,11 +157,23 @@ export default function PipelinesPage() {
         if (seeded) list = await loadPipelines();
       }
 
+      // Open on the pipeline that has the deals, not on whichever was
+      // created first: an account's deals often live in a second one.
+      let initial = list[0]?.id ?? "";
+      if (list.length > 1) {
+        const { data: open } = await createClient()
+          .from("deals")
+          .select("pipeline_id")
+          .eq("status", "open")
+          .limit(5000);
+        initial = busiestPipelineId(list, (open ?? []) as { pipeline_id: string | null }[]) ?? initial;
+      }
+
       if (cancelled) return;
       setPipelines(list);
       if (list.length > 0) {
         setSelectedPipelineId((prev) =>
-          prev && list.some((p) => p.id === prev) ? prev : list[0].id,
+          prev && list.some((p) => p.id === prev) ? prev : initial,
         );
       } else {
         setSelectedPipelineId("");

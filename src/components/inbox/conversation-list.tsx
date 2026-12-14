@@ -7,7 +7,11 @@ import {
   matchesContactFilters,
   normalizeConversations,
 } from "@/lib/inbox/conversations";
-import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import {
+  applyInboxFilter,
+  isDemoConversation,
+  type InboxFilter,
+} from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
 import { Search, ChevronDown, X, SquarePen } from "lucide-react";
@@ -62,6 +66,12 @@ export function ConversationList({
   const tGate = useTranslations("GatedButton");
   const canSend = useCan("send-messages");
   
+  // Demo chats (tests of the system) sit in a filter of their own.
+  const demoCount = useMemo(
+    () => conversations.filter(isDemoConversation).length,
+    [conversations],
+  );
+
   const FILTER_OPTIONS: { label: string; value: InboxFilter }[] = useMemo(() => [
     { label: t("filterAll"), value: "all" },
     { label: t("filterUnread"), value: "unread" },
@@ -71,7 +81,12 @@ export function ConversationList({
     { label: t("filterOpen"), value: "open" },
     { label: t("filterPending"), value: "pending" },
     { label: t("filterClosed"), value: "closed" },
-  ], [t]);
+    {
+      label:
+        demoCount > 0 ? t("filterDemoCount", { count: demoCount }) : t("filterDemo"),
+      value: "demo",
+    },
+  ], [t, demoCount]);
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<InboxFilter>(initialFilter);

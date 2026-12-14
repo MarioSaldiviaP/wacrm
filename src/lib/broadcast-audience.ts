@@ -7,6 +7,7 @@ import {
 } from '@/lib/contacts/phone-country';
 import { fetchAllInChunks, fetchAllPages } from '@/lib/supabase/paged-query';
 import type { Contact } from '@/types';
+import { findDemoTagIds } from '@/lib/contacts/demo-chat';
 
 export type CustomFieldOperator = 'is' | 'is_not' | 'contains';
 
@@ -146,10 +147,12 @@ async function fetchExcludedIds(
   db: SupabaseClient,
   audience: AudienceConfig,
 ): Promise<Set<string>> {
-  if (!audience.excludeTagIds || audience.excludeTagIds.length === 0) {
-    return new Set();
-  }
-  return fetchTaggedContactIds(db, audience.excludeTagIds);
+  // Demo chats (the team trying the system) are never an audience,
+  // whatever tags the broadcast asks for or leaves out.
+  const demoTagIds = await withContext('demo tag', () => findDemoTagIds(db));
+  const tagIds = [...new Set([...(audience.excludeTagIds ?? []), ...demoTagIds])];
+  if (tagIds.length === 0) return new Set();
+  return fetchTaggedContactIds(db, tagIds);
 }
 
 function hasCustomFieldFilter(
@@ -177,6 +180,10 @@ export async function resolveAudienceContacts(
   resolveCsv: (rows: CsvAudienceRow[]) => Promise<Contact[]>,
 ): Promise<Contact[]> {
   if (hasUnknownCountry(audience)) return [];
+  // Nothing selected is nobody — without asking the database anything.
+  if (audience.type === 'tags' && !(audience.tagIds && audience.tagIds.length > 0)) {
+    return [];
+  }
   const excluded = await fetchExcludedIds(db, audience);
   const keep = (contact: Contact) => !excluded.has(contact.id);
 

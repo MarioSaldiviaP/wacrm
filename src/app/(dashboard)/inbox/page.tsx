@@ -8,7 +8,7 @@ import {
   CONVERSATION_SELECT,
   normalizeConversation,
 } from "@/lib/inbox/conversations";
-import type { Conversation, Message, Contact, ConversationStatus } from "@/types";
+import type { Conversation, Message, Contact, ConversationStatus, Tag } from "@/types";
 import { useRealtime } from "@/hooks/use-realtime";
 import { ConversationList } from "@/components/inbox/conversation-list";
 import { parseInboxFilter } from "@/lib/inbox/inbox-filters";
@@ -418,6 +418,21 @@ function InboxPageInner() {
    * so it goes through the existing dedupe & refetch plumbing — no
    * separate code path to keep in sync.
    */
+  /**
+   * The contact panel changed a contact's tags. The list files a chat
+   * by them (a demo chat leaves the working inbox), so carry the new
+   * tags onto every conversation of that contact.
+   */
+  const handleContactTagsChange = useCallback((contactId: string, tags: Tag[]) => {
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.contact_id === contactId && c.contact
+          ? { ...c, contact: { ...c.contact, tags } }
+          : c,
+      ),
+    );
+  }, []);
+
   const handleManualRefresh = useCallback(() => {
     setResyncToken((n) => n + 1);
   }, []);
@@ -693,7 +708,10 @@ function InboxPageInner() {
             toggle — which is itself desktop-only — never affects it. */}
         {contactPanelOpen && panelFits && (
           <div className="hidden lg:block">
-            <ContactSidebar contact={activeContact} />
+            <ContactSidebar
+              contact={activeContact}
+              onTagsChange={handleContactTagsChange}
+            />
           </div>
         )}
       </div>

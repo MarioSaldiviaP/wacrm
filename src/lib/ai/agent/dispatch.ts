@@ -24,6 +24,7 @@ import {
   type AgentExecContext,
 } from './execute'
 import { isTeamAlertPhone } from './team-alert'
+import { isDemoContact } from '@/lib/contacts/demo-chat'
 import { createAgentImageLoader } from './media'
 import { buildAgentSystem, runAgentTurn, type AgentTurnResult } from './run'
 import {
@@ -265,6 +266,16 @@ export async function dispatchInboundToSalesAgent(
   })
   const tools = agentToolsFor(profile)
 
+  // A chat filed as a demo is the team trying the system: the agent
+  // answers it like any other, but it stays out of the pipeline. If the
+  // tags can't be read, treat it as a normal chat rather than drop work.
+  let demoChat = false
+  try {
+    demoChat = await isDemoContact(db, accountId, contactId)
+  } catch (err) {
+    console.error('[ai agent] could not tell whether this is a demo chat:', err)
+  }
+
   const ctx: AgentExecContext = {
     db,
     accountId,
@@ -273,6 +284,7 @@ export async function dispatchInboundToSalesAgent(
     ownerUserId: args.configOwnerUserId,
     handoffAgentId: config.handoffAgentId,
     alertPhone: config.agentAlertPhone ?? null,
+    demoChat,
     pipelineId: config.agentPipelineId ?? null,
     profile,
   }

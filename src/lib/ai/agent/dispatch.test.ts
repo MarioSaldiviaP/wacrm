@@ -68,6 +68,9 @@ interface Thread {
   } | null
   contactName: string | null
   contactPhone: string | null
+  /** The contact carries the account's demo tag. */
+  demo: boolean
+  tagsFail: boolean
   repliesToday: number
   actions: { tool: string; detail: string | null }[]
 }
@@ -81,6 +84,8 @@ function fakeDb(): SupabaseClient {
       const rows = (): unknown[] => {
         if (table === 'messages') return thread.latest ? [thread.latest] : []
         if (table === 'ai_agent_actions') return thread.actions
+        if (table === 'tags') return [{ id: 'tag-demo', name: 'Demo de prueba' }]
+        if (table === 'contact_tags') return thread.demo ? [{ tag_id: 'tag-demo' }] : []
         return []
       }
       const single = () => {
@@ -104,7 +109,9 @@ function fakeDb(): SupabaseClient {
           Promise.resolve(
             head
               ? { data: null, error: null, count: thread.repliesToday }
-              : { data: rows(), error: null },
+              : table === 'tags' && thread.tagsFail
+                ? { data: null, error: { message: 'tags unavailable' } }
+                : { data: rows(), error: null },
           ).then(resolve),
       }
       return chain
@@ -175,6 +182,8 @@ beforeEach(() => {
     },
     contactName: 'Ana',
     contactPhone: '56911112222',
+    demo: false,
+    tagsFail: false,
     repliesToday: 0,
     actions: [],
   }
@@ -277,6 +286,29 @@ describe('dispatchInboundToSalesAgent', () => {
     h.createAgentExecutor.mockClear()
     await dispatch()
     expect(h.createAgentExecutor.mock.calls[0][0]).toMatchObject({ alertPhone: null })
+  })
+
+  it('answers a demo chat like any other, and tells the tools it is one', async () => {
+    thread.demo = true
+    await dispatch()
+    expect(h.runAgentTurn).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.createAgentExecutor.mock.calls[0][0]).toMatchObject({ demoChat: true })
+
+    h.createAgentExecutor.mockClear()
+    thread.demo = false
+    await dispatch()
+    expect(h.createAgentExecutor.mock.calls[0][0]).toMatchObject({ demoChat: false })
+  })
+
+  it('treats the chat as a normal one when the tags cannot be read', async () => {
+    thread.demo = true
+    thread.tagsFail = true
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await dispatch()
+    error.mockRestore()
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.createAgentExecutor.mock.calls[0][0]).toMatchObject({ demoChat: false })
   })
 
   it('keeps answering customers when an alert phone is set', async () => {

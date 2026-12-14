@@ -459,6 +459,50 @@ describe('the alert to a phone', () => {
   })
 })
 
+describe('a demo chat', () => {
+  beforeEach(() => alerts.sendTeamAlert.mockClear())
+  const demo = (db: SupabaseClient, over: Partial<AgentExecContext> = {}) =>
+    ctx(db, { demoChat: true, ...over })
+
+  it('is answered and logged, but nothing is filed in the pipeline', async () => {
+    const f = fakeDb(withPipeline(null))
+    const run = createAgentExecutor(demo(f.db))
+    expect(await run('calificar', HOT)).toBe(TOOL_RESULT.qualifiedHot)
+    expect(await run('solicitar_demo', { preferencia_horario: 'martes' })).toBe(
+      TOOL_RESULT.demoRequested,
+    )
+    expect(f.of('ai_agent_actions', 'insert')).toHaveLength(2)
+    expect(f.of('deals', 'insert')).toHaveLength(0)
+    expect(f.of('deals', 'update')).toHaveLength(0)
+    expect(f.of('pipelines', 'insert')).toHaveLength(0)
+    expect(f.of('pipeline_stages', 'insert')).toHaveLength(0)
+  })
+
+  it('does not move a deal that is still there', async () => {
+    const f = fakeDb(withPipeline({ id: 'deal-1', stage_id: 's-new', title: 'Ana', notes: null }))
+    await createAgentExecutor(demo(f.db))('calificar', HOT)
+    expect(f.of('deals', 'update')).toHaveLength(0)
+  })
+
+  it('still alerts the team, saying it is a demo, so a test is not taken for a prospect', async () => {
+    const f = fakeDb(withPipeline(null))
+    await createAgentExecutor(demo(f.db, { alertPhone: '56987654321' }))('solicitar_demo', {
+      preferencia_horario: 'martes',
+    })
+    const row = (f.of('notifications', 'insert')[0].payload as Record<string, unknown>[])[0]
+    expect(String(row.title)).toMatch(/ · (test demo|demo de prueba)$/)
+    expect(String(alerts.sendTeamAlert.mock.calls[0][0].title)).toBe(row.title)
+  })
+
+  it('a normal chat is filed and alerted exactly as before', async () => {
+    const f = fakeDb(withPipeline(null))
+    await createAgentExecutor(ctx(f.db))('solicitar_demo', { preferencia_horario: 'martes' })
+    expect(f.of('deals', 'insert')).toHaveLength(1)
+    const row = (f.of('notifications', 'insert')[0].payload as Record<string, unknown>[])[0]
+    expect(String(row.title)).not.toMatch(/demo de prueba|test demo/)
+  })
+})
+
 describe('calificar', () => {
   it('opens a deal in Demo for a hot prospect and tells the team', async () => {
     const f = fakeDb(withPipeline(null))

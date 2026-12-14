@@ -1,4 +1,5 @@
 import type { Conversation, ConversationStatus } from "@/types";
+import { hasDemoTag } from "@/lib/contacts/demo-chat";
 
 export const INBOX_FILTERS = [
   "all",
@@ -9,6 +10,7 @@ export const INBOX_FILTERS = [
   "open",
   "pending",
   "closed",
+  "demo",
 ] as const;
 
 export type InboxFilter = (typeof INBOX_FILTERS)[number];
@@ -38,11 +40,25 @@ function byOldestInbound(a: Conversation, b: Conversation): number {
   return (a.last_inbound_at ?? "").localeCompare(b.last_inbound_at ?? "");
 }
 
+/** A conversation the team filed as a demo (a test of the system). */
+export function isDemoConversation(c: Conversation): boolean {
+  return hasDemoTag(c.contact?.tags);
+}
+
+/**
+ * Demo chats live in a list of their own. Every other filter leaves
+ * them out, so trying the system never crowds the working inbox or its
+ * "waiting" and "unread" counts.
+ */
 export function applyInboxFilter(
-  conversations: Conversation[],
+  all: Conversation[],
   filter: InboxFilter,
   now: number,
 ): Conversation[] {
+  if (filter === "demo") return all.filter(isDemoConversation);
+  const conversations = all.some(isDemoConversation)
+    ? all.filter((c) => !isDemoConversation(c))
+    : all;
   switch (filter) {
     case "all":
       return conversations;

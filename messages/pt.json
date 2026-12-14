@@ -396,7 +396,9 @@
       "noConversations": "Nenhuma conversa encontrada",
       "noMessagesYet": "Nenhuma mensagem ainda",
       "unknown": "Desconhecido",
-      "newMessage": "Nova mensagem"
+      "newMessage": "Nova mensagem",
+      "filterDemo": "Demos de teste",
+      "filterDemoCount": "Demos de teste ({count})"
     },
     "messageThread": {
       "backToConversations": "Voltar às conversas",
@@ -591,7 +593,20 @@
       "removeTag": "Remover {tag}",
       "tagUpdateFailed": "Não foi possível atualizar as tags do contato.",
       "noDeals": "Sem negócios",
-      "addNotePlaceholder": "Adicionar uma nota..."
+      "addNotePlaceholder": "Adicionar uma nota...",
+      "demo": {
+        "file": "Arquivar como demo de teste",
+        "fileHint": "Para conversas em que você testa o sistema: saem do pipeline, das sequências e das transmissões, e ficam no filtro «Demos de teste».",
+        "confirm": "{deals, plural, =0 {Esta conversa vai para «Demos de teste». Deixa de receber sequências e transmissões, e o agente não abrirá negócios para ela.} one {Esta conversa vai para «Demos de teste» e o negócio aberto é removido do pipeline. Deixa de receber sequências e transmissões.} other {Esta conversa vai para «Demos de teste» e os # negócios abertos são removidos do pipeline. Deixa de receber sequências e transmissões.}}",
+        "confirmYes": "Arquivar",
+        "confirmNo": "Cancelar",
+        "isDemo": "Demo de teste",
+        "isDemoDesc": "Fora do pipeline, das sequências e das transmissões. O agente continua respondendo, para você testar.",
+        "restore": "Tirar das demos de teste",
+        "filed": "{deals, plural, =0 {Arquivada como demo de teste.} one {Arquivada como demo de teste. 1 negócio foi removido do pipeline.} other {Arquivada como demo de teste. # negócios foram removidos do pipeline.}}",
+        "restored": "Voltou a ser uma conversa normal.",
+        "failed": "Não foi possível alterar. Tente de novo."
+      }
     },
     "aiBanner": {
       "pausedTitle": "O assistente de IA está pausado aqui",
@@ -2821,7 +2836,8 @@
     "noReplyTitle": "O agente não conseguiu responder",
     "stageHot": "Quente",
     "confirmNextStep": "Confirmar {step}: {when}",
-    "nextStepTitle": "Pedido de {step}"
+    "nextStepTitle": "Pedido de {step}",
+    "demoChatMark": "demo de teste"
   },
   "Metadata": {
     "description": "Modelo de CRM para WhatsApp que você pode hospedar por conta própria."
@@ -3002,7 +3018,8 @@
         "tag": "sequência interrompida: o contato tem uma etiqueta excluída",
         "stage": "sequência interrompida: o negócio está em uma etapa excluída",
         "no_open_question": "sequência interrompida: nenhuma pergunta nossa ficou sem resposta",
-        "window_closed": "sequência interrompida: a janela de 24 h já fechou"
+        "window_closed": "sequência interrompida: a janela de 24 h já fechou",
+        "demo_chat": "sequência interrompida: é uma conversa de demo de teste"
       }
     }
   },
@@ -3323,7 +3340,11 @@
       "nameTriggerRequired": "Nome e gatilho são obrigatórios"
     },
     "contacts": {
-      "tagIdRequired": "tag_id é obrigatório"
+      "tagIdRequired": "tag_id é obrigatório",
+      "demoInvalid": "Solicitação inválida.",
+      "demoNotFound": "Contato não encontrado.",
+      "demoFailed": "Não foi possível alterar a conversa.",
+      "demoDealsFailed": "Ficou como demo de teste, mas os negócios não puderam ser removidos do pipeline."
     },
     "flows": {
       "statusInvalid": "O status deve ser 'draft', 'active' ou 'archived'",

@@ -35,12 +35,16 @@ import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
+import { hasDemoTag } from "@/lib/contacts/demo-chat";
+import { DemoChatControl } from "./demo-chat-control";
 
 interface ContactSidebarProps {
   contact: Contact | null;
+  /** The contact's tags changed here — lets the list re-file the chat. */
+  onTagsChange?: (contactId: string, tags: Tag[]) => void;
 }
 
-export function ContactSidebar({ contact }: ContactSidebarProps) {
+export function ContactSidebar({ contact, onTagsChange }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const dateLocale = getDateLocale(useLocale());
   const tThread = useTranslations("Inbox.messageThread");
@@ -91,8 +95,16 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
           contact_tag_id: ct.id as string,
         }));
       setTags(mapped);
+      return mapped as Tag[];
     }
+    return null;
   }, [contact]);
+
+  /** Reload, then tell the inbox list what the contact's tags are now. */
+  const reloadAfterTagChange = useCallback(async () => {
+    const next = await fetchContactData();
+    if (contact && next) onTagsChange?.(contact.id, next);
+  }, [contact, fetchContactData, onTagsChange]);
 
   // Load on contact change. setContactData/setTags run inside async
   // Supabase callbacks, not synchronously in the effect body.
@@ -108,7 +120,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     try {
       if (assignedTag) await deleteContactTag(contact.id, tagId);
       else await addContactTag(contact.id, tagId);
-      await fetchContactData();
+      await reloadAfterTagChange();
     } catch (error) {
       console.error("Failed to update contact tags from inbox:", error);
       toast.error(
@@ -117,7 +129,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     } finally {
       setSavingTags(false);
     }
-  }, [contact, fetchContactData, savingTags, tags, tSidebar]);
+  }, [contact, reloadAfterTagChange, savingTags, tags, tSidebar]);
 
   const handleCopyPhone = useCallback(async () => {
     // Copies whatever the row displays — a BSUID-only contact has no
@@ -306,6 +318,17 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                 ))
               )}
             </div>
+          </div>
+
+          {/* Demo chat: a test of the system, kept out of the pipeline */}
+          <div className="mt-4">
+            <DemoChatControl
+              contactId={contact.id}
+              isDemo={hasDemoTag(tags)}
+              openDeals={deals.filter((d) => d.status === "open").length}
+              canEdit={canManageContactTags}
+              onChanged={reloadAfterTagChange}
+            />
           </div>
 
           {/* Divider */}

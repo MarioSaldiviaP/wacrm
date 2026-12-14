@@ -416,7 +416,7 @@ describe('resolveAudienceContacts', () => {
 
     await expect(
       resolveAudienceContacts(db, { type: 'tags', tagIds: ['t'] }, noCsv),
-    ).rejects.toThrow('Failed to fetch contact tags: denied');
+    ).rejects.toThrow(/^Failed to fetch (contact tags|demo tag): denied$/);
   });
 });
 
@@ -424,7 +424,12 @@ describe('countAudience', () => {
   it('counts "all" with a head request', async () => {
     const { db, requests } = cappedPostgrest({ contacts: contacts(2812) });
     expect(await countAudience(db, { type: 'all' })).toBe(2812);
-    expect(requests).toEqual([{ table: 'contacts', inValues: 0, head: true }]);
+    // One head count, plus the lookup of the account's demo tag (demo
+    // chats are never an audience) — and nothing paged.
+    expect(requests).toEqual([
+      { table: 'contacts', inValues: 0, head: true },
+      { table: 'tags', inValues: 0, head: false },
+    ]);
   });
 
   it('subtracts a large exclude list from "all"', async () => {
@@ -497,5 +502,59 @@ describe('countAudience', () => {
       }),
     ).toBeNull();
     expect(await countAudience(db, { type: 'csv' })).toBeNull();
+  });
+});
+
+describe('demo chats are never an audience', () => {
+  const people = contacts(6);
+  const fixture = () =>
+    cappedPostgrest({
+      contacts: people,
+      tags: [
+        { id: 'tag-demo', name: 'Demo de prueba' },
+        { id: 'tag-campaign', name: 'Reactivación' },
+        { id: 'tag-baja', name: 'No contactar' },
+      ],
+      contact_tags: [
+        // 0 and 1 are demo chats; 1 also carries the campaign tag.
+        { id: uuid('d', 0), contact_id: people[0].id, tag_id: 'tag-demo' },
+        { id: uuid('d', 1), contact_id: people[1].id, tag_id: 'tag-demo' },
+        { id: uuid('k', 1), contact_id: people[1].id, tag_id: 'tag-campaign' },
+        { id: uuid('k', 2), contact_id: people[2].id, tag_id: 'tag-campaign' },
+        { id: uuid('k', 3), contact_id: people[3].id, tag_id: 'tag-campaign' },
+        { id: uuid('b', 3), contact_id: people[3].id, tag_id: 'tag-baja' },
+      ],
+    });
+  const idsOf = (rows: Contact[]) => rows.map((c) => c.id).sort();
+
+  it('leaves them out of "everyone"', async () => {
+    const { db } = fixture();
+    const sent = await resolveAudienceContacts(db, { type: 'all' }, noCsv);
+    expect(idsOf(sent)).toEqual(people.slice(2).map((c) => c.id));
+    expect(await countAudience(db, { type: 'all' })).toBe(4);
+  });
+
+  it('leaves them out of a tag audience, on top of the excludes chosen', async () => {
+    const { db } = fixture();
+    const audience = { type: 'tags' as const, tagIds: ['tag-campaign'], excludeTagIds: ['tag-baja'] };
+    expect(idsOf(await resolveAudienceContacts(db, audience, noCsv))).toEqual([people[2].id]);
+    expect(await countAudience(db, audience)).toBe(1);
+  });
+
+  it('leaves them out even when the audience IS the demo tag', async () => {
+    const { db } = fixture();
+    const audience = { type: 'tags' as const, tagIds: ['tag-demo'] };
+    expect(await resolveAudienceContacts(db, audience, noCsv)).toEqual([]);
+    expect(await countAudience(db, audience)).toBe(0);
+  });
+
+  it('leaves them out of a CSV upload', async () => {
+    const { db } = fixture();
+    const sent = await resolveAudienceContacts(
+      db,
+      { type: 'csv', csvContacts: [{ phone: '+15550000000' }, { phone: '+15550000004' }] },
+      async () => [people[0], people[4]] as unknown as Contact[],
+    );
+    expect(idsOf(sent)).toEqual([people[4].id]);
   });
 });

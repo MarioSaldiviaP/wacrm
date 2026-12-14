@@ -396,7 +396,9 @@
       "noConversations": "대화를 찾을 수 없습니다",
       "noMessagesYet": "아직 메시지가 없습니다",
       "unknown": "알 수 없음",
-      "newMessage": "새 메시지"
+      "newMessage": "새 메시지",
+      "filterDemo": "테스트 데모",
+      "filterDemoCount": "테스트 데모 ({count})"
     },
     "messageThread": {
       "backToConversations": "대화 목록으로 돌아가기",
@@ -591,7 +593,20 @@
       "removeTag": "{tag} 태그 제거",
       "tagUpdateFailed": "연락처 태그를 업데이트하지 못했습니다.",
       "noDeals": "딜 없음",
-      "addNotePlaceholder": "메모 추가..."
+      "addNotePlaceholder": "메모 추가...",
+      "demo": {
+        "file": "테스트 데모로 보관",
+        "fileHint": "시스템을 시험해 보는 채팅용입니다. 파이프라인, 시퀀스, 브로드캐스트에서 빠지고 「테스트 데모」 필터에 보관됩니다.",
+        "confirm": "{deals, plural, =0 {이 채팅은 「테스트 데모」로 이동합니다. 시퀀스와 브로드캐스트를 더 이상 받지 않으며 에이전트가 거래를 만들지 않습니다.} other {이 채팅은 「테스트 데모」로 이동하고 진행 중인 거래 #건이 파이프라인에서 삭제됩니다. 시퀀스와 브로드캐스트를 더 이상 받지 않습니다.}}",
+        "confirmYes": "보관",
+        "confirmNo": "취소",
+        "isDemo": "테스트 데모",
+        "isDemoDesc": "파이프라인, 시퀀스, 브로드캐스트에서 제외됩니다. 테스트할 수 있도록 에이전트는 계속 응답합니다.",
+        "restore": "테스트 데모에서 꺼내기",
+        "filed": "{deals, plural, =0 {테스트 데모로 보관했습니다.} other {테스트 데모로 보관했습니다. 거래 #건을 파이프라인에서 삭제했습니다.}}",
+        "restored": "다시 일반 채팅입니다.",
+        "failed": "변경하지 못했습니다. 다시 시도하세요."
+      }
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
@@ -2821,7 +2836,8 @@
     "noReplyTitle": "에이전트가 답하지 못했습니다",
     "stageHot": "유망",
     "confirmNextStep": "{step} 확정: {when}",
-    "nextStepTitle": "{step} 요청"
+    "nextStepTitle": "{step} 요청",
+    "demoChatMark": "테스트 데모"
   },
   "Metadata": {
     "description": "직접 호스팅할 수 있는 WhatsApp용 CRM 템플릿입니다."
@@ -3002,7 +3018,8 @@
         "tag": "시퀀스 중지: 연락처에 제외 태그가 있습니다",
         "stage": "시퀀스 중지: 거래가 제외 단계에 있습니다",
         "no_open_question": "시퀀스 중지: 답 없이 남은 우리 질문이 없습니다",
-        "window_closed": "시퀀스 중지: 24시간 창이 이미 닫혔습니다"
+        "window_closed": "시퀀스 중지: 24시간 창이 이미 닫혔습니다",
+        "demo_chat": "시퀀스 중지: 테스트 데모 채팅입니다"
       }
     }
   },
@@ -3323,7 +3340,11 @@
       "nameTriggerRequired": "이름과 트리거는 필수입니다"
     },
     "contacts": {
-      "tagIdRequired": "tag_id는 필수입니다"
+      "tagIdRequired": "tag_id는 필수입니다",
+      "demoInvalid": "잘못된 요청입니다.",
+      "demoNotFound": "연락처를 찾을 수 없습니다.",
+      "demoFailed": "채팅을 변경하지 못했습니다.",
+      "demoDealsFailed": "테스트 데모로 보관했지만 거래를 파이프라인에서 삭제하지 못했습니다."
     },
     "flows": {
       "statusInvalid": "상태는 'draft', 'active', 'archived' 중 하나여야 합니다",

@@ -2592,6 +2592,8 @@
     "stageDemo": "데모",
     "stageCustomer": "고객",
     "stageDiscarded": "제외",
+    "stageReactivate": "재접촉",
+    "stageCold": "보류",
     "nextAction": "다음 단계",
     "score": "점수 {score}/100",
     "toBeDefined": "미정",

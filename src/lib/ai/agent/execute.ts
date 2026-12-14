@@ -65,6 +65,14 @@ const STAGE_MATCH: Record<AgentStageKey, RegExp> = {
   demo: /demo|reuni|meeting|agend/,
 }
 
+/**
+ * Stages for prospects that went quiet ("Por reactivar", "Frío"). A
+ * person parks a deal there, but unlike Customer or Discarded it is not
+ * a verdict: when that prospect writes again and qualifies, the agent
+ * brings the deal back into the funnel.
+ */
+const PARKED_MATCH = /reac?tiv|\bfri[oa]s?\b|\bcold\b|dormant|esfri|inactiv/
+
 /** Lower-case, accent-free — stage names are typed by people. */
 function fold(s: string): string {
   return s
@@ -90,6 +98,11 @@ export function stageKeyOf(name: string): AgentStageKey | null {
     if (STAGE_MATCH[key].test(folded)) return key
   }
   return null
+}
+
+/** True for a stage the agent may pull a deal out of (see PARKED_MATCH). */
+export function isParkedStage(name: string): boolean {
+  return stageKeyOf(name) === null && PARKED_MATCH.test(fold(name))
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -247,11 +260,16 @@ async function resolvePipeline(
     return null
   }
   const pipelineId = created.id as string
+  // Funnel left to right, with the two parking stages where a sales
+  // team expects them: quiet prospects worth another try right after
+  // New, cold ones next to Discarded.
   const seed: { name: string; color: string }[] = [
     { name: t('stageNew'), color: '#64748b' },
+    { name: t('stageReactivate'), color: '#8b5cf6' },
     { name: t('stageWarm'), color: '#f59e0b' },
     { name: t('stageDemo'), color: '#16a34a' },
     { name: t('stageCustomer'), color: '#0ea5e9' },
+    { name: t('stageCold'), color: '#94a3b8' },
     { name: t('stageDiscarded'), color: '#ef4444' },
   ]
   const { error: stageErr } = await ctx.db.from('pipeline_stages').insert(
@@ -276,7 +294,9 @@ interface DealUpdate {
  * Create or update the prospect's open deal. The stage only ever moves
  * forward, and never out of a stage the agent doesn't recognise
  * (Customer, Discarded, anything the team added) — those were set by a
- * person. Returns whether the deal just reached the demo stage.
+ * person. The exception is a parking stage ("Por reactivar", "Frío"):
+ * a prospect there who qualifies again goes back into the funnel.
+ * Returns whether the deal just reached the demo stage.
  */
 async function upsertDeal(
   ctx: AgentExecContext,
@@ -339,11 +359,13 @@ async function upsertDeal(
   const currentKey = current ? stageKeyOf(current.name) : null
   const patch: Record<string, unknown> = {}
   let reachedDemo = false
-  if (
-    target &&
-    currentKey &&
+  const movesForward =
+    currentKey !== null &&
     STAGE_ORDER.indexOf(update.stage) > STAGE_ORDER.indexOf(currentKey)
-  ) {
+  // Out of parking only on real interest — "new" says nothing yet.
+  const revived =
+    !!current && isParkedStage(current.name) && update.stage !== 'nuevo'
+  if (target && (movesForward || revived)) {
     patch.stage_id = target.id
     reachedDemo = update.stage === 'demo'
   }

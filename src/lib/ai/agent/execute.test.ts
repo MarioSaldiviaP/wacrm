@@ -5,6 +5,7 @@ import {
   createAgentExecutor,
   createSimExecutor,
   flagUnanswered,
+  isParkedStage,
   mergeDealNotes,
   stageKeyOf,
   type AgentExecContext,
@@ -101,6 +102,8 @@ const STAGES = [
   { id: 's-warm', name: 'Warm', position: 1 },
   { id: 's-demo', name: 'Demo', position: 2 },
   { id: 's-customer', name: 'Customer', position: 3 },
+  { id: 's-reactivate', name: 'Por reactivar', position: 4 },
+  { id: 's-cold', name: 'Frío', position: 5 },
 ]
 
 /** A pipeline that already exists, plus whatever deal the test wants. */
@@ -151,6 +154,30 @@ describe('stageKeyOf', () => {
     expect(stageKeyOf('Cliente')).toBeNull()
     expect(stageKeyOf('Descartado')).toBeNull()
     expect(stageKeyOf('Propuesta enviada')).toBeNull()
+    expect(stageKeyOf('Por reactivar')).toBeNull()
+    expect(stageKeyOf('Frío')).toBeNull()
+  })
+})
+
+describe('isParkedStage', () => {
+  it('knows the stages a quiet prospect waits in', () => {
+    expect(isParkedStage('Por reactivar')).toBe(true)
+    expect(isParkedStage('Reactivación')).toBe(true)
+    expect(isParkedStage('Frío')).toBe(true)
+    expect(isParkedStage('FRIOS')).toBe(true)
+    expect(isParkedStage('To reactivate')).toBe(true)
+    expect(isParkedStage('Cold')).toBe(true)
+    expect(isParkedStage('Para reativar')).toBe(true)
+  })
+
+  it('leaves verdicts and funnel stages alone', () => {
+    expect(isParkedStage('Cliente')).toBe(false)
+    expect(isParkedStage('Descartado')).toBe(false)
+    expect(isParkedStage('Nuevo')).toBe(false)
+    expect(isParkedStage('Tibio')).toBe(false)
+    expect(isParkedStage('Demo')).toBe(false)
+    // "frio" inside another word is not the stage.
+    expect(isParkedStage('Escalofrios SA')).toBe(false)
   })
 })
 
@@ -367,6 +394,47 @@ describe('calificar', () => {
   })
 })
 
+describe('a deal parked for reactivation', () => {
+  const parked = (stage: string) =>
+    withPipeline({ id: 'deal-1', stage_id: stage, title: 'Ana', notes: 'Habló con Mario en octubre' })
+
+  it('comes back into the funnel when the prospect qualifies', async () => {
+    const f = fakeDb(parked('s-reactivate'))
+    await createAgentExecutor(ctx(f.db))('calificar', {
+      vende_a_empresas: true,
+      problema_claro: true,
+      resumen: 'Volvió a preguntar',
+    })
+    const patch = f.of('deals', 'update')[0].payload as Record<string, unknown>
+    expect(patch.stage_id).toBe('s-warm')
+    // What a person wrote about them stays.
+    expect(patch.notes).toContain('Habló con Mario en octubre')
+  })
+
+  it('goes straight to Demo, with the alert, on a hot score or a demo request', async () => {
+    const hot = fakeDb(parked('s-cold'))
+    await createAgentExecutor(ctx(hot.db))('calificar', HOT)
+    expect((hot.of('deals', 'update')[0].payload as Record<string, unknown>).stage_id).toBe('s-demo')
+    expect(
+      (hot.of('notifications', 'insert')[0].payload as Record<string, unknown>[])[0].type,
+    ).toBe('ai_agent_hot_lead')
+
+    const demo = fakeDb(parked('s-reactivate'))
+    await createAgentExecutor(ctx(demo.db))('solicitar_demo', { cuando: 'martes' })
+    expect((demo.of('deals', 'update')[0].payload as Record<string, unknown>).stage_id).toBe('s-demo')
+  })
+
+  it('stays parked while the score still says "new"', async () => {
+    const f = fakeDb(parked('s-reactivate'))
+    await createAgentExecutor(ctx(f.db))('calificar', {
+      vende_a_empresas: true,
+      resumen: 'Solo saludó',
+    })
+    const patch = f.of('deals', 'update')[0].payload as Record<string, unknown>
+    expect(patch).not.toHaveProperty('stage_id')
+  })
+})
+
 describe('solicitar_demo', () => {
   it('moves the deal to Demo, notes the day and alerts the team', async () => {
     const f = fakeDb(
@@ -409,12 +477,14 @@ describe('solicitar_demo', () => {
     const stages = f.of('pipeline_stages', 'insert')[0].payload as Record<string, unknown>[]
     expect(stages.map((s) => s.name)).toEqual([
       'New',
+      'To reactivate',
       'Warm',
       'Demo',
       'Customer',
+      'Cold',
       'Discarded',
     ])
-    expect(stages.map((s) => s.position)).toEqual([0, 1, 2, 3, 4])
+    expect(stages.map((s) => s.position)).toEqual([0, 1, 2, 3, 4, 5, 6])
     expect(f.of('deals', 'insert')[0].payload).toMatchObject({
       pipeline_id: 'pipe-new',
       stage_id: 'n3',

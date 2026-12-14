@@ -29,7 +29,7 @@ Agents → Setup:
 | --- | --- | --- |
 | Wait before answering | 4 s | Each inbound waits this long; only the last message of a burst is answered, with all of them in view |
 | Pause after a teammate replies | 12 h | A message from a person on the team (inbox, API or the WhatsApp Business app) pauses the agent on that thread. Templates don't count. `0` never pauses |
-| File deals in | automatic | The pipeline for the agent's deals. "Automatic" creates **WhatsApp sales** with the stages New, Warm, Demo, Customer, Discarded |
+| File deals in | automatic | The pipeline for the agent's deals. "Automatic" creates **WhatsApp sales** with the stages New, To reactivate, Warm, Demo, Customer, Cold, Discarded |
 | Time zone | `America/Santiago` | For the "today is…" line the model reads, so relative days resolve correctly |
 
 Migration `072_ai_sales_agent.sql` must be applied first.
@@ -55,7 +55,9 @@ same lead twice or offer the same demo again.
 
 Deals only move forward, and never out of a stage the agent doesn't
 recognise (Customer, Discarded, or anything the team added): those were
-set by a person. In a pipeline the team built, stages are recognised by
+set by a person. The two parking stages are the exception — a prospect
+sitting in "To reactivate" or "Cold" who writes again and qualifies goes
+back to Warm or Demo (never back to New). In a pipeline the team built, stages are recognised by
 name — *new/nuevo/lead*, *warm/tibio/qualif…*, *demo/meeting/reunión*.
 The agent's lines in a deal's notes start with 🤖 and are the only ones
 it rewrites.

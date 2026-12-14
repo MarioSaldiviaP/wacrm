@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.1.1** (on wacrm 0.8.0).
+Edition version: **wsp-1.1.2** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -55,7 +55,34 @@ and the four `messages/*.json` files (this edition only adds keys:
 route and `src/lib/ai/auto-reply.ts` each gained a small branch for the
 sales agent; everything else it needs lives in `src/lib/ai/agent/`.
 
+## Moving over from the wsp-agent Worker
+
+`scripts/wsp-agent-import/` carries a number's history from the
+original Cloudflare Worker («wsp-agent») into this CRM: contacts, chat
+threads, the pipeline with its seven stages, and each prospect's notes.
+
+- `builder.js` runs in the browser on the Worker panel (signed in),
+  reads `/api/conversations`, `/api/conversation` and `/api/pipeline`,
+  and fills the data into `import.sql`.
+- `import.sql` is one `DO` statement for the Supabase SQL editor — it
+  either applies whole or not at all, and can be run again without
+  duplicating. Set the owner's email where it says `__OWNER_EMAIL__`.
+
+Chats that happened on the campaign number arrive open; history that
+was imported from a personal WhatsApp arrives closed. Imported team
+messages do not start a new AI pause; a pause that was running in the
+Worker is carried over as it was.
+
 ## Changelog
+
+### wsp-1.1.2 — 2026-12-13
+
+- The agent's own pipeline now has the seven stages of the original
+  system: New, To reactivate, Warm, Demo, Customer, Cold, Discarded.
+- A prospect parked in "To reactivate" or "Cold" who qualifies again
+  is moved back to Warm or Demo by the agent.
+- `scripts/wsp-agent-import/`: one-off import of the wsp-agent Worker's
+  history (contacts, chats, pipeline). No migration.
 
 ### wsp-1.1.1 — 2026-12-13
 

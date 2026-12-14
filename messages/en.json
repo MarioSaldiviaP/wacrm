@@ -2592,6 +2592,8 @@
     "stageDemo": "Demo",
     "stageCustomer": "Customer",
     "stageDiscarded": "Discarded",
+    "stageReactivate": "To reactivate",
+    "stageCold": "Cold",
     "nextAction": "Next step",
     "score": "Score {score}/100",
     "toBeDefined": "to be defined",

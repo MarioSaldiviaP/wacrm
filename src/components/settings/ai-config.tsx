@@ -27,6 +27,7 @@ import {
 import { SettingsPanelHead } from './settings-panel-head';
 import { AiKnowledgeCard } from './ai-knowledge';
 import { AiSetupCard } from './ai-setup';
+import { AgentAlertField } from './agent-alert-field';
 import { AI_PROVIDER_DEFAULT_MODEL } from '@/lib/ai/defaults';
 import type { AiProvider } from '@/lib/ai/types';
 import type { AccountMember } from '@/types';
@@ -106,6 +107,8 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
   const [agentTimezone, setAgentTimezone] = useState<string>(
     AGENT_DEFAULTS.timezone,
   );
+  // A phone that also gets the agent's alerts by WhatsApp; empty = off.
+  const [agentAlertPhone, setAgentAlertPhone] = useState('');
   const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([]);
   // Automatic setup sits above this form and changes the same data:
   // `configVersion` tells it the key/provider was saved, `kbVersion`
@@ -149,6 +152,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
         );
         setAgentPipelineId(data.agent_pipeline_id ?? '');
         setAgentTimezone(data.agent_timezone || AGENT_DEFAULTS.timezone);
+        setAgentAlertPhone(data.agent_alert_phone ? `+${data.agent_alert_phone}` : '');
         setHasStoredKey(Boolean(data.has_key));
         setApiKey(data.has_key ? MASKED_KEY : '');
         setKeyEdited(false);
@@ -216,6 +220,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
     agent_human_pause_hours: agentPauseHours,
     agent_pipeline_id: agentPipelineId || null,
     agent_timezone: agentTimezone.trim() || AGENT_DEFAULTS.timezone,
+    agent_alert_phone: agentAlertPhone.trim(),
   });
 
   const handleTest = async () => {
@@ -637,7 +642,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
             {agentOn && (
               <>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="ai-agent-debounce">
                       {t('agent.debounce')}
                     </Label>
@@ -659,7 +664,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="ai-agent-pause">
                       {t('agent.humanPause')}
                     </Label>
@@ -681,7 +686,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="ai-agent-pipeline">
                       {t('agent.pipeline')}
                     </Label>
@@ -692,7 +697,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
                       }
                       disabled={disabled}
                     >
-                      <SelectTrigger id="ai-agent-pipeline">
+                      <SelectTrigger id="ai-agent-pipeline" className="w-full max-w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -711,7 +716,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <Label htmlFor="ai-agent-tz">{t('agent.timezone')}</Label>
                     <Input
                       id="ai-agent-tz"
@@ -726,6 +731,14 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
                     </p>
                   </div>
                 </div>
+
+                <AgentAlertField
+                  accountId={accountId}
+                  value={agentAlertPhone}
+                  onChange={setAgentAlertPhone}
+                  disabled={disabled}
+                  canEdit={canEdit}
+                />
 
                 <div className="rounded-md border border-border bg-muted/40 p-3">
                   <p className="text-sm font-medium text-foreground">

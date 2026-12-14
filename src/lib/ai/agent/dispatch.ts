@@ -23,6 +23,7 @@ import {
   flagUnanswered,
   type AgentExecContext,
 } from './execute'
+import { isTeamAlertPhone } from './team-alert'
 import { createAgentImageLoader } from './media'
 import { buildAgentSystem, runAgentTurn, type AgentTurnResult } from './run'
 import {
@@ -205,10 +206,17 @@ export async function dispatchInboundToSalesAgent(
 
   const { data: contact } = await db
     .from('contacts')
-    .select('name')
+    .select('name, phone')
     .eq('id', contactId)
     .maybeSingle()
   if (isAutomatedSender(contact?.name as string | null, newest.content_text)) {
+    return
+  }
+  // The number the agent sends its alerts to belongs to someone on the
+  // team. When they answer one of those alerts on WhatsApp, the reply
+  // lands here as an inbound message — and the agent must not start
+  // selling to its own colleague.
+  if (isTeamAlertPhone(contact?.phone as string | null, config.agentAlertPhone)) {
     return
   }
 
@@ -264,6 +272,7 @@ export async function dispatchInboundToSalesAgent(
     contactId,
     ownerUserId: args.configOwnerUserId,
     handoffAgentId: config.handoffAgentId,
+    alertPhone: config.agentAlertPhone ?? null,
     pipelineId: config.agentPipelineId ?? null,
     profile,
   }

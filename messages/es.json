@@ -2383,7 +2383,27 @@
         "actionHandoff": "Notifica al equipo cuando piden hablar con una persona, y sigue atendiendo.",
         "actionUnanswered": "Deja en Actividad las preguntas que no supo responder.",
         "actionOptOut": "Deja de responder y etiqueta al contacto cuando piden no ser contactados.",
-        "alertsTo": "Avisar a"
+        "alertsTo": "Avisar a",
+        "alert": {
+          "label": "Avisar también por WhatsApp",
+          "description": "Cuando un prospecto pide una demo o hablar con una persona, el agente también escribe a este número por WhatsApp, desde la línea del negocio. Déjalo vacío para recibir los avisos solo dentro del CRM.",
+          "placeholder": "+56 9 1234 5678",
+          "cost": "Usa una plantilla de utilidad, así que Meta puede cobrar cada aviso. Máximo un aviso por conversación por hora y 30 al día.",
+          "templateLabel": "Plantilla de aviso:",
+          "template": {
+            "loading": "revisando…",
+            "missing": "aún no existe",
+            "pending": "en revisión de Meta",
+            "approved": "aprobada",
+            "rejected": "rechazada por Meta"
+          },
+          "templateCreate": "Crear y enviar a Meta",
+          "templateText": "Se enviará a Meta este texto:",
+          "templateSubmitted": "Plantilla enviada a Meta. La revisión suele tardar hasta 24 horas.",
+          "templateSubmitFailed": "No se pudo enviar la plantilla a Meta.",
+          "lastSent": "Último aviso: enviado el {when}.",
+          "lastFailed": "Último aviso: no se entregó ({when}). Motivo: {reason}"
+        }
       }
     },
     "aiKnowledge": {
@@ -3292,7 +3312,8 @@
         "undoFailed": "No se pudo deshacer. Inténtalo de nuevo.",
         "appliedCannotDelete": "Primero deshaz la preconfiguración aplicada.",
         "deleteFailed": "No se pudo descartar."
-      }
+      },
+      "agentAlertPhoneInvalid": "El número para avisos debe ir en formato internacional, con + y código de país. Ejemplo: +56 9 1234 5678."
     },
     "automations": {
       "copyName": "{name} (Copia)",

@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   dispatchInboundToAiReply: vi.fn(),
   dispatchWebhookEvent: vi.fn(),
   applyMessageStatus: vi.fn(),
+  markTeamAlertFailed: vi.fn(),
   state: {
     // Result the message upsert's .select() resolves to. A genuine insert
     // returns the row; a replayed delivery conflicts and returns [].
@@ -297,6 +298,9 @@ vi.mock('@/lib/webhooks/deliver', () => ({
 }))
 vi.mock('@/lib/whatsapp/message-status-sync', () => ({
   applyMessageStatus: h.applyMessageStatus,
+}))
+vi.mock('@/lib/ai/agent/team-alert', () => ({
+  markTeamAlertFailed: h.markTeamAlertFailed,
 }))
 
 import { POST } from './route'
@@ -1257,6 +1261,44 @@ describe('status webhook: failed statuses keep Meta\'s reason (#535)', () => {
       failure: null,
     })
   })
+
+  // The agent's WhatsApp alert to a colleague is not a row in
+  // `messages`; its own record learns about the failure here.
+  it('tells the team-alert log, scoped to the account, with Meta\'s reason', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await runStatusWebhook(FAILED_STATUS)
+    } finally {
+      warn.mockRestore()
+    }
+    expect(h.markTeamAlertFailed).toHaveBeenCalledTimes(1)
+    const [, accountId, wamid, reason] = h.markTeamAlertFailed.mock.calls[0]
+    expect(accountId).toBeTruthy()
+    expect(accountId).toBe(h.applyMessageStatus.mock.calls[0][1])
+    expect(wamid).toBe('wamid.OUT1')
+    expect(reason).toContain('131049')
+    expect(reason).toContain(FAILED_STATUS.errors[0].title)
+  })
+
+  it('tells the team-alert log even when Meta gives no reason', async () => {
+    await runStatusWebhook({ ...FAILED_STATUS, id: 'wamid.OUT2', errors: undefined })
+    expect(h.markTeamAlertFailed).toHaveBeenCalledTimes(1)
+    expect(h.markTeamAlertFailed.mock.calls[0].slice(2)).toEqual(['wamid.OUT2', 'failed'])
+  })
+
+  it.each(['sent', 'delivered', 'read'])(
+    'does not touch the team-alert log on a %s status',
+    async (status) => {
+      await runStatusWebhook({
+        id: 'wamid.OUT1',
+        status,
+        timestamp: '1700000100',
+        recipient_id: '15551230000',
+      })
+      expect(h.applyMessageStatus).toHaveBeenCalledTimes(1)
+      expect(h.markTeamAlertFailed).not.toHaveBeenCalled()
+    },
+  )
 
   it('a plain delivered status updates only status — error columns untouched', async () => {
     h.state.broadcastRecipient = { id: 'rec-1', status: 'sent' }

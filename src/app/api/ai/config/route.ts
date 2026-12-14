@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { parseAlertPhone } from '@/lib/ai/agent/team-alert'
 import {
   getCurrentAccount,
   requireRole,
@@ -46,7 +47,7 @@ export async function GET() {
       // `api_key` is selected only to derive `has_key` — it is stripped
       // out below and never returned to the client.
       .select(
-        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key, agent_mode, agent_debounce_seconds, agent_human_pause_hours, agent_pipeline_id, agent_timezone',
+        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key, agent_mode, agent_debounce_seconds, agent_human_pause_hours, agent_pipeline_id, agent_timezone, agent_alert_phone',
       )
       .eq('account_id', accountId)
       .maybeSingle()
@@ -180,6 +181,21 @@ export async function POST(request: Request) {
         agentPatch.agent_pipeline_id = rawPipeline
       } else {
         agentPatch.agent_pipeline_id = null
+      }
+    }
+
+    if ('agent_alert_phone' in body) {
+      // The phone that also gets the agent's alerts by WhatsApp. Empty
+      // switches it off. A number must be international ("+56 9 …"):
+      // a national one would be read by Meta as some other country's.
+      const rawPhone =
+        typeof body.agent_alert_phone === 'string' ? body.agent_alert_phone.trim() : ''
+      if (rawPhone) {
+        const phone = parseAlertPhone(rawPhone)
+        if (!phone) return bad(t('ai.agentAlertPhoneInvalid'))
+        agentPatch.agent_alert_phone = phone
+      } else {
+        agentPatch.agent_alert_phone = null
       }
     }
 

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const templateUpdates: { patch: Record<string, unknown>; id: unknown }[] = []
 const templateInserts: Record<string, unknown>[] = []
+const templateDeletes: [string, unknown][][] = []
 let localTemplates: { id: string }[] = []
 
 function makeSupabaseMock() {
@@ -43,6 +44,13 @@ function makeSupabaseMock() {
     })
     b.insert = vi.fn((row: Record<string, unknown>) => {
       if (table === 'message_templates') templateInserts.push(row)
+      return b
+    })
+    b.delete = vi.fn(() => {
+      // Resolves like an update: no rows back. The filters that follow
+      // are recorded so a test can see exactly what was cleared.
+      pendingUpdate = {}
+      if (table === 'message_templates') templateDeletes.push(filters)
       return b
     })
     b.single = vi.fn(async () => result())
@@ -95,6 +103,7 @@ beforeEach(() => {
   __resetRateLimitForTests()
   templateUpdates.length = 0
   templateInserts.length = 0
+  templateDeletes.length = 0
   localTemplates = []
   supabaseMock = makeSupabaseMock()
   vi.stubGlobal(
@@ -135,6 +144,44 @@ describe('POST /api/whatsapp/templates/sync', () => {
       user_id: 'syncing-admin',
       name: 'order_update',
     })
+  })
+
+  it("leaves Meta's own sample out and clears a copy imported earlier", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: 'meta-sample',
+                  name: 'hello_world',
+                  language: 'en_US',
+                  status: 'APPROVED',
+                  category: 'UTILITY',
+                  components: [{ type: 'BODY', text: 'Welcome and congratulations!!' }],
+                },
+                META_TEMPLATE,
+              ],
+            }),
+            { status: 200 },
+          ),
+      ),
+    )
+
+    const res = await POST()
+    const body = await res.json()
+
+    expect(body).toMatchObject({ success: true, total: 1, inserted: 1, samples_skipped: 1 })
+    expect(templateInserts.map((r) => r.name)).toEqual(['order_update'])
+    // Cleared for this account only, and by its exact name.
+    expect(templateDeletes).toEqual([
+      [
+        ['account_id', 'acct-1'],
+        ['name', 'hello_world'],
+      ],
+    ])
   })
 
   it('still syncs when the account holds duplicate rows for the same name and language', async () => {

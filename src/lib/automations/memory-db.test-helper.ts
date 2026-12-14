@@ -37,6 +37,8 @@ export function createMemoryDb(tables: MemoryTables, options: MemoryDbOptions = 
     let sort: { column: string; ascending: boolean } | null = null
     let take: number | null = null
     let wantsRows = false
+    let counting = false
+    let headOnly = false
 
     const run = () => {
       if (options.failing?.has(table)) {
@@ -58,8 +60,13 @@ export function createMemoryDb(tables: MemoryTables, options: MemoryDbOptions = 
         const { column, ascending } = sort
         rows = [...rows].sort((a, b) => cmp(a[column], b[column]) * (ascending ? 1 : -1))
       }
+      const total = rows.length
       if (take !== null) rows = rows.slice(0, take)
-      return { data: rows.map((r) => ({ ...r })), error: null }
+      return {
+        data: headOnly ? null : rows.map((r) => ({ ...r })),
+        error: null,
+        ...(counting ? { count: total } : {}),
+      }
     }
 
     const one = () => {
@@ -68,8 +75,10 @@ export function createMemoryDb(tables: MemoryTables, options: MemoryDbOptions = 
     }
 
     const b: Record<string, unknown> = {
-      select: () => {
+      select: (_columns?: string, opts?: { count?: string; head?: boolean }) => {
         wantsRows = true
+        if (opts?.count) counting = true
+        if (opts?.head) headOnly = true
         return b
       },
       insert: (values: Row | Row[]) => {

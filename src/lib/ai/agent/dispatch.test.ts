@@ -67,6 +67,7 @@ interface Thread {
     ai_paused_until: string | null
   } | null
   contactName: string | null
+  contactPhone: string | null
   repliesToday: number
   actions: { tool: string; detail: string | null }[]
 }
@@ -84,7 +85,9 @@ function fakeDb(): SupabaseClient {
       }
       const single = () => {
         if (table === 'conversations') return thread.gate
-        if (table === 'contacts') return { name: thread.contactName }
+        if (table === 'contacts') {
+          return { name: thread.contactName, phone: thread.contactPhone }
+        }
         return null
       }
       const chain: Record<string, unknown> = {
@@ -171,6 +174,7 @@ beforeEach(() => {
       ai_paused_until: null,
     },
     contactName: 'Ana',
+    contactPhone: '56911112222',
     repliesToday: 0,
     actions: [],
   }
@@ -266,6 +270,21 @@ describe('dispatchInboundToSalesAgent', () => {
     )
   })
 
+  it('passes the alert phone to the tools, and null when there is none', async () => {
+    await dispatch({ ...CONFIG, agentAlertPhone: '56987654321' })
+    expect(h.createAgentExecutor.mock.calls[0][0]).toMatchObject({ alertPhone: '56987654321' })
+
+    h.createAgentExecutor.mockClear()
+    await dispatch()
+    expect(h.createAgentExecutor.mock.calls[0][0]).toMatchObject({ alertPhone: null })
+  })
+
+  it('keeps answering customers when an alert phone is set', async () => {
+    await dispatch({ ...CONFIG, agentAlertPhone: '56987654321' })
+    expect(h.runAgentTurn).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
   it('runs an account without a profile on the built-in tools and rules', async () => {
     thread.actions = [{ tool: 'calificar', detail: 'Puntaje 40/100' }]
     await dispatch()
@@ -357,6 +376,14 @@ describe('dispatchInboundToSalesAgent', () => {
     it('the sender is a machine', async () => {
       thread.contactName = 'Facebook'
       await dispatch()
+      expectQuiet()
+    })
+
+    // The colleague who gets the agent's alerts on WhatsApp may answer
+    // one of them. That reply reaches the same line as a customer's.
+    it('the sender is the team number the alerts go to', async () => {
+      thread.contactPhone = '+56 9 8765 4321'
+      await dispatch({ ...CONFIG, agentAlertPhone: '56987654321' })
       expectQuiet()
     })
 

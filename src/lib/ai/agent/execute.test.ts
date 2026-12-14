@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
+
+const alerts = vi.hoisted(() => ({
+  sendTeamAlert: vi.fn<(args: { kind: string } & Record<string, unknown>) => Promise<string>>(
+    async () => 'sent',
+  ),
+}))
+vi.mock('./team-alert', () => ({ sendTeamAlert: alerts.sendTeamAlert }))
+
 import {
   clearUnansweredFlag,
   createAgentExecutor,
@@ -8,6 +16,7 @@ import {
   isParkedStage,
   mergeDealNotes,
   stageKeyOf,
+  withContactPhone,
   type AgentExecContext,
 } from './execute'
 import { TOOL_RESULT, toolResultsFor, type AgentAction } from './tools'
@@ -348,6 +357,105 @@ describe('pasar_a_humano', () => {
     await createAgentExecutor(ctx(f.db))('pasar_a_humano', { motivo: 'pide precio' })
     const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
     expect(rows.map((r) => r.user_id)).toEqual(['owner-1', 'admin-1'])
+  })
+})
+
+describe('the alert to a phone', () => {
+  beforeEach(() => alerts.sendTeamAlert.mockClear())
+
+  it('stays off when the account set no number', async () => {
+    const f = fakeDb(withPipeline(null))
+    await createAgentExecutor(ctx(f.db))('pasar_a_humano', { motivo: 'pide que lo llamen' })
+    await createAgentExecutor(ctx(f.db, { alertPhone: null }))('solicitar_demo', {
+      preferencia_horario: 'martes',
+    })
+    expect(f.of('notifications', 'insert').length).toBeGreaterThan(0)
+    expect(alerts.sendTeamAlert).not.toHaveBeenCalled()
+  })
+
+  it('goes out with the same title and text as the in-app alert', async () => {
+    const f = fakeDb(withPipeline(null))
+    await createAgentExecutor(ctx(f.db, { alertPhone: '56987654321' }))('pasar_a_humano', {
+      motivo: 'pide que lo llamen',
+    })
+    const inApp = (f.of('notifications', 'insert')[0].payload as Record<string, unknown>[])[0]
+    expect(alerts.sendTeamAlert).toHaveBeenCalledTimes(1)
+    expect(alerts.sendTeamAlert.mock.calls[0][0]).toMatchObject({
+      accountId: 'acct-1',
+      conversationId: 'conv-1',
+      alertPhone: '56987654321',
+      kind: 'ai_agent_handoff',
+      title: inApp.title,
+      // …plus the prospect's number: nobody has the CRM open on a phone.
+      detail: 'Ana: pide que lo llamen · +56911112222',
+    })
+    // The in-app alert stays as it was.
+    expect(inApp.body).toBe('Ana: pide que lo llamen')
+  })
+
+  it('does not repeat the number when the contact has no name', async () => {
+    expect(withContactPhone('56911112222: llamar', { name: null, phone: '56911112222', company: null })).toBe(
+      '56911112222: llamar',
+    )
+    expect(withContactPhone('Ana: llamar', { name: 'Ana', phone: null, company: null })).toBe('Ana: llamar')
+    expect(withContactPhone('Ana: llamar', null)).toBe('Ana: llamar')
+    expect(withContactPhone('Ana: llamar', { name: 'Ana', phone: '+56 9 1111 2222', company: null })).toBe(
+      'Ana: llamar · +56911112222',
+    )
+  })
+
+  it('follows the in-app rule: no second alert within a day', async () => {
+    const f = fakeDb((op) =>
+      op.table === 'ai_agent_actions' && op.kind === 'select' ? [{ id: 'a1' }] : [],
+    )
+    await createAgentExecutor(ctx(f.db, { alertPhone: '56987654321' }))('pasar_a_humano', {
+      motivo: 'insiste',
+    })
+    expect(alerts.sendTeamAlert).not.toHaveBeenCalled()
+  })
+
+  it('goes out for a demo request and for a hot prospect, not for a lukewarm one', async () => {
+    const f = fakeDb(withPipeline(null))
+    const run = createAgentExecutor(ctx(f.db, { alertPhone: '56987654321' }))
+    await run('solicitar_demo', { preferencia_horario: 'martes en la mañana' })
+    expect(alerts.sendTeamAlert.mock.calls.map((c) => c[0].kind)).toEqual([
+      'ai_agent_demo',
+    ])
+
+    alerts.sendTeamAlert.mockClear()
+    await createAgentExecutor(ctx(fakeDb(withPipeline(null)).db, { alertPhone: '56987654321' }))(
+      'calificar',
+      HOT,
+    )
+    expect(alerts.sendTeamAlert.mock.calls.map((c) => c[0].kind)).toEqual([
+      'ai_agent_hot_lead',
+    ])
+
+    alerts.sendTeamAlert.mockClear()
+    await createAgentExecutor(ctx(fakeDb(withPipeline(null)).db, { alertPhone: '56987654321' }))(
+      'calificar',
+      { vende_a_empresas: true, problema_claro: true },
+    )
+    expect(alerts.sendTeamAlert).not.toHaveBeenCalled()
+  })
+
+  it('still reaches the phone when nobody can be alerted inside the app', async () => {
+    const f = fakeDb(() => [])
+    await createAgentExecutor(ctx(f.db, { alertPhone: '56987654321' }))('pasar_a_humano', {
+      motivo: 'reclamo',
+    })
+    expect(f.of('notifications', 'insert')).toHaveLength(0)
+    expect(alerts.sendTeamAlert).toHaveBeenCalledTimes(1)
+  })
+
+  it('never goes out from the Playground simulation', async () => {
+    const log: AgentAction[] = []
+    const sim = createSimExecutor(log)
+    await sim('pasar_a_humano', { motivo: 'x' })
+    await sim('solicitar_demo', { preferencia_horario: 'martes' })
+    await sim('calificar', HOT)
+    expect(log).toHaveLength(3)
+    expect(alerts.sendTeamAlert).not.toHaveBeenCalled()
   })
 })
 

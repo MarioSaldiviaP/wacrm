@@ -65,6 +65,43 @@ it rewrites.
 Notifications go to the teammate chosen under **Notify**, or to the
 owner and admins when none is chosen.
 
+### The same alert on WhatsApp
+
+A notification inside the app reaches someone who has the app open. A
+salesperson on the road has WhatsApp open. Under **Also alert by
+WhatsApp** (Agents → Settings → Sales agent) an account can give one
+phone number, and every alert above — demo asked, prospect turned hot,
+person asked for, question the agent could not answer — is also sent to
+it, from the business's own line.
+
+- **Off until a number is typed.** The number must be international
+  (`+56 9 1234 5678`); a national one is refused instead of guessed.
+- **It is a template.** The team's phone is almost never inside the
+  24-hour window with the business number, so the alert uses a fixed
+  utility template, `aviso_equipo`, that each account submits to Meta
+  once from the same block ("Create and send to Meta"). Nothing is sent
+  until Meta approves it. The text is in
+  `src/lib/ai/agent/team-alert-template.ts`; the first variable is what
+  happened, the second is who and the detail, with the prospect's number
+  at the end so the reader can call without opening the CRM.
+- **It can cost money.** Meta charges a template sent outside an open
+  window; the block says so. Three limits keep it small: the in-app rule
+  still applies (`pasar_a_humano` alerts once per 24 h per conversation),
+  one WhatsApp alert per conversation per hour, and 30 per account per
+  day. If the log of past alerts cannot be read, no alert is sent.
+- **It never breaks a turn.** A failed alert is recorded and the agent
+  carries on. Meta reports some failures after accepting the message (no
+  payment method on the WhatsApp account, most often); the webhook then
+  marks that alert as failed and the block shows Meta's reason.
+- **The agent does not sell to its colleague.** A reply from the alert
+  number reaches the same line as a customer's message; the agent stays
+  silent on it.
+- The Playground never sends one.
+
+Each attempt is a row in `ai_team_alerts` (status, Meta's message id,
+Meta's reason when it failed — never the message text). Admins can read
+it; only the server writes it.
+
 ### An account's own qualification
 
 The table above describes the built-in profile: six signals written for
@@ -173,12 +210,15 @@ src/lib/ai/agent/
   anthropic.ts   Messages API call with tools
   run.ts         system prompt + the tool loop for one turn
   execute.ts     what each tool does to the CRM; dry-run executor
+  team-alert.ts  the same alert to a phone, by WhatsApp template
+  team-alert-template.ts   that template's text, by language
   dispatch.ts    gates, debounce, send
 src/lib/ai/auto-reply.ts            branches into the agent
 src/app/api/ai/agent/actions/       Activity tab data
 src/components/agents/ai-agent-activity.tsx
 supabase/migrations/072_ai_sales_agent.sql
 supabase/migrations/075_agent_sales_profile.sql
+supabase/migrations/077_agent_team_alerts.sql
 ```
 
 One rule in `run.ts` is load-bearing: the system prompt is built once

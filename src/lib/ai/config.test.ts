@@ -95,3 +95,23 @@ describe('loadAiConfig agent profile', () => {
     expect((await load({ signals: [{ label: 'Solo una', points: 100 }] }))!.agentProfile).toBeNull()
   })
 })
+
+describe('loadAiConfig alert phone', () => {
+  const load = (agent_alert_phone: unknown) =>
+    loadAiConfig(dbReturning({ ...ROW, agent_alert_phone }), 'acct', { requireActive: false })
+
+  it('is null when the account set none — alerts stay inside the app', async () => {
+    expect((await load(null))!.agentAlertPhone).toBeNull()
+    expect((await load(undefined))!.agentAlertPhone).toBeNull()
+  })
+
+  it('loads the stored digits', async () => {
+    expect((await load('56912345678'))!.agentAlertPhone).toBe('56912345678')
+  })
+
+  it('ignores a stored value that is not a phone, rather than send to it', async () => {
+    for (const bad of ['+56912345678', '5691 2345', '123', 'x'.repeat(12), 56912345678, '']) {
+      expect((await load(bad))!.agentAlertPhone).toBeNull()
+    }
+  })
+})

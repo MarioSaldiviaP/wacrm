@@ -2383,7 +2383,27 @@
         "actionHandoff": "Notifies the team when someone asks for a person, and keeps answering.",
         "actionUnanswered": "Lists the questions it could not answer under Activity.",
         "actionOptOut": "Stops replying and tags the contact when someone asks not to be contacted.",
-        "alertsTo": "Notify"
+        "alertsTo": "Notify",
+        "alert": {
+          "label": "Also alert by WhatsApp",
+          "description": "When a prospect asks for a demo or for a person, the agent also writes to this number on WhatsApp, from the business line. Leave it empty to get alerts inside the CRM only.",
+          "placeholder": "+1 415 555 0123",
+          "cost": "It uses a utility template, so Meta may charge for each alert. At most one alert per conversation per hour and 30 a day.",
+          "templateLabel": "Alert template:",
+          "template": {
+            "loading": "checking…",
+            "missing": "not created yet",
+            "pending": "under review by Meta",
+            "approved": "approved",
+            "rejected": "rejected by Meta"
+          },
+          "templateCreate": "Create and send to Meta",
+          "templateText": "This text will be sent to Meta:",
+          "templateSubmitted": "Template sent to Meta. Review usually takes up to 24 hours.",
+          "templateSubmitFailed": "The template could not be sent to Meta.",
+          "lastSent": "Last alert: sent on {when}.",
+          "lastFailed": "Last alert: not delivered ({when}). Reason: {reason}"
+        }
       }
     },
     "aiKnowledge": {
@@ -3292,7 +3312,8 @@
         "undoFailed": "Could not undo. Try again.",
         "appliedCannotDelete": "Undo the applied setup first.",
         "deleteFailed": "Could not discard."
-      }
+      },
+      "agentAlertPhoneInvalid": "The alert number must be international, with + and the country code. Example: +1 415 555 0123."
     },
     "automations": {
       "copyName": "{name} (Copy)",

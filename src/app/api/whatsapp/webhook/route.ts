@@ -17,6 +17,7 @@ import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { claimFirstInboundMessage } from '@/lib/conversations/first-inbound'
 import { captureReferralSource } from '@/lib/contacts/referral-source'
+import { markTeamAlertFailed } from '@/lib/ai/agent/team-alert'
 import {
   verifyMetaWebhookSignature,
   verifyTokenMatches,
@@ -519,6 +520,20 @@ async function handleStatusUpdate(
     failure,
     statusAt: metaTimestampToIso(status.timestamp),
   })
+
+  // A team alert (the agent's WhatsApp notice to a colleague) is not a
+  // row in `messages`, so the update above cannot see it. When Meta
+  // reports it could not deliver one, say so on its own record.
+  if (status.status === 'failed') {
+    await markTeamAlertFailed(
+      supabaseAdmin(),
+      accountId,
+      status.id,
+      failure
+        ? `[${failure.code}] ${failure.title}${failure.details ? ` — ${failure.details}` : ''}`
+        : 'failed',
+    )
+  }
 
   // Webhook fan-out for this status change happens at the END of this
   // handler (after the broadcast mirror below), so a slow subscriber

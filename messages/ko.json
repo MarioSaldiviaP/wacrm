@@ -2383,7 +2383,27 @@
         "actionHandoff": "사람과의 대화를 요청하면 팀에 알리고 계속 응대합니다.",
         "actionUnanswered": "답하지 못한 질문을 활동 탭에 남깁니다.",
         "actionOptOut": "연락을 원하지 않는다고 하면 응답을 멈추고 연락처에 태그를 붙입니다.",
-        "alertsTo": "알림 받을 사람"
+        "alertsTo": "알림 받을 사람",
+        "alert": {
+          "label": "WhatsApp으로도 알림",
+          "description": "잠재 고객이 데모나 담당자 연결을 요청하면, 에이전트가 비즈니스 회선에서 이 번호로 WhatsApp 메시지도 보냅니다. 비워 두면 알림은 CRM 안에서만 받습니다.",
+          "placeholder": "+82 10 1234 5678",
+          "cost": "유틸리티 템플릿을 사용하므로 Meta가 알림마다 요금을 부과할 수 있습니다. 대화당 1시간에 최대 1건, 하루 최대 30건입니다.",
+          "templateLabel": "알림 템플릿:",
+          "template": {
+            "loading": "확인 중…",
+            "missing": "아직 없음",
+            "pending": "Meta 검토 중",
+            "approved": "승인됨",
+            "rejected": "Meta에서 거부됨"
+          },
+          "templateCreate": "만들어 Meta에 보내기",
+          "templateText": "다음 문구가 Meta에 전송됩니다:",
+          "templateSubmitted": "템플릿을 Meta에 보냈습니다. 검토에는 보통 최대 24시간이 걸립니다.",
+          "templateSubmitFailed": "템플릿을 Meta에 보내지 못했습니다.",
+          "lastSent": "마지막 알림: {when}에 전송됨.",
+          "lastFailed": "마지막 알림: 전달되지 않음 ({when}). 사유: {reason}"
+        }
       }
     },
     "aiKnowledge": {
@@ -3292,7 +3312,8 @@
         "undoFailed": "되돌리지 못했습니다. 다시 시도하세요.",
         "appliedCannotDelete": "먼저 적용된 설정을 되돌리세요.",
         "deleteFailed": "삭제하지 못했습니다."
-      }
+      },
+      "agentAlertPhoneInvalid": "알림 번호는 +와 국가 코드를 포함한 국제 형식이어야 합니다. 예: +82 10 1234 5678."
     },
     "automations": {
       "copyName": "{name} (복사본)",

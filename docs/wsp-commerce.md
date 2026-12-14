@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.6.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.7.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -17,6 +17,8 @@ Edition version: **wsp-1.6.0** (on wacrm 0.8.0).
 | Automatic setup | Type the business's website: the app reads it and proposes the profile, the agent's script, how to qualify a good customer and the knowledge base, for review before anything is applied; undoable | [ai-setup.md](./ai-setup.md) |
 | Own qualification | Each account's agent can score prospects on its own signals and call its next step by its own name (an evaluation, a quote, a visit) instead of the built-in B2B signals and "demo" | [sales-agent.md](./sales-agent.md#an-accounts-own-qualification) |
 | Sequences | Automations with waits can stop by themselves: when the contact replies, a person takes the chat, a tag or stage says so, the 24-hour window closed or nothing was left unanswered; hold outside sending hours; count a wait from the start of the run. Plus a scheduler that needs no secret copied by hand | [sequences.md](./sequences.md) |
+| Alerts by WhatsApp | The agent's alerts (demo asked, hot prospect, person asked for) can also go to a phone, by WhatsApp, from the business's own line. Off until a number is typed | [sales-agent.md](./sales-agent.md#the-same-alert-on-whatsapp) |
+| Templates | Meta's own sample template (`hello_world`) is no longer imported by "Sync from Meta": it cannot be sent to a customer for anything useful and cannot be deleted | `src/lib/whatsapp/meta-sample-template.ts` |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
 | Second brand | The same app as **Bossmaker WSP**, in the look of the Bossmaker One home screen, with a switch between the two brands that each business remembers | [brands.md](./brands.md) |
 | Theme | `wsp` accent (green, mint, graphite) as the default, light mode as the default. The upstream accents and dark mode stay in Settings → Appearance | `src/app/globals.css`, `src/lib/themes.ts` |
@@ -60,6 +62,12 @@ the cron endpoints fall back to `AUTOMATION_CRON_SECRET` when the table
 isn't there. Waits in automations only move once a scheduler is calling
 those endpoints — see [sequences.md](./sequences.md#the-scheduler).
 
+Run `077_agent_team_alerts.sql` **before** deploying wsp-1.7.0, never
+after, for the same reason as 075: the AI config loader selects
+`ai_configs.agent_alert_phone`. It adds one nullable column and one
+table, and redefines `redeem_invitation` with one more line; safe while
+1.6.0 is still live.
+
 ## Staying current with upstream
 
 ```
@@ -80,7 +88,8 @@ and the four `messages/*.json` files (this edition only adds keys:
 `Dashboard.overview.header.hero.*`, `Automations.builder.rules.*`,
 `Automations.builder.config.waitFrom*`, `Automations.builder.preview.waitFromStart`,
 `Automations.logs.stepStatus.*`, `LibErrors.engine.sequenceStopped.*`,
-`Validation.automations.{waitFromInvalid,rules*}` and the `AgentEngine`
+`Validation.automations.{waitFromInvalid,rules*}`, `Settings.aiConfig.agent.alert.*`,
+`Api.ai.agentAlertPhoneInvalid` and the `AgentEngine`
 namespace; `StarterAutomations.follow_up_reminder.description` is reworded). The webhook
 route and `src/lib/ai/auto-reply.ts` each gained a small branch for the
 sales agent; everything else it needs lives in `src/lib/ai/agent/`.
@@ -104,6 +113,26 @@ messages do not start a new AI pause; a pause that was running in the
 Worker is carried over as it was.
 
 ## Changelog
+
+### wsp-1.7.0 — 2026-12-14
+
+- **Alerts by WhatsApp.** The sales agent's alerts can also be sent to a
+  phone, by WhatsApp, from the business's own line: new block "Also
+  alert by WhatsApp" in the Sales agent card, with the number, the state
+  of the template the alerts use (and a button to submit it to Meta) and
+  what happened to the last alert. Off until a number is typed; one
+  alert per conversation per hour and 30 per day; a failed alert never
+  stops the agent. Migration `077_agent_team_alerts.sql` — apply it
+  before the code.
+- The agent stays silent when the message comes from the alert number
+  itself (a colleague answering an alert).
+- **Templates.** "Sync from Meta" no longer imports Meta's sample
+  template `hello_world`, and removes it from accounts that already had
+  it. It is Meta's, not the business's: it cannot be edited or deleted
+  and says nothing about the business, yet it sat first in the template
+  picker.
+- Fix: on a phone, the Sales agent settings were cut off on the right
+  (the pipeline selector was wider than the card).
 
 ### wsp-1.6.0 — 2026-12-14
 

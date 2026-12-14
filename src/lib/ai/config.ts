@@ -21,10 +21,11 @@ interface AiConfigRow {
   agent_pipeline_id?: string | null
   agent_timezone?: string | null
   agent_profile?: unknown
+  agent_alert_phone?: string | null
 }
 
 const CONFIG_COLUMNS =
-  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key, agent_mode, agent_debounce_seconds, agent_human_pause_hours, agent_pipeline_id, agent_timezone, agent_profile'
+  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key, agent_mode, agent_debounce_seconds, agent_human_pause_hours, agent_pipeline_id, agent_timezone, agent_profile, agent_alert_phone'
 
 /**
  * Load and decrypt the account's AI config for *use* (draft or
@@ -97,6 +98,10 @@ export async function loadAiConfig(
     // Re-normalised on every load: what reaches the model as tool
     // descriptions is never trusted just because it was stored.
     agentProfile: normalizeSalesProfile(row.agent_profile),
+    agentAlertPhone:
+      typeof row.agent_alert_phone === 'string' && /^[0-9]{8,15}$/.test(row.agent_alert_phone)
+        ? row.agent_alert_phone
+        : null,
   }
 }
 

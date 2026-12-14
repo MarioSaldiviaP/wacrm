@@ -46,6 +46,9 @@ export interface AiConfig {
   agentPipelineId?: string | null
   /** IANA time zone for the date line the model sees. */
   agentTimezone?: string
+  /** A phone (digits only) that also gets the agent's team alerts by
+   *  WhatsApp. Null or absent = alerts stay inside the app. */
+  agentAlertPhone?: string | null
   /** How this account qualifies a prospect and names its next step;
    *  null = the built-in profile (company seller, closes on a demo). */
   agentProfile?: AgentSalesProfile | null

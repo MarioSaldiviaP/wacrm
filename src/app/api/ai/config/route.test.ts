@@ -135,3 +135,37 @@ describe('POST /api/ai/config stored key reuse', () => {
     expect(h.updates[0]).toMatchObject({ base_url: 'https://1.1.1.1/v1', api_key: 'enc:new-key' })
   })
 })
+
+describe('POST /api/ai/config alert phone', () => {
+  const base = { provider: 'openai_compatible', model: 'm', base_url: 'https://8.8.8.8/v1' }
+
+  it('stores an international number as digits', async () => {
+    const res = await post({ ...base, agent_alert_phone: ' +56 9 1234 5678 ' })
+    expect(res.status).toBe(200)
+    expect(h.updates[0]).toMatchObject({ agent_alert_phone: '56912345678' })
+  })
+
+  it('switches the alert off when the field is emptied', async () => {
+    for (const empty of ['', '   ', null]) {
+      h.updates = []
+      const res = await post({ ...base, agent_alert_phone: empty })
+      expect(res.status).toBe(200)
+      expect(h.updates[0]).toMatchObject({ agent_alert_phone: null })
+    }
+  })
+
+  it('refuses a number without the country code and saves nothing', async () => {
+    for (const bad of ['912345678', '56912345678', '+56', 'mi celular']) {
+      h.updates = []
+      const res = await post({ ...base, agent_alert_phone: bad })
+      expect(res.status).toBe(400)
+      expect(h.updates).toHaveLength(0)
+    }
+  })
+
+  it('leaves the stored number alone when the request does not mention it', async () => {
+    const res = await post({ ...base, system_prompt: 'Be brief' })
+    expect(res.status).toBe(200)
+    expect(h.updates[0]).not.toHaveProperty('agent_alert_phone')
+  })
+})

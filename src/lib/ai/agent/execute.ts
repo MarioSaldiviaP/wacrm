@@ -12,6 +12,7 @@ import {
   type AgentToolName,
 } from './tools'
 import type { AgentSalesProfile } from './profile'
+import { sendTeamAlert } from './team-alert'
 
 // ============================================================
 // What each tool does to the CRM.
@@ -50,6 +51,9 @@ export interface AgentExecContext {
   ownerUserId: string
   /** Who gets the agent's alerts; null = the account's owner and admins. */
   handoffAgentId: string | null
+  /** A phone that also gets each alert by WhatsApp (digits only);
+   *  absent or null = alerts stay inside the app. */
+  alertPhone?: string | null
   /** Pipeline to file deals in; null = the default sales pipeline. */
   pipelineId: string | null
   /** The account's sales profile; absent or null = the built-in one. */
@@ -164,6 +168,13 @@ function contactLabel(c: ContactRow | null): string {
   return c?.name?.trim() || c?.phone?.trim() || t('unknownContact')
 }
 
+/** `text` plus the contact's number, unless the text already is it. */
+export function withContactPhone(text: string, c: ContactRow | null): string {
+  const digits = (c?.phone ?? '').replace(/\D/g, '')
+  if (digits.length < 8 || !c?.name?.trim()) return text
+  return `${text} · +${digits}`
+}
+
 async function logAction(
   ctx: AgentExecContext,
   tool: AgentToolName,
@@ -186,6 +197,7 @@ export async function notifyTeam(
   type: 'ai_agent_handoff' | 'ai_agent_demo' | 'ai_agent_hot_lead',
   title: string,
   body: string,
+  contact?: ContactRow | null,
 ): Promise<void> {
   let recipients: string[] = []
   if (ctx.handoffAgentId) {
@@ -208,19 +220,35 @@ export async function notifyTeam(
     const owner = (account as { owner_user_id?: string } | null)?.owner_user_id
     if (owner && !recipients.includes(owner)) recipients.push(owner)
   }
-  if (recipients.length === 0) return
-  const { error } = await ctx.db.from('notifications').insert(
-    recipients.map((userId) => ({
-      account_id: ctx.accountId,
-      user_id: userId,
-      type,
-      conversation_id: ctx.conversationId,
-      contact_id: ctx.contactId,
+  if (recipients.length > 0) {
+    const { error } = await ctx.db.from('notifications').insert(
+      recipients.map((userId) => ({
+        account_id: ctx.accountId,
+        user_id: userId,
+        type,
+        conversation_id: ctx.conversationId,
+        contact_id: ctx.contactId,
+        title,
+        body: body.slice(0, 500),
+      })),
+    )
+    if (error) console.error('[ai agent] notification insert failed:', error)
+  }
+  // The same alert to a phone, for whoever is not looking at the app.
+  // Off unless a number is set; throttled and never throwing inside.
+  if (ctx.alertPhone) {
+    await sendTeamAlert({
+      db: ctx.db,
+      accountId: ctx.accountId,
+      conversationId: ctx.conversationId,
+      alertPhone: ctx.alertPhone,
+      kind: type,
       title,
-      body: body.slice(0, 500),
-    })),
-  )
-  if (error) console.error('[ai agent] notification insert failed:', error)
+      // Whoever reads this on a phone has no CRM in front of them: the
+      // prospect's number goes along so they can call straight away.
+      detail: withContactPhone(body, contact ?? null),
+    })
+  }
 }
 
 interface StageRow {
@@ -520,6 +548,7 @@ export async function flagUnanswered(ctx: AgentExecContext): Promise<void> {
     'ai_agent_handoff',
     t('noReplyTitle'),
     contactLabel(contact),
+    contact,
   )
 }
 
@@ -567,6 +596,7 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
           'ai_agent_handoff',
           t('handoffTitle'),
           `${contactLabel(contact)}: ${reason || t('noReason')}`,
+          contact,
         )
         return RESULT.teamNotified
       }
@@ -591,6 +621,7 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
             'ai_agent_hot_lead',
             t('hotLeadTitle'),
             `${contactLabel(contact)}: ${summary}`,
+            contact,
           )
         }
         return score >= 70 ? RESULT.qualifiedHot : RESULT.qualified
@@ -611,6 +642,7 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
           'ai_agent_demo',
           ctx.profile ? t('nextStepTitle', { step: ctx.profile.stepLabel }) : t('demoTitle'),
           `${contactLabel(contact)}: ${when}`,
+          contact,
         )
         return RESULT.demoRequested
       }

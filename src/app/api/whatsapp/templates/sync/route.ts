@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { META_SAMPLE_TEMPLATE, isMetaSampleTemplate } from '@/lib/whatsapp/meta-sample-template'
 import {
   ForbiddenError,
   UnauthorizedError,
@@ -179,7 +180,20 @@ export async function POST() {
     let updated = 0
     const errors: { name: string; language: string; message: string }[] = []
 
-    for (const t of metaTemplates) {
+    // Meta's own sample (`hello_world`) is in every account, always
+    // approved, and the account can't delete it. Importing it only puts
+    // an English test notice into every template picker — so it is left
+    // out, and a copy brought in by an earlier sync is cleared.
+    const importable = metaTemplates.filter((t) => !isMetaSampleTemplate(t.name))
+    const samplesSkipped = metaTemplates.length - importable.length
+    const { error: sampleErr } = await supabase
+      .from('message_templates')
+      .delete()
+      .eq('account_id', accountId)
+      .eq('name', META_SAMPLE_TEMPLATE)
+    if (sampleErr) console.error('[templates sync] could not clear the Meta sample:', sampleErr.message)
+
+    for (const t of importable) {
       const body = (t.components ?? []).find((c) => c.type === 'BODY')
       const header = (t.components ?? []).find((c) => c.type === 'HEADER')
       const footer = (t.components ?? []).find((c) => c.type === 'FOOTER')
@@ -269,9 +283,10 @@ export async function POST() {
 
     return NextResponse.json({
       success: errors.length === 0,
-      total: metaTemplates.length,
+      total: importable.length,
       inserted,
       updated,
+      samples_skipped: samplesSkipped,
       errors,
       truncated: pageCount >= PAGE_CAP && nextUrl !== null,
     })

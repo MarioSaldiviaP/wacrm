@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/select';
 import { SettingsPanelHead } from './settings-panel-head';
 import { AiKnowledgeCard } from './ai-knowledge';
+import { AiSetupCard } from './ai-setup';
 import { AI_PROVIDER_DEFAULT_MODEL } from '@/lib/ai/defaults';
 import type { AiProvider } from '@/lib/ai/types';
 import type { AccountMember } from '@/types';
@@ -106,6 +107,11 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
     AGENT_DEFAULTS.timezone,
   );
   const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([]);
+  // Automatic setup sits above this form and changes the same data:
+  // `configVersion` tells it the key/provider was saved, `kbVersion`
+  // remounts the knowledge card after setup adds or removes documents.
+  const [configVersion, setConfigVersion] = useState(0);
+  const [kbVersion, setKbVersion] = useState(0);
 
   // Guard keyed on the account (not a bare boolean) so an in-place
   // account switch — ownership transfer, multi-account membership —
@@ -113,8 +119,10 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
   // the loadedAccountIdRef pattern in whatsapp-config.tsx.
   const loadedAccountIdRef = useRef<string | null>(null);
 
-  const fetchConfig = useCallback(async () => {
-    setLoading(true);
+  // `silent` reloads the values without swapping the whole form for a
+  // spinner — used when automatic setup changed the script underneath.
+  const fetchConfig = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch('/api/ai/config');
       const data = await res.json();
@@ -259,6 +267,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
         toast.success(t('saveSuccess'));
         onSaved?.({ agentMode: provider === 'anthropic' && agentMode });
         await fetchConfig();
+        setConfigVersion((v) => v + 1);
       } else {
         toast.error(data.error ?? t('saveFailed'));
       }
@@ -290,6 +299,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
         setHandoffAgentId('');
         setAgentMode(false);
         onSaved?.({ agentMode: false });
+        setConfigVersion((v) => v + 1);
       } else {
         const data = await res.json();
         toast.error(data.error ?? t('removeFailed'));
@@ -327,6 +337,17 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
       )}
 
       <div className="space-y-6">
+        {canEdit && (
+          <AiSetupCard
+            accountId={accountId}
+            configVersion={configVersion}
+            onChanged={() => {
+              void fetchConfig(true);
+              setKbVersion((v) => v + 1);
+            }}
+          />
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -725,6 +746,7 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
         </Card>
 
         <AiKnowledgeCard
+          key={kbVersion}
           accountId={accountId}
           canEdit={canEdit}
           hasEmbeddingsKey={

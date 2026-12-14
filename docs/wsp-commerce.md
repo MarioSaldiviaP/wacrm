@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.2.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.3.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -14,6 +14,7 @@ Edition version: **wsp-1.2.0** (on wacrm 0.8.0).
 | Connect a number | "Connect with QR": Meta Embedded Signup and coexistence with the WhatsApp Business app, next to the manual form | [embedded-signup-qr.md](./embedded-signup-qr.md) |
 | Sales agent | The auto-reply bot can run as an agent that holds the whole conversation and works the CRM through tools: saves the lead, qualifies and files a deal, logs demo requests, alerts the team and keeps answering, records opt-outs. Anthropic only | [sales-agent.md](./sales-agent.md) |
 | Several accounts | One sign-in, several business accounts: an owner creates accounts and switches between them from the sidebar; each keeps its own number, agent, contacts and pipeline | [multi-account.md](./multi-account.md) |
+| Automatic setup | Type the business's website: the app reads it and proposes the profile, the agent's script and the knowledge base, for review before anything is applied; undoable | [ai-setup.md](./ai-setup.md) |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
 | Theme | `wsp` accent (green, mint, graphite) as the default, light mode as the default. The upstream accents and dark mode stay in Settings → Appearance | `src/app/globals.css`, `src/lib/themes.ts` |
 | Light mode | Status colours written for dark surfaces (`text-amber-300`, `bg-red-950/30`…) are re-pointed in light mode so warnings and errors stay readable | `src/app/globals.css` |
@@ -40,6 +41,10 @@ on a database that doesn't have them yet.
 Run `073_multi_account_owner.sql` **before** deploying wsp-1.2.0: the
 account switcher calls its RPCs as soon as an owner opens the sidebar.
 The migration is additive, so it can go in while 1.1.x is still live.
+
+Run `074_ai_setup_runs.sql` before deploying wsp-1.3.0: the automatic
+setup card reads that table as soon as an admin opens AI agents → Setup.
+One new table, nothing else changes.
 
 ## Staying current with upstream
 
@@ -79,6 +84,20 @@ messages do not start a new AI pause; a pause that was running in the
 Worker is carried over as it was.
 
 ## Changelog
+
+### wsp-1.3.0 — 2026-12-14
+
+- Automatic setup. In AI agents → Setup, an admin types the business's
+  website (and/or pastes notes); the app reads up to six public pages
+  and proposes a business profile, a script for the agent and
+  knowledge-base documents. The proposal is reviewed and edited before
+  it is applied, lists what could not be found, and applying can be
+  undone — the previous script is kept. Runs on the account's own
+  Anthropic key (two calls per run). Migration 074; routes under
+  `/api/ai/setup/`.
+- The page fetch uses the webhook SSRF guard (public addresses only,
+  pinned connection, redirects re-checked), with a new operator
+  allow-list `AI_SETUP_ALLOWED_PRIVATE_HOSTS`.
 
 ### wsp-1.2.0 — 2026-12-14
 

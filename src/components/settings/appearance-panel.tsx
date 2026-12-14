@@ -1,7 +1,9 @@
 "use client";
 
-import { Check, Moon, Palette, SunMoon, Sun } from "lucide-react";
+import { Check, Moon, Palette, SunMoon, Sun, Tag } from "lucide-react";
 
+import { BrandSwitch } from "@/components/brand/brand-switch";
+import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { MODES, THEMES, type Mode, type ThemeId } from "@/lib/themes";
 import { cn } from "@/lib/utils";
@@ -21,8 +23,10 @@ import { SettingsPanelHead } from "./settings-panel-head";
  * loads.
  */
 export function AppearancePanel() {
-  const { theme, setTheme, mode, setMode } = useTheme();
+  const { theme, setTheme, mode, setMode, locked } = useTheme();
+  const { accountId } = useAuth();
   const t = useTranslations("Settings.appearance");
+  const tBrand = useTranslations("Brand");
 
   return (
     <section className="max-w-3xl animate-in fade-in-50 duration-200">
@@ -31,6 +35,21 @@ export function AppearancePanel() {
         description={t("description")}
       />
 
+      <div className="mb-8 space-y-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Tag className="size-4 text-muted-foreground" />
+          {tBrand("label")}
+        </h3>
+        <BrandSwitch accountId={accountId} className="max-w-md" />
+        <p className="max-w-md text-xs text-muted-foreground">{tBrand("hint")}</p>
+      </div>
+
+      {locked ? (
+        <p className="max-w-md rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          {tBrand("locked")}
+        </p>
+      ) : (
+      <>
       <div className="space-y-4">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <SunMoon className="size-4 text-muted-foreground" />
@@ -73,6 +92,8 @@ export function AppearancePanel() {
           ))}
         </div>
       </div>
+      </>
+      )}
     </section>
   );
 }

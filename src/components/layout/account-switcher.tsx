@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { BrandSwitch } from "@/components/brand/brand-switch";
+import { readAccountBrand, writeBrandCookie } from "@/lib/brand-choice";
 import {
   Bell,
   Building2,
@@ -73,6 +75,7 @@ async function fetchAccounts(): Promise<MyAccount[] | null> {
 
 export function AccountSwitcher() {
   const t = useTranslations("Sidebar.accounts");
+  const tBrand = useTranslations("Brand");
   const { account, refreshProfile } = useAuth();
   const [accounts, setAccounts] = useState<MyAccount[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -127,6 +130,9 @@ export function AccountSwitcher() {
         setBusy(null);
         return;
       }
+      // Each business comes back with the brand it was last used with.
+      const brand = readAccountBrand(id);
+      if (brand) writeBrandCookie(brand);
       window.location.assign("/dashboard");
     } catch {
       toast.error(t("switchFailed"));
@@ -316,6 +322,11 @@ export function AccountSwitcher() {
             <Plus className="size-4" />
             {t("new")}
           </DropdownMenuItem>
+          <DropdownMenuSeparator className="bg-border" />
+          <p className="px-2 pb-1.5 pt-1 text-xs font-medium text-muted-foreground">
+            {tBrand("forAccount")}
+          </p>
+          <BrandSwitch accountId={account?.id ?? null} className="px-2 pb-2" />
         </DropdownMenuContent>
       </DropdownMenu>
 

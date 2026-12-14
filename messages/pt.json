@@ -68,6 +68,18 @@
       "save": "Salvar",
       "renamed": "Nome atualizado.",
       "renameFailed": "Não foi possível mudar o nome."
+    },
+    "lines": {
+      "dashboard": "Seu dia num relance",
+      "inbox": "Conversas do WhatsApp",
+      "notifications": "Avisos da sua equipe",
+      "contacts": "Pessoas e empresas",
+      "pipelines": "Negócios por etapa",
+      "broadcasts": "Envios em massa",
+      "automations": "Regras automáticas",
+      "flows": "Chats guiados",
+      "aiAgents": "Seu vendedor 24/7",
+      "settings": "Conta, equipe e canal"
     }
   },
   "Header": {
@@ -164,7 +176,12 @@
         "newContact": "Novo contato",
         "newDeal": "Novo negócio",
         "newBroadcast": "Novo disparo",
-        "newAutomation": "Nova automação"
+        "newAutomation": "Nova automação",
+        "hero": {
+          "waiting": "{count, plural, =0 {Nada espera por você.} =1 {<n>Um</n> chat espera por você.} other {<n>{word}</n> chats esperam por você.}}",
+          "setup": "Vamos deixar <n>tudo pronto</n>.",
+          "words": "Dois|Três|Quatro|Cinco|Seis|Sete|Oito|Nove|Dez|Onze|Doze"
+        }
       },
       "health": {
         "title": "Saúde do número do WhatsApp",
@@ -3331,5 +3348,11 @@
       "metaApiStatus": "Erro da API da Meta: {status}",
       "syncFailed": "Falha ao sincronizar os modelos"
     }
+  },
+  "Brand": {
+    "label": "Marca",
+    "forAccount": "Marca deste negócio",
+    "hint": "Muda o nome, o logo e o estilo do app. Fica lembrada por negócio neste navegador.",
+    "locked": "Bossmaker WSP usa um único estilo: escuro, com um só destaque. O modo e a cor são escolhidos com a marca WSP Commerce."
   }
 }

@@ -27,7 +27,8 @@ import {
   Zap,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
-import { BrandMark } from "@/components/brand/brand-mark";
+import { BrandMark, BrandWordmark } from "@/components/brand/brand-mark";
+import { useBrand } from "@/hooks/use-brand";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
 
 // Per-role chip metadata used in the sidebar's account strip + the
@@ -117,6 +118,7 @@ import { useTranslations } from "next-intl";
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
+  const { brand } = useBrand();
   const pathname = usePathname();
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const totalUnread = useTotalUnread();
@@ -190,10 +192,15 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
           <Link href="/dashboard" className="flex items-center gap-2">
-            <BrandMark size={30} />
-            <span className="text-[15px] font-bold tracking-tight text-foreground">
-              {t("title")}
-            </span>
+            <BrandMark size={brand.lockup === "inline" ? 22 : 30} />
+            <BrandWordmark
+              className={cn(
+                "text-foreground",
+                brand.lockup === "inline"
+                  ? "text-[17px] font-medium tracking-[-0.01em]"
+                  : "text-[15px] font-bold tracking-tight",
+              )}
+            />
           </Link>
           <button
             type="button"
@@ -227,6 +234,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    data-nav-item
+                    data-active={isActive}
+                    aria-current={isActive ? "page" : undefined}
                     className={cn(
                       // Taller on mobile so fingers can hit the row reliably (≥44px).
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2",
@@ -235,8 +245,24 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    <item.icon className="h-4 w-4" />
-                    <span className="flex-1">{t(item.labelKey as string)}</span>
+                    {/* `contents` = no box of its own; a brand's CSS can
+                        turn it into the round plate its icons sit on. */}
+                    <span data-nav-icon className="contents">
+                      <item.icon className="h-4 w-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span data-nav-label className="truncate">
+                        {t(item.labelKey as string)}
+                      </span>
+                      {brand.navLines && (
+                        <span
+                          data-nav-line
+                          className="truncate text-[13px] font-normal leading-[18px] text-muted-foreground"
+                        >
+                          {t(`lines.${item.labelKey}` as string)}
+                        </span>
+                      )}
+                    </span>
                     {item.beta && (
                       <span
                         aria-label={t("beta")}
@@ -277,6 +303,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    data-nav-item
+                    data-active={isActive}
+                    aria-current={isActive ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2",
                       isActive
@@ -284,8 +313,22 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    <item.icon className="h-4 w-4" />
-                    {t(item.labelKey as string)}
+                    <span data-nav-icon className="contents">
+                      <item.icon className="h-4 w-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span data-nav-label className="truncate">
+                        {t(item.labelKey as string)}
+                      </span>
+                      {brand.navLines && (
+                        <span
+                          data-nav-line
+                          className="truncate text-[13px] font-normal leading-[18px] text-muted-foreground"
+                        >
+                          {t(`lines.${item.labelKey}` as string)}
+                        </span>
+                      )}
+                    </span>
                   </Link>
                 </li>
               );

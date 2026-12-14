@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.4.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.5.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -17,6 +17,7 @@ Edition version: **wsp-1.4.0** (on wacrm 0.8.0).
 | Automatic setup | Type the business's website: the app reads it and proposes the profile, the agent's script, how to qualify a good customer and the knowledge base, for review before anything is applied; undoable | [ai-setup.md](./ai-setup.md) |
 | Own qualification | Each account's agent can score prospects on its own signals and call its next step by its own name (an evaluation, a quote, a visit) instead of the built-in B2B signals and "demo" | [sales-agent.md](./sales-agent.md#an-accounts-own-qualification) |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
+| Second brand | The same app as **Bossmaker WSP**, in the look of the Bossmaker One home screen, with a switch between the two brands that each business remembers | [brands.md](./brands.md) |
 | Theme | `wsp` accent (green, mint, graphite) as the default, light mode as the default. The upstream accents and dark mode stay in Settings → Appearance | `src/app/globals.css`, `src/lib/themes.ts` |
 | Light mode | Status colours written for dark surfaces (`text-amber-300`, `bg-red-950/30`…) are re-pointed in light mode so warnings and errors stay readable | `src/app/globals.css` |
 | Typography | Archivo + IBM Plex Mono, self-hosted (the build no longer calls Google Fonts) | `src/app/fonts/` |
@@ -69,7 +70,8 @@ and the four `messages/*.json` files (this edition only adds keys:
 `Agents.activity.*`, `Agents.tabActivity`, `Agents.playground.{silent,problem,actionsLabel}`,
 `Inbox.aiBanner.waiting*`, `Api.ai.agent*`, `Api.ai.loadAgentActionsFailed`,
 `Header.{flows,agents}`, `Sidebar.accounts.*`, `Api.account.multi.*`,
-`Api.ai.setup.*`, `Settings.aiSetup.*` and the `AgentEngine` namespace). The webhook
+`Api.ai.setup.*`, `Settings.aiSetup.*`, `Brand.*`, `Sidebar.lines.*`,
+`Dashboard.overview.header.hero.*` and the `AgentEngine` namespace). The webhook
 route and `src/lib/ai/auto-reply.ts` each gained a small branch for the
 sales agent; everything else it needs lives in `src/lib/ai/agent/`.
 
@@ -92,6 +94,21 @@ messages do not start a new AI pause; a pause that was running in the
 Worker is carried over as it was.
 
 ## Changelog
+
+### wsp-1.5.0 — 2026-12-14
+
+- A second brand, **Bossmaker WSP**, and a switch between it and WSP
+  Commerce (business menu, and Settings → Appearance). Bossmaker WSP
+  uses the real Bossmaker isotype and the look of the Bossmaker One home
+  screen: graphite night, glass boxes, one lime accent, Outfit and
+  JetBrains Mono, pills, a sidebar with round icon plates and a second
+  line per page, and the "Cinco chats te esperan." headline on the
+  dashboard. The choice is kept per browser and remembered per business.
+  No database change.
+- WSP Commerce is unchanged and stays the default
+  (`NEXT_PUBLIC_APP_BRAND` picks another).
+- Pages now render per request (the brand comes from a cookie), the
+  sign-in screens included.
 
 ### wsp-1.4.0 — 2026-12-14
 

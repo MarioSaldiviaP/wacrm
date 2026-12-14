@@ -437,3 +437,250 @@ html[data-theme="rose"] {
     @apply font-sans;
   }
 }
+/* ============================================================
+ * BRAND: Bossmaker WSP
+ *
+ * The second brand of this app (see src/lib/brand.ts). It is not a
+ * palette on top of the modes above but one look — the "Cabina" of
+ * the Bossmaker One app, as drawn on its home screen:
+ *
+ *   • graphite night, depth by tone instead of lines;
+ *   • glass boxes with body, lit by one edge of light on top;
+ *   • a single lime accent, and the aurora (lime → water → sky)
+ *     only on what is alive or decides;
+ *   • Outfit for everything that is read, JetBrains Mono for data
+ *     and for uppercase labels;
+ *   • pills for anything you press.
+ *
+ * Token values are the app's own (`[data-skin="bossmaker"]` and the
+ * `.bm3` block in its stylesheet): copy tokens, never loose colours.
+ *
+ * The brand pins dark mode, so every rule carries `[data-mode]` and
+ * outranks the MODE and ACCENT blocks above whatever they say.
+ * ============================================================ */
+
+html[data-brand="bossmaker-wsp"] {
+  --font-sans: var(--font-outfit), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-plex-mono: var(--font-jetbrains), ui-monospace, Menlo, monospace;
+
+  --bm-ink: #f2f3f5;
+  --bm-lima: #c4f82a;
+  --bm-agua: #6ee7c8;
+  --bm-celeste: #5bd1ff;
+  --bm-aurora: linear-gradient(135deg, var(--bm-lima) 0%, var(--bm-agua) 45%, var(--bm-celeste) 100%);
+  --bm-rim: color-mix(in srgb, var(--bm-ink) 8%, transparent);
+  --bm-rim-2: color-mix(in srgb, var(--bm-ink) 14%, transparent);
+  --bm-fill: color-mix(in srgb, var(--bm-ink) 4%, transparent);
+  --bm-fill-2: color-mix(in srgb, var(--bm-ink) 7%, transparent);
+  --bm-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-brand="bossmaker-wsp"][data-mode] {
+  color-scheme: dark;
+
+  --background: #0b0c0e;
+  --foreground: #f2f3f5;
+  --card: #16181d;
+  --card-2: #1b1e24;
+  --card-foreground: #f2f3f5;
+  --popover: #16181d;
+  --popover-foreground: #f2f3f5;
+  --secondary: #1b1e24;
+  --secondary-foreground: #f2f3f5;
+  --muted: #1b1e24;
+  /* The app's supporting ink (70%), flattened on graphite so it stays
+   * one colour on every surface: 8.9:1 on the page, 8.1:1 on a card. */
+  --muted-foreground: #adaeb1;
+  --accent: #242830;
+  --accent-foreground: #f2f3f5;
+  --destructive: #ea6360;
+  --border: #25282e;
+  --input: #2f343d;
+
+  --primary: #c4f82a;
+  --primary-foreground: #12140a;
+  --primary-hover: #d9ff4d;
+  --primary-soft: rgb(196 248 42 / 0.12);
+  --primary-soft-2: rgb(196 248 42 / 0.2);
+  --ring: #c4f82a;
+
+  --chart-1: #c4f82a;
+  --chart-2: #6ee7c8;
+  --chart-3: #5bd1ff;
+  --chart-4: #8a65cd;
+  --chart-5: #e5a83b;
+
+  --radius: 0.875rem;
+
+  --sidebar: #121418;
+  --sidebar-foreground: #f2f3f5;
+  --sidebar-accent: #1b1e24;
+  --sidebar-accent-foreground: #f2f3f5;
+  --sidebar-border: #1d2025;
+  --sidebar-primary: #c4f82a;
+  --sidebar-primary-foreground: #12140a;
+  --sidebar-ring: #c4f82a;
+
+  --status-good: #c4f82a;
+  --status-warning: #e5a83b;
+  --status-serious: #e5634e;
+  --status-critical: #ea6360;
+}
+
+/* The page: calm, static light in two corners. Nothing breathes at rest. */
+html[data-brand="bossmaker-wsp"] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(70% 60% at 100% 0%, rgb(196 248 42 / 0.1) 0%, rgb(110 231 200 / 0.05) 35%, transparent 65%),
+    radial-gradient(60% 50% at 0% 100%, rgb(91 209 255 / 0.06) 0%, transparent 60%);
+  background-attachment: fixed;
+}
+/* Full-screen wrappers paint the page colour themselves; let the light through. */
+html[data-brand="bossmaker-wsp"] :is([data-app-shell], body > .bg-background, body > div > .min-h-screen.bg-background),
+html[data-brand="bossmaker-wsp"] [data-app-shell] > div > header {
+  background-color: transparent;
+}
+html[data-brand="bossmaker-wsp"] [data-app-shell] > div > header {
+  border-bottom-color: var(--sidebar-border);
+}
+
+/* Type. Outfit is drawn light: 500 is its "bold"; display sizes go lighter still. */
+html[data-brand="bossmaker-wsp"] :is(.font-semibold, .font-bold) {
+  font-weight: 500;
+}
+html[data-brand="bossmaker-wsp"] :is(h1, h2) {
+  letter-spacing: -0.015em;
+}
+/* Every uppercase label is data: mono, tracked. */
+html[data-brand="bossmaker-wsp"] .uppercase {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+
+/* Boxes: glass with body, one edge of light on top, no outline. */
+html[data-brand="bossmaker-wsp"] [data-slot="card"] {
+  --tw-ring-color: transparent;
+  box-shadow:
+    inset 0 1px 0 var(--bm-rim-2),
+    inset 0 0 0 1px color-mix(in srgb, var(--bm-ink) 4%, transparent),
+    0 40px 80px -50px rgb(0 0 0 / 0.9);
+}
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  html[data-brand="bossmaker-wsp"] [data-slot="card"] {
+    background-color: color-mix(in srgb, var(--card) 72%, transparent);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    backdrop-filter: blur(28px) saturate(170%);
+  }
+}
+html[data-brand="bossmaker-wsp"] [data-slot="card-footer"] {
+  background-color: var(--bm-fill);
+  border-top-color: var(--bm-rim);
+}
+
+/* Anything you press is a pill — `<Button>` and the links and menu
+ * triggers dressed as one (`buttonVariants`, class `group/button`). */
+html[data-brand="bossmaker-wsp"] :is([data-slot="button"], .group\/button) {
+  border-radius: 999px;
+}
+html[data-brand="bossmaker-wsp"] [data-slot="button"].bg-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
+}
+html[data-brand="bossmaker-wsp"] [data-slot="tabs-list"] {
+  border-radius: 999px;
+  background-color: var(--bm-fill);
+  box-shadow: inset 0 0 0 1px var(--bm-rim);
+}
+html[data-brand="bossmaker-wsp"] [data-slot="tabs-trigger"] {
+  border-radius: 999px;
+}
+
+/* Sidebar: the app's own — bare name, round plates for the icons, a
+ * second line that says what each page is for, lime on the one in view. */
+html[data-brand="bossmaker-wsp"] aside {
+  border-right-color: var(--sidebar-border);
+}
+html[data-brand="bossmaker-wsp"] aside > div:first-child {
+  border-bottom-color: transparent;
+}
+html[data-brand="bossmaker-wsp"] [data-nav-item] {
+  gap: 0.625rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.75rem;
+  color: var(--foreground);
+  background-color: transparent;
+  transition: background-color 150ms var(--bm-out);
+}
+html[data-brand="bossmaker-wsp"] [data-nav-item]:hover {
+  background-color: var(--bm-fill);
+}
+html[data-brand="bossmaker-wsp"] [data-nav-item][data-active="true"] {
+  background-color: var(--bm-fill-2);
+  box-shadow: inset 0 1px 0 var(--bm-rim);
+}
+html[data-brand="bossmaker-wsp"] [data-nav-icon] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--bm-ink) 6%, transparent);
+  color: #f2f3f5b3;
+}
+html[data-brand="bossmaker-wsp"] [data-nav-item][data-active="true"] [data-nav-icon] {
+  background-color: rgb(196 248 42 / 0.15);
+  color: var(--bm-lima);
+}
+html[data-brand="bossmaker-wsp"] [data-nav-label] {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
+/* The home headline (see `Hero` in overview-header.tsx). */
+.bm-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font: 500 10.5px/1.5 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #f2f3f5b3;
+  background: var(--bm-fill);
+  box-shadow: inset 0 0 0 1px var(--bm-rim);
+}
+.bm-eyebrow i {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--bm-aurora);
+}
+html[data-brand="bossmaker-wsp"] .bm-h1 {
+  margin-top: 12px;
+  font-weight: 300;
+  font-size: clamp(30px, 4.2vw, 46px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  color: var(--foreground);
+  text-wrap: balance;
+}
+.bm-aurora-text {
+  display: inline-block;
+  font-weight: 400;
+  background: var(--bm-aurora);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (forced-colors: active) {
+  .bm-aurora-text {
+    background: none;
+    color: inherit;
+  }
+}

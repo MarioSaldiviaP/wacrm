@@ -68,6 +68,18 @@
       "save": "Save",
       "renamed": "Name updated.",
       "renameFailed": "Could not change the name."
+    },
+    "lines": {
+      "dashboard": "Your day at a glance",
+      "inbox": "WhatsApp chats",
+      "notifications": "Alerts from your team",
+      "contacts": "People and companies",
+      "pipelines": "Deals by stage",
+      "broadcasts": "Bulk messages",
+      "automations": "Automatic rules",
+      "flows": "Guided chats",
+      "aiAgents": "Your 24/7 salesperson",
+      "settings": "Account, team, channel"
     }
   },
   "Header": {
@@ -164,7 +176,12 @@
         "newContact": "New contact",
         "newDeal": "New deal",
         "newBroadcast": "New broadcast",
-        "newAutomation": "New automation"
+        "newAutomation": "New automation",
+        "hero": {
+          "waiting": "{count, plural, =0 {Nothing is waiting.} =1 {<n>One</n> chat is waiting.} other {<n>{word}</n> chats are waiting.}}",
+          "setup": "Let’s get <n>everything ready</n>.",
+          "words": "Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve"
+        }
       },
       "health": {
         "title": "WhatsApp number health",
@@ -3331,5 +3348,11 @@
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
     }
+  },
+  "Brand": {
+    "label": "Brand",
+    "forAccount": "Brand for this business",
+    "hint": "Changes the app’s name, logo and style. Remembered per business in this browser.",
+    "locked": "Bossmaker WSP has a single style: dark, with one accent. Mode and colour are chosen under the WSP Commerce brand."
   }
 }

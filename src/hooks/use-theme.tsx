@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useBrand } from "@/hooks/use-brand";
 import {
   DEFAULT_MODE,
   DEFAULT_THEME,
@@ -43,6 +44,13 @@ interface ThemeContextValue {
   mode: Mode;
   setMode: (next: Mode) => void;
   toggleMode: () => void;
+  /**
+   * The brand in use is one look (Bossmaker WSP is always its dark
+   * "Cabina"): mode and accent are not the user's to pick, and the
+   * controls for them step aside. The stored choices are left alone,
+   * so they are back the moment the brand changes.
+   */
+  locked: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -77,8 +85,22 @@ function readInitialMode(): Mode {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const { brand } = useBrand();
+  const forcedMode = brand.forcedMode;
+  const locked = forcedMode !== null;
   const [theme, setThemeState] = useState<ThemeId>(readInitialTheme);
-  const [mode, setModeState] = useState<Mode>(readInitialMode);
+  const [storedMode, setModeState] = useState<Mode>(() => {
+    if (!forcedMode) return readInitialMode();
+    // The attribute carries the brand's mode, not the user's choice.
+    try {
+      const stored = localStorage.getItem(MODE_STORAGE_KEY);
+      if (isMode(stored)) return stored;
+    } catch {
+      // Private browsing; the default will do.
+    }
+    return DEFAULT_MODE;
+  });
+  const mode: Mode = forcedMode ?? storedMode;
 
   const setTheme = useCallback((next: ThemeId) => {
     setThemeState(next);
@@ -94,6 +116,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setMode = useCallback((next: Mode) => {
+    if (locked) return;
     setModeState(next);
     if (typeof document !== "undefined") {
       document.documentElement.dataset.mode = next;
@@ -103,7 +126,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       // Same private-browsing edge case as above.
     }
-  }, []);
+  }, [locked]);
 
   const toggleMode = useCallback(() => {
     setMode(mode === "dark" ? "light" : "dark");
@@ -121,18 +144,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (e.key === MODE_STORAGE_KEY) {
-        if (isMode(e.newValue) && e.newValue !== mode) {
+        if (isMode(e.newValue) && e.newValue !== storedMode) {
           setModeState(e.newValue);
-          document.documentElement.dataset.mode = e.newValue;
+          // Another tab changed the stored mode; a pinned brand keeps its own.
+          if (!locked) document.documentElement.dataset.mode = e.newValue;
         }
       }
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [theme, mode]);
+  }, [theme, storedMode, locked]);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, mode, setMode, toggleMode }}>
+    <ThemeContext.Provider value={{ theme, setTheme, mode, setMode, toggleMode, locked }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -150,6 +174,7 @@ export function useTheme(): ThemeContextValue {
       mode: DEFAULT_MODE,
       setMode: () => {},
       toggleMode: () => {},
+      locked: false,
     };
   }
   return ctx;

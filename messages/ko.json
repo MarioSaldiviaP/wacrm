@@ -68,6 +68,18 @@
       "save": "저장",
       "renamed": "이름이 변경되었습니다.",
       "renameFailed": "이름을 바꾸지 못했습니다."
+    },
+    "lines": {
+      "dashboard": "한눈에 보는 하루",
+      "inbox": "WhatsApp 채팅",
+      "notifications": "팀과 에이전트의 알림",
+      "contacts": "사람과 회사",
+      "pipelines": "단계별 거래",
+      "broadcasts": "여러 연락처에 보내기",
+      "automations": "스스로 작동하는 규칙",
+      "flows": "안내형 대화",
+      "aiAgents": "24시간 영업 담당",
+      "settings": "계정, 팀, 채널"
     }
   },
   "Header": {
@@ -164,7 +176,12 @@
         "newContact": "새 연락처",
         "newDeal": "새 딜",
         "newBroadcast": "새 브로드캐스트",
-        "newAutomation": "새 자동화"
+        "newAutomation": "새 자동화",
+        "hero": {
+          "waiting": "{count, plural, =0 {기다리는 채팅이 없습니다.} other {채팅 <n>{word}</n>개가 기다리고 있습니다.}}",
+          "setup": "<n>준비</n>를 마쳐 봅시다.",
+          "words": "2|3|4|5|6|7|8|9|10|11|12"
+        }
       },
       "health": {
         "title": "WhatsApp 번호 상태",
@@ -3331,5 +3348,11 @@
       "metaApiStatus": "Meta API 오류: {status}",
       "syncFailed": "템플릿을 동기화하지 못했습니다"
     }
+  },
+  "Brand": {
+    "label": "브랜드",
+    "forAccount": "이 비즈니스의 브랜드",
+    "hint": "앱의 이름, 로고, 스타일을 바꿉니다. 이 브라우저에서 비즈니스별로 기억됩니다.",
+    "locked": "Bossmaker WSP는 하나의 스타일만 사용합니다: 어두운 화면과 단일 강조색. 모드와 색상은 WSP Commerce 브랜드에서 선택합니다."
   }
 }

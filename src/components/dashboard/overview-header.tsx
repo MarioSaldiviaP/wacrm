@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { Briefcase, ChevronDown, Plus, Radio, UserPlus, Zap } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { buttonVariants } from '@/components/ui/button'
 import {
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useBrand } from '@/hooks/use-brand'
 import {
   OVERVIEW_RANGES,
   minutesBetween,
@@ -51,6 +52,8 @@ export function OverviewHeader({
   onRangeChange: (range: OverviewRange) => void
 }) {
   const t = useTranslations('Dashboard.overview.header')
+  const locale = useLocale()
+  const { brand } = useBrand()
   const router = useRouter()
   const formatDuration = useFormatDuration()
   const firstName = name?.trim().split(/\s+/)[0] || null
@@ -70,7 +73,14 @@ export function OverviewHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {data ? (
+        {data && brand.hero ? (
+          <Hero
+            waiting={needsSetup(data.setup) ? null : data.attention.waiting}
+            context={context}
+            now={now}
+            locale={locale}
+          />
+        ) : data ? (
           <>
             <h2 className="text-xl font-semibold tracking-tight text-foreground">
               {firstName
@@ -114,5 +124,58 @@ export function OverviewHeader({
         </DropdownMenu>
       </div>
     </div>
+  )
+}
+
+/**
+ * The opening of the Bossmaker One home screen, for the brand that
+ * shares its look: the date in a quiet pill, then one light headline
+ * that says how many chats are waiting — the count as a word, in the
+ * aurora — and the usual context line under it.
+ */
+function Hero({
+  waiting,
+  context,
+  now,
+  locale,
+}: {
+  /** Chats waiting for a reply; null while the account is still being set up. */
+  waiting: number | null
+  context: string | null
+  now: number
+  locale: string
+}) {
+  const t = useTranslations('Dashboard.overview.header')
+  const date = new Date(now)
+  const day = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(date)
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date)
+
+  // "Cinco", not "5" — up to twelve; past that the figure reads faster.
+  const words = t('hero.words').split('|')
+  const word =
+    waiting !== null && waiting >= 2 ? (words[waiting - 2] ?? String(waiting)) : String(waiting ?? '')
+  const aurora = (chunks: React.ReactNode) => <span className="bm-aurora-text">{chunks}</span>
+
+  return (
+    <>
+      <span className="bm-eyebrow">
+        <i aria-hidden />
+        {day} · {time}
+      </span>
+      <h2 className="bm-h1">
+        {waiting === null
+          ? t.rich('hero.setup', { n: aurora })
+          : t.rich('hero.waiting', { count: waiting, word, n: aurora })}
+      </h2>
+      {context && <p className="mt-2.5 text-[15px] text-muted-foreground">{context}</p>}
+    </>
   )
 }

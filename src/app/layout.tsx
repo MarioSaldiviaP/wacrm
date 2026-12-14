@@ -4,9 +4,11 @@ import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
+import { BrandProvider } from "@/hooks/use-brand";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
-import { BRAND } from "@/lib/brand";
+import { BRAND_IDS, BRANDS, brandOf } from "@/lib/brand";
+import { getRequestBrandId } from "@/lib/brand-request";
 import {
   DEFAULT_MODE,
   DEFAULT_THEME,
@@ -36,38 +38,65 @@ const plexMono = localFont({
   display: "swap",
 });
 
+// Bossmaker WSP typography — the faces of the Bossmaker One app:
+// Outfit for everything that is read, JetBrains Mono for data and
+// labels. Not preloaded: a WSP Commerce visitor never downloads them.
+const outfit = localFont({
+  src: "./fonts/outfit-wght.woff2",
+  weight: "100 900",
+  style: "normal",
+  variable: "--font-outfit",
+  display: "swap",
+  preload: false,
+});
+
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-wght.woff2",
+  weight: "100 800",
+  style: "normal",
+  variable: "--font-jetbrains",
+  display: "swap",
+  preload: false,
+});
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
+  const brand = brandOf(await getRequestBrandId());
   return {
-    ...metadata,
+    title: {
+      default: brand.title,
+      template: `%s — ${brand.name}`,
+    },
     description: t("description"),
+    robots: {
+      index: false,
+      follow: false,
+    },
+    icons: {
+      icon: [{ url: brand.iconSrc, type: "image/svg+xml" }],
+      apple: [{ url: brand.appleIconSrc, sizes: "180x180" }],
+    },
+    formatDetection: {
+      email: false,
+      address: false,
+      telephone: false,
+    },
   };
 }
 
-const metadata: Metadata = {
-  title: {
-    default: `${BRAND.name} ${BRAND.byline}`,
-    template: `%s — ${BRAND.name}`,
-  },
-  robots: {
-    index: false,
-    follow: false,
-  },
-  icons: {
-    icon: [{ url: BRAND.iconSrc, type: "image/svg+xml" }],
-    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180" }],
-  },
-  formatDetection: {
-    email: false,
-    address: false,
-    telephone: false,
-  },
-};
+export async function generateViewport(): Promise<Viewport> {
+  const brand = brandOf(await getRequestBrandId());
+  return {
+    themeColor: brand.themeColor,
+    colorScheme: brand.forcedMode ?? "dark light",
+  };
+}
 
-export const viewport: Viewport = {
-  themeColor: "#ffffff",
-  colorScheme: "dark light",
-};
+// Brands that are one look pin the mode; the boot script must not let
+// a stored light/dark choice override them.
+const FORCED_MODES = Object.fromEntries(
+  BRAND_IDS.filter((id) => BRANDS[id].forcedMode).map((id) => [id, BRANDS[id].forcedMode]),
+);
 
 // Inline boot script — runs before React hydrates so the user's
 // chosen accent (data-theme) AND mode (data-mode) are on the <html>
@@ -92,11 +121,13 @@ const THEME_BOOT_SCRIPT = `
     var MODE_KEY = ${JSON.stringify(MODE_STORAGE_KEY)};
     var MODE_DEFAULT = ${JSON.stringify(DEFAULT_MODE)};
     var MODES = ${JSON.stringify(MODES)};
+    var FORCED = ${JSON.stringify(FORCED_MODES)};
+    var forced = FORCED[d.dataset.brand];
     var savedMode = localStorage.getItem(MODE_KEY);
-    d.dataset.mode = MODES.indexOf(savedMode) !== -1 ? savedMode : MODE_DEFAULT;
+    d.dataset.mode = forced || (MODES.indexOf(savedMode) !== -1 ? savedMode : MODE_DEFAULT);
   } catch (_e) {
     d.dataset.theme = ${JSON.stringify(DEFAULT_THEME)};
-    d.dataset.mode = ${JSON.stringify(DEFAULT_MODE)};
+    d.dataset.mode = ${JSON.stringify(FORCED_MODES)}[d.dataset.brand] || ${JSON.stringify(DEFAULT_MODE)};
   }
 })();
 `;
@@ -108,13 +139,15 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const brand = brandOf(await getRequestBrandId());
 
   return (
     <html
       lang={locale}
+      data-brand={brand.id}
       data-theme={DEFAULT_THEME}
-      data-mode={DEFAULT_MODE}
-      className={`${archivo.variable} ${plexMono.variable} h-full antialiased`}
+      data-mode={brand.forcedMode ?? DEFAULT_MODE}
+      className={`${archivo.variable} ${plexMono.variable} ${outfit.variable} ${jetbrainsMono.variable} h-full antialiased`}
       // The `theme-boot` script below rewrites `data-theme` and
       // `data-mode` on <html> from localStorage before React hydrates,
       // so for any non-default choice the client DOM intentionally
@@ -133,10 +166,12 @@ export default async function RootLayout({
       </head>
       <body className="min-h-full bg-background text-foreground font-sans">
         <NextIntlClientProvider messages={messages} locale={locale}>
-          <ThemeProvider>
-            {children}
-            <ThemedToaster />
-          </ThemeProvider>
+          <BrandProvider brandId={brand.id}>
+            <ThemeProvider>
+              {children}
+              <ThemedToaster />
+            </ThemeProvider>
+          </BrandProvider>
         </NextIntlClientProvider>
       </body>
     </html>

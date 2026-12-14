@@ -18,10 +18,13 @@ import { useTranslations } from "next-intl";
 export function ModeToggle({ className }: { className?: string }) {
   const t = useTranslations("ModeToggle");
   const tAppearance = useTranslations("Settings.appearance");
-  const { mode, toggleMode } = useTheme();
+  const { mode, toggleMode, locked } = useTheme();
   const goingTo = mode === "dark" ? "light" : "dark";
   const switchLabel = t("switchMode", { mode: tAppearance(`modes.${goingTo}`) });
-  
+
+  // A brand that is one look has no other mode to switch to.
+  if (locked) return null;
+
   return (
     <button
       type="button"

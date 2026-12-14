@@ -1,5 +1,6 @@
 import { getRequestConfig } from 'next-intl/server';
 import { applyBrandToMessages } from '@/lib/brand';
+import { getRequestBrandId } from '@/lib/brand-request';
 
 const SUPPORTED_LOCALES = ['en', 'pt', 'es', 'ko'] as const;
 
@@ -24,6 +25,6 @@ export default getRequestConfig(async () => {
 
   return {
     locale,
-    messages: applyBrandToMessages(messages, locale),
+    messages: applyBrandToMessages(messages, locale, await getRequestBrandId()),
   };
 });

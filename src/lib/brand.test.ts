@@ -63,3 +63,338 @@ describe('applyBrandToMessages', () => {
     expect(out.Settings.invite.whatsappMessage).toContain(BRAND.name);
   });
 });
+
+// ------------------------------------------------------------
+// Two brands, one app
+// ------------------------------------------------------------
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import pt from '../../messages/pt.json';
+import ko from '../../messages/ko.json';
+import {
+  BRAND_BY_ACCOUNT_KEY,
+  BRAND_COOKIE,
+  BRAND_IDS,
+  BRANDS,
+  DEFAULT_BRAND_ID,
+  brandOf,
+  isBrandId,
+} from './brand';
+import {
+  brandCookieString,
+  readAccountBrand,
+  rememberAccountBrand,
+} from './brand-choice';
+
+const ROOT = join(__dirname, '..', '..');
+
+describe('the brand registry', () => {
+  it('ships WSP Commerce and Bossmaker WSP, WSP Commerce by default', () => {
+    expect(BRAND_IDS).toEqual(['wsp-commerce', 'bossmaker-wsp']);
+    expect(DEFAULT_BRAND_ID).toBe('wsp-commerce');
+    expect(BRAND.name).toBe('WSP Commerce');
+    expect(BRANDS['bossmaker-wsp'].name).toBe('Bossmaker WSP');
+  });
+
+  it('keeps WSP Commerce exactly as it was', () => {
+    expect(BRANDS['wsp-commerce']).toMatchObject({
+      name: 'WSP Commerce',
+      byline: 'by Bossmaker One',
+      title: 'WSP Commerce by Bossmaker One',
+      iconSrc: '/brand/wsp-icon.svg',
+      appleIconSrc: '/brand/apple-touch-icon.png',
+      themeColor: '#ffffff',
+      lockup: 'stacked',
+      forcedMode: null,
+      navLines: false,
+      hero: false,
+    });
+  });
+
+  it('gives Bossmaker WSP its one dark look and the horizontal lockup', () => {
+    const b = BRANDS['bossmaker-wsp'];
+    expect(b.forcedMode).toBe('dark');
+    // Brand rule: isotype and name in one line, never stacked.
+    expect(b.lockup).toBe('inline');
+    expect(b.wordmark).toEqual({ lead: 'Bossmaker', tail: 'WSP' });
+    expect(`${b.wordmark.lead} ${b.wordmark.tail}`).toBe(b.name);
+    expect(b.themeColor).toBe('#0b0c0e');
+  });
+
+  it('points every brand at files that exist', () => {
+    for (const id of BRAND_IDS) {
+      const b = BRANDS[id];
+      for (const src of [b.iconSrc, b.markSrc, b.appleIconSrc]) {
+        expect(() => readFileSync(join(ROOT, 'public', src))).not.toThrow();
+      }
+      expect(b.markRatio).toBeGreaterThan(0.5);
+      expect(b.markRatio).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('uses the real Bossmaker isotype: two strokes, in line, no plate', () => {
+    for (const file of ['bossmaker-isotipo.svg', 'bossmaker-isotipo-linea.svg']) {
+      const svg = readFileSync(join(ROOT, 'public', 'brand', file), 'utf8');
+      expect(svg.match(/<path /g)).toHaveLength(2);
+      expect(svg).toContain('viewBox="0 0 200 230"');
+      // Stroked, never filled; nothing behind it.
+      expect(svg.match(/fill="none"/g)!.length).toBeGreaterThanOrEqual(3);
+      expect(svg).not.toMatch(/<rect|<circle/);
+    }
+    const aurora = readFileSync(join(ROOT, 'public', 'brand', 'bossmaker-isotipo.svg'), 'utf8');
+    expect(aurora).toContain('#C4F82A');
+    expect(aurora).toContain('#5BD1FF');
+  });
+
+  it('recognises brand ids and falls back to the default', () => {
+    expect(isBrandId('bossmaker-wsp')).toBe(true);
+    expect(isBrandId('wsp-commerce')).toBe(true);
+    for (const bad of ['', 'bossmaker', 'BOSSMAKER-WSP', null, undefined, 7, {}]) {
+      expect(isBrandId(bad)).toBe(false);
+      expect(brandOf(bad).id).toBe(DEFAULT_BRAND_ID);
+    }
+    expect(brandOf('bossmaker-wsp').name).toBe('Bossmaker WSP');
+  });
+
+  it('describes each brand in the four languages', () => {
+    for (const id of BRAND_IDS) {
+      for (const locale of ['en', 'es', 'pt', 'ko']) {
+        expect(BRANDS[id].descriptions[locale]).toContain(BRANDS[id].name);
+      }
+    }
+  });
+});
+
+describe('applyBrandToMessages for Bossmaker WSP', () => {
+  it('puts the other name everywhere the product is named', () => {
+    const out = applyBrandToMessages(es, 'es', 'bossmaker-wsp');
+    expect(out.Sidebar.title).toBe('Bossmaker WSP');
+    expect(out.Metadata.description).toContain('Bossmaker WSP');
+    expect(out.Settings.invite.whatsappMessage).toContain('en Bossmaker WSP con este enlace');
+    const text = JSON.stringify(out);
+    expect(text).not.toMatch(/(?<![\w./@-])wacrm(?![\w/@-]|\.\w)/);
+    // The other brand's name survives only where it is spoken of on
+    // purpose: the theme picker and the note about the brand itself.
+    const leftovers = text.match(/WSP Commerce/g) ?? [];
+    const allowed =
+      (JSON.stringify(out.Settings.appearance).match(/WSP Commerce/g) ?? []).length +
+      (JSON.stringify(out.Brand).match(/WSP Commerce/g) ?? []).length;
+    expect(leftovers).toHaveLength(allowed);
+  });
+
+  it('is the default brand when none is given', () => {
+    expect(applyBrandToMessages(es, 'es')).toEqual(applyBrandToMessages(es, 'es', 'wsp-commerce'));
+  });
+
+  it('keeps identifiers, URLs and ICU placeholders intact in both brands', () => {
+    const keep = {
+      key: 'Starts with wacrm_live_ and is shown once',
+      url: 'See github.com/ArnasDon/wacrm for details',
+      storage: 'Stored under wacrm.brand',
+    };
+    for (const id of BRAND_IDS) {
+      expect(applyBrandToMessages(keep, 'en', id)).toEqual(keep);
+      const out = applyBrandToMessages(en, 'en', id);
+      expect(out.Settings.invite.whatsappMessage).toContain('{accountName}');
+      expect(out.Settings.invite.whatsappMessage).toContain(BRANDS[id].name);
+    }
+  });
+});
+
+describe('the texts the second brand needs', () => {
+  const catalogues = { en, es, pt, ko } as Record<string, typeof en>;
+  const NAV = [
+    'dashboard',
+    'inbox',
+    'notifications',
+    'contacts',
+    'pipelines',
+    'broadcasts',
+    'automations',
+    'flows',
+    'aiAgents',
+    'settings',
+  ];
+
+  it('has a line for every page in the sidebar, in every language', () => {
+    for (const [locale, c] of Object.entries(catalogues)) {
+      const lines = (c.Sidebar as unknown as { lines: Record<string, string> }).lines;
+      expect(Object.keys(lines).sort(), locale).toEqual([...NAV].sort());
+      for (const key of NAV) {
+        expect(lines[key].length, `${locale}.${key}`).toBeGreaterThan(3);
+        // One line next to a 36px plate in a 240px sidebar.
+        expect(lines[key].length, `${locale}.${key}`).toBeLessThanOrEqual(24);
+        // The page must exist under the same key.
+        expect((c.Sidebar as unknown as Record<string, string>)[key], `${locale}.${key}`).toBeTruthy();
+      }
+    }
+  });
+
+  it('has the home headline with its count words, in every language', () => {
+    for (const [locale, c] of Object.entries(catalogues)) {
+      const hero = (c.Dashboard.overview.header as unknown as { hero: Record<string, string> }).hero;
+      expect(hero.waiting, locale).toContain('<n>');
+      expect(hero.waiting, locale).toContain('{count, plural,');
+      expect(hero.setup, locale).toMatch(/<n>.+<\/n>/);
+      // Two to twelve.
+      expect(hero.words.split('|'), locale).toHaveLength(11);
+    }
+  });
+
+  it('labels the switch in every language', () => {
+    for (const [locale, c] of Object.entries(catalogues)) {
+      const brand = (c as unknown as { Brand: Record<string, string> }).Brand;
+      expect(Object.keys(brand).sort(), locale).toEqual(['forAccount', 'hint', 'label', 'locked']);
+      expect(brand.locked, locale).toContain('Bossmaker WSP');
+    }
+  });
+});
+
+describe('remembering the choice', () => {
+  // A stand-in for the browser's storage; these helpers must also
+  // survive a browser that refuses it.
+  function withStorage(initial: Record<string, string> | 'broken', run: () => void) {
+    const store = new Map(Object.entries(initial === 'broken' ? {} : initial));
+    const fake = {
+      getItem: (k: string) => {
+        if (initial === 'broken') throw new Error('denied');
+        return store.get(k) ?? null;
+      },
+      setItem: (k: string, v: string) => {
+        if (initial === 'broken') throw new Error('denied');
+        store.set(k, v);
+      },
+    };
+    const g = globalThis as unknown as { localStorage?: unknown };
+    const before = g.localStorage;
+    g.localStorage = fake;
+    try {
+      run();
+    } finally {
+      g.localStorage = before;
+    }
+    return store;
+  }
+
+  it('writes a year-long, site-wide cookie the server can read', () => {
+    expect(brandCookieString('bossmaker-wsp', true)).toBe(
+      `${BRAND_COOKIE}=bossmaker-wsp; path=/; max-age=31536000; samesite=lax; secure`,
+    );
+    expect(brandCookieString('wsp-commerce', false)).toBe(
+      `${BRAND_COOKIE}=wsp-commerce; path=/; max-age=31536000; samesite=lax`,
+    );
+  });
+
+  it('remembers a brand per business', () => {
+    withStorage({}, () => {
+      expect(readAccountBrand('acct-a')).toBeNull();
+      rememberAccountBrand('acct-a', 'wsp-commerce');
+      rememberAccountBrand('acct-b', 'bossmaker-wsp');
+      expect(readAccountBrand('acct-a')).toBe('wsp-commerce');
+      expect(readAccountBrand('acct-b')).toBe('bossmaker-wsp');
+      rememberAccountBrand('acct-a', 'bossmaker-wsp');
+      expect(readAccountBrand('acct-a')).toBe('bossmaker-wsp');
+      expect(readAccountBrand('acct-c')).toBeNull();
+    });
+  });
+
+  it('does nothing without a business', () => {
+    const store = withStorage({}, () => {
+      rememberAccountBrand(null, 'bossmaker-wsp');
+      rememberAccountBrand(undefined, 'bossmaker-wsp');
+      expect(readAccountBrand(null)).toBeNull();
+      expect(readAccountBrand('')).toBeNull();
+    });
+    expect(store.size).toBe(0);
+  });
+
+  it('ignores stored values it does not recognise', () => {
+    withStorage(
+      { [BRAND_BY_ACCOUNT_KEY]: JSON.stringify({ a: 'bossmaker-wsp', b: 'otra-marca', c: 7 }) },
+      () => {
+        expect(readAccountBrand('a')).toBe('bossmaker-wsp');
+        expect(readAccountBrand('b')).toBeNull();
+        expect(readAccountBrand('c')).toBeNull();
+      },
+    );
+    for (const junk of ['no es json', '[1,2]', '"texto"', 'null']) {
+      withStorage({ [BRAND_BY_ACCOUNT_KEY]: junk }, () => {
+        expect(readAccountBrand('a')).toBeNull();
+        rememberAccountBrand('a', 'wsp-commerce');
+        expect(readAccountBrand('a')).toBe('wsp-commerce');
+      });
+    }
+  });
+
+  it('survives a browser that blocks storage', () => {
+    withStorage('broken', () => {
+      expect(readAccountBrand('a')).toBeNull();
+      expect(() => rememberAccountBrand('a', 'bossmaker-wsp')).not.toThrow();
+    });
+  });
+
+  it('keeps the list short', () => {
+    withStorage({}, () => {
+      for (let i = 0; i < 80; i++) rememberAccountBrand(`acct-${i}`, 'bossmaker-wsp');
+      expect(readAccountBrand('acct-79')).toBe('bossmaker-wsp');
+      expect(readAccountBrand('acct-0')).toBeNull();
+      const stored = JSON.parse(localStorage.getItem(BRAND_BY_ACCOUNT_KEY)!);
+      expect(Object.keys(stored)).toHaveLength(50);
+    });
+  });
+});
+
+describe('the Bossmaker WSP look', () => {
+  const css = readFileSync(join(ROOT, 'src', 'app', 'globals.css'), 'utf8');
+  const start = css.indexOf('BRAND: Bossmaker WSP');
+  const block = css.slice(start);
+  // The rules, without the banner comment they sit under.
+  const rules = block.slice(block.indexOf('*/') + 2);
+  /** Splits a selector list on its top-level commas (not those inside `:is(…)`). */
+  const parts = (selector: string) => selector.split(/,(?![^(]*\))/).map((s) => s.trim());
+
+  it('uses the tokens of the Bossmaker One app, not loose colours', () => {
+    for (const [token, value] of [
+      ['--background', '#0b0c0e'],
+      ['--card', '#16181d'],
+      ['--sidebar', '#121418'],
+      ['--foreground', '#f2f3f5'],
+      ['--primary', '#c4f82a'],
+      ['--primary-foreground', '#12140a'],
+      ['--destructive', '#ea6360'],
+    ]) {
+      expect(block, token).toContain(`${token}: ${value};`);
+    }
+    expect(block).toContain('linear-gradient(135deg, var(--bm-lima) 0%, var(--bm-agua) 45%, var(--bm-celeste) 100%)');
+    expect(block).toContain('blur(28px) saturate(170%)');
+  });
+
+  it('sets its own faces and pins the dark surfaces over any mode', () => {
+    expect(block).toContain('--font-sans: var(--font-outfit)');
+    expect(block).toContain('--font-plex-mono: var(--font-jetbrains)');
+    expect(block).toContain('html[data-brand="bossmaker-wsp"][data-mode] {');
+  });
+
+  it('is scoped to the brand: nothing in it touches WSP Commerce', () => {
+    const selectors = rules
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .map((rule) => rule.split('{')[0].trim())
+      .filter((sel) => sel && !sel.startsWith('@') && !/^(from|to|\d+%)$/.test(sel));
+    const unscoped = selectors.filter(
+      (sel) =>
+        !parts(sel).every((part) => part.startsWith('html[data-brand="bossmaker-wsp"]')) &&
+        // Classes that only the Bossmaker home headline renders.
+        !/^\.bm-(eyebrow|aurora-text)( i)?$/.test(sel),
+    );
+    expect(unscoped).toEqual([]);
+  });
+
+  it('ships the two fonts it names', () => {
+    for (const file of ['outfit-wght.woff2', 'jetbrains-mono-wght.woff2']) {
+      const bytes = readFileSync(join(ROOT, 'src', 'app', 'fonts', file));
+      expect(bytes.subarray(0, 4).toString('latin1')).toBe('wOF2');
+    }
+  });
+});

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 230" width="200" height="230" fill="none" role="img" aria-label="Bossmaker isotipo aurora">
+<defs><linearGradient id="gAur" x1="-80" y1="180" x2="200" y2="-40" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#C4F82A"/><stop offset="0.52" stop-color="#6EE7C8"/><stop offset="1" stop-color="#5BD1FF"/>
+</linearGradient></defs>
+<g transform="translate(-80,-50)"><path d="M 0.00005 -0.00101875 C 0.00005 -0.00101875 -52.331981 63.998981 6.00005 149.331013 C 6.00005 149.331013 28.668019 174.66695 64.668019 149.331013 C 100.668019 123.998981 97.00005 98.66695 95.332081 85.331013 C 93.668019 71.998981 49.332081 -0.33305 0.00005 -0.00101875 Z" transform="matrix(1,0,0,-1,148.4687,231.6982)" fill="none" stroke="url(#gAur)" stroke-width="6" stroke-linejoin="round"></path><path d="M 0.00005 0.00095 C 0.00005 0.00095 13.00005 30.665013 50.00005 19.332981 C 87.00005 8.00095 125.00005 -18.667019 138.00005 -34.667019 C 151.00005 -50.667019 146.00005 -82.334987 123.332081 -106.99905 C 100.668019 -131.667019 67.332081 -171.99905 33.00005 -131.667019 C 33.00005 -131.667019 -25.667919 -126.334987 -7.667919 -35.334987 C -5.335887 -23.557644 0.00005 0.00095 0.00005 0.00095 Z" transform="matrix(1,0,0,-1,115.4687,100.0322)" fill="none" stroke="url(#gAur)" stroke-width="6" stroke-linejoin="round"></path></g>
+</svg>

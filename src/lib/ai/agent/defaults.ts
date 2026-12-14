@@ -31,6 +31,20 @@ export const AGENT_MAX_TOOL_ROUNDS = 5
 export const AGENT_CONTEXT_MESSAGES = 30
 
 /**
+ * Photos from the customer's newest burst that the model is shown. The
+ * rest of the burst, and every older photo, stays a one-line
+ * description.
+ */
+export const AGENT_MAX_IMAGES_PER_TURN = 3
+
+/**
+ * Largest photo attached to a request. The API takes 5 MB per image
+ * measured after base64 grows it by a third; WhatsApp's own compression
+ * keeps real photos far below this.
+ */
+export const AGENT_MAX_IMAGE_BYTES = 3_500_000
+
+/**
  * Replies the agent may send on one thread in a rolling 24 hours. A
  * real sales chat never gets close; this only exists to stop two bots
  * answering each other from running up the account's key.

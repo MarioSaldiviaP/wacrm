@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { callAnthropicAgent, resetAgentEffortCache } from './anthropic'
+import {
+  AGENT_BAD_REQUEST,
+  callAnthropicAgent,
+  resetAgentEffortCache,
+} from './anthropic'
 import { AGENT_ANTHROPIC_VERSION } from './defaults'
 import { AGENT_TOOLS } from './tools'
 import { AiError } from '../types'
@@ -89,9 +93,21 @@ describe('callAnthropicAgent', () => {
       fail(400, 'messages.1.content.0: Invalid signature in thinking block'),
     )
     await expect(callAnthropicAgent(ARGS)).rejects.toMatchObject({
-      code: 'provider_error',
+      code: AGENT_BAD_REQUEST,
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells a rejected request apart from an outage', async () => {
+    fetchMock.mockResolvedValueOnce(fail(400, 'Could not process image'))
+    const rejected = await callAnthropicAgent(ARGS).catch((e) => e)
+    expect(rejected).toBeInstanceOf(AiError)
+    expect((rejected as AiError).code).toBe(AGENT_BAD_REQUEST)
+    expect((rejected as AiError).message).toContain('Could not process image')
+
+    fetchMock.mockResolvedValueOnce(fail(529, 'overloaded'))
+    const outage = await callAnthropicAgent(ARGS).catch((e) => e)
+    expect((outage as AiError).code).toBe('provider_error')
   })
 
   it('maps a rejected key to invalid_key', async () => {

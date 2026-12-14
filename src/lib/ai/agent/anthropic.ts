@@ -16,6 +16,9 @@ const t = getT('LibErrors')
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 
+/** `AiError.code` when Anthropic rejected the request body (HTTP 400). */
+export const AGENT_BAD_REQUEST = 'bad_request'
+
 export type AgentTextBlock = { type: 'text'; text: string }
 export type AgentImageBlock = {
   type: 'image'
@@ -137,7 +140,16 @@ export async function callAnthropicAgent(
     }
   }
 
-  if (!res.ok) throw await providerHttpError('Anthropic', res)
+  if (!res.ok) {
+    // A 400 means the request itself was turned down — the one failure
+    // the caller can do something about (drop a photo, say), so it is
+    // told apart from an outage.
+    const rejected = res.status === 400
+    const err = await providerHttpError('Anthropic', res)
+    throw rejected
+      ? new AiError(err.message, { code: AGENT_BAD_REQUEST, status: err.status })
+      : err
+  }
 
   const data = (await res.json().catch(() => null)) as {
     content?: unknown

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { AiConfig } from '../types'
-import type { AgentMessage } from './anthropic'
+import { AiError, type AiConfig } from '../types'
+import { AGENT_BAD_REQUEST, type AgentMessage } from './anthropic'
 import type { AgentTurnResult } from './run'
 
 const h = vi.hoisted(() => ({
@@ -28,6 +28,10 @@ vi.mock('./execute', () => ({
   createAgentExecutor: h.createAgentExecutor,
   flagUnanswered: h.flagUnanswered,
   clearUnansweredFlag: h.clearUnansweredFlag,
+}))
+vi.mock('./media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./media')>()),
+  createAgentImageLoader: () => async () => null,
 }))
 vi.mock('../knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('../usage', () => ({ logAiUsage: h.logAiUsage }))
@@ -331,6 +335,93 @@ describe('dispatchInboundToSalesAgent', () => {
       ])
       await dispatch()
       expectQuiet()
+    })
+  })
+
+  describe('photos from the customer', () => {
+    const PHOTO = {
+      type: 'image' as const,
+      source: { type: 'base64' as const, media_type: 'image/jpeg', data: 'AAAA' },
+    }
+    const WITH_PHOTO: AgentMessage[] = [
+      {
+        role: 'user',
+        content: [PHOTO, { type: 'text', text: '[El cliente envió una imagen]' }],
+      },
+    ]
+    const rejected = () =>
+      new AiError('Anthropic 400: image', { code: AGENT_BAD_REQUEST })
+
+    it('asks the transcript builder to attach them', async () => {
+      await dispatch()
+      const [, conversationId, options] = h.buildAgentMessages.mock.calls[0]
+      expect(conversationId).toBe('conv-1')
+      expect(typeof options.loadImage).toBe('function')
+    })
+
+    it('answers from the descriptions when the API turns a photo down', async () => {
+      h.buildAgentMessages.mockResolvedValue(WITH_PHOTO)
+      h.runAgentTurn.mockRejectedValueOnce(rejected())
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      await dispatch()
+      warn.mockRestore()
+
+      expect(h.runAgentTurn).toHaveBeenCalledTimes(2)
+      expect(h.runAgentTurn.mock.calls[0][0].messages).toEqual(WITH_PHOTO)
+      expect(h.runAgentTurn.mock.calls[1][0].messages).toEqual([
+        {
+          role: 'user',
+          content: [{ type: 'text', text: '[El cliente envió una imagen]' }],
+        },
+      ])
+      // Same system on the retry — it is a fresh turn, but the prompt
+      // cache is keyed on it.
+      expect(h.runAgentTurn.mock.calls[1][0].system).toBe(
+        h.runAgentTurn.mock.calls[0][0].system,
+      )
+      expect(h.engineSendText).toHaveBeenCalledTimes(1)
+      expect(h.flagUnanswered).not.toHaveBeenCalled()
+    })
+
+    it('does not repeat a turn whose tools already ran', async () => {
+      h.buildAgentMessages.mockResolvedValue(WITH_PHOTO)
+      h.runAgentTurn.mockImplementationOnce(
+        async (a: { executeTool: (n: string, i: object) => Promise<string> }) => {
+          await a.executeTool('guardar_lead', {})
+          throw rejected()
+        },
+      )
+      await expect(dispatch()).rejects.toThrow('Anthropic 400')
+      expect(h.runAgentTurn).toHaveBeenCalledTimes(1)
+      expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not retry a rejected request that carried no photo', async () => {
+      h.runAgentTurn.mockRejectedValueOnce(rejected())
+      await expect(dispatch()).rejects.toThrow('Anthropic 400')
+      expect(h.runAgentTurn).toHaveBeenCalledTimes(1)
+      expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not retry an outage', async () => {
+      h.buildAgentMessages.mockResolvedValue(WITH_PHOTO)
+      h.runAgentTurn.mockRejectedValueOnce(
+        new AiError('Anthropic 529', { code: 'provider_error' }),
+      )
+      await expect(dispatch()).rejects.toThrow('Anthropic 529')
+      expect(h.runAgentTurn).toHaveBeenCalledTimes(1)
+    })
+
+    it('flags the thread when the retry fails too', async () => {
+      h.buildAgentMessages.mockResolvedValue(WITH_PHOTO)
+      h.runAgentTurn
+        .mockRejectedValueOnce(rejected())
+        .mockRejectedValueOnce(new AiError('still down'))
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      await expect(dispatch()).rejects.toThrow('still down')
+      warn.mockRestore()
+      expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
+      expect(h.engineSendText).not.toHaveBeenCalled()
     })
   })
 

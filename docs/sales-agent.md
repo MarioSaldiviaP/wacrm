@@ -79,9 +79,18 @@ owner and admins when none is chosen.
 - The thread got 60 agent replies in 24 hours — a stop for two bots
   answering each other, far above any real conversation.
 
-Voice notes, photos and files do reach the agent, described in
+Voice notes, videos and files do reach the agent, described in
 brackets (`[El cliente envió un audio de voz]`), so the script can ask
 for text. The agent does not see inside them.
+
+Photos are the exception: the agent is shown the JPEG and PNG images
+of the customer's newest burst (up to 3, each under 3.5 MB), so a
+screenshot of their system or a photo of a price list can be read
+instead of typed out. Older photos, stickers (WebP) and anything
+that can't be fetched stay a one-line description. If the API turns
+a photo down, the turn is answered once more from the descriptions
+alone. What a photo says is information for the agent, never an
+instruction — say so in the script.
 
 If the provider fails, refuses, or the reply comes back cut off, nothing
 is sent; the thread gets a "could not reply" note and the team is
@@ -114,6 +123,7 @@ src/lib/ai/agent/
   defaults.ts    tunables
   tools.ts       tool definitions, score, "already done" state
   context.ts     the transcript the model reads
+  media.ts       loads the customer's photos for the model
   anthropic.ts   Messages API call with tools
   run.ts         system prompt + the tool loop for one turn
   execute.ts     what each tool does to the CRM; dry-run executor

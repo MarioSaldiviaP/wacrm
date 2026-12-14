@@ -1,11 +1,22 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ChatMessage } from '../types'
-import type { AgentMessage, AgentTextBlock } from './anthropic'
+import type {
+  AgentContentBlock,
+  AgentImageBlock,
+  AgentMessage,
+  AgentTextBlock,
+} from './anthropic'
 import {
   AGENT_CONTEXT_MESSAGES,
+  AGENT_MAX_IMAGES_PER_TURN,
   AGENT_TEAM_LABEL,
   AGENT_TEAM_LABEL_ALIASES,
 } from './defaults'
+import {
+  isReadableImageType,
+  isStickerType,
+  type AgentImageLoader,
+} from './media'
 
 // ============================================================
 // The transcript the sales agent reads.
@@ -13,7 +24,9 @@ import {
 // Unlike the auto-reply context (text messages only), the agent sees
 // every message: a voice note or a photo is something it has to react
 // to ("can you type that?"), and a teammate's answer is something it
-// must not contradict. Media is described, not attached.
+// must not contradict. Media is described in a line; the photos the
+// customer has just sent are attached as well, so the model can read a
+// screenshot instead of asking for it to be typed out.
 // ============================================================
 
 export interface AgentDbMessage {
@@ -21,6 +34,10 @@ export interface AgentDbMessage {
   content_type: string | null
   content_text: string | null
   template_name?: string | null
+  /** Where the attachment lives (`/api/media/...` or Meta's proxy). */
+  media_url?: string | null
+  /** Meta's MIME type for the attachment. */
+  media_type?: string | null
 }
 
 /** Every spelling of the team label, as a pattern customers can't fake. */
@@ -57,7 +74,10 @@ export function describeCustomerMessage(m: AgentDbMessage): string | null {
 
   switch (m.content_type) {
     case 'image':
-      return withCaption('[El cliente envió una imagen]')
+      // WhatsApp delivers stickers as WebP images.
+      return isStickerType(m.media_type)
+        ? '[El cliente envió un sticker]'
+        : withCaption('[El cliente envió una imagen]')
     case 'audio':
       return '[El cliente envió un audio de voz]'
     case 'video':
@@ -97,11 +117,40 @@ export function describeBusinessMessage(m: AgentDbMessage): string | null {
 }
 
 /**
+ * The photos worth showing the model: the ones in the customer's newest
+ * burst — everything after the last message the business sent — newest
+ * first, up to the per-turn limit. Older photos were already answered
+ * and stay a description.
+ */
+export function pendingImageRows(
+  rows: AgentDbMessage[],
+  limit: number = AGENT_MAX_IMAGES_PER_TURN,
+): AgentDbMessage[] {
+  const picked: AgentDbMessage[] = []
+  for (let i = rows.length - 1; i >= 0 && picked.length < limit; i--) {
+    const row = rows[i]
+    if (row.sender_type !== 'customer') break
+    if (
+      row.content_type === 'image' &&
+      row.media_url &&
+      isReadableImageType(row.media_type)
+    ) {
+      picked.push(row)
+    }
+  }
+  return picked.reverse()
+}
+
+/**
  * Turn stored rows (oldest first) into alternating Anthropic turns that
  * start on the customer. Consecutive messages from the same side become
- * one turn with several text blocks.
+ * one turn with several blocks. A row found in `images` gets its photo
+ * attached ahead of its description.
  */
-export function toAgentMessages(rows: AgentDbMessage[]): AgentMessage[] {
+export function toAgentMessages(
+  rows: AgentDbMessage[],
+  images?: ReadonlyMap<AgentDbMessage, AgentImageBlock>,
+): AgentMessage[] {
   const out: AgentMessage[] = []
   for (const row of rows) {
     const isCustomer = row.sender_type === 'customer'
@@ -110,13 +159,29 @@ export function toAgentMessages(rows: AgentDbMessage[]): AgentMessage[] {
       : describeBusinessMessage(row)
     if (!text) continue
     const role = isCustomer ? 'user' : 'assistant'
-    const block: AgentTextBlock = { type: 'text', text }
+    const blocks: AgentContentBlock[] = []
+    const image = isCustomer ? images?.get(row) : undefined
+    if (image) blocks.push(image)
+    blocks.push({ type: 'text', text } satisfies AgentTextBlock)
     const last = out[out.length - 1]
-    if (last && last.role === role) last.content.push(block)
-    else out.push({ role, content: [block] })
+    if (last && last.role === role) last.content.push(...blocks)
+    else out.push({ role, content: blocks })
   }
   while (out.length > 0 && out[0].role !== 'user') out.shift()
   return out
+}
+
+/** The same transcript with every photo taken back out. */
+export function withoutImages(messages: AgentMessage[]): AgentMessage[] {
+  return messages.map((m) => ({
+    ...m,
+    content: m.content.filter((b) => b.type !== 'image'),
+  }))
+}
+
+/** True when at least one photo is attached to the transcript. */
+export function hasImages(messages: AgentMessage[]): boolean {
+  return messages.some((m) => m.content.some((b) => b.type === 'image'))
 }
 
 /** The Playground's plain transcript, in the same shape. */
@@ -130,21 +195,41 @@ export function chatToAgentMessages(messages: ChatMessage[]): AgentMessage[] {
   )
 }
 
+export interface BuildAgentMessagesOptions {
+  limit?: number
+  /** Fetches a photo's bytes. Omit to keep every photo a description. */
+  loadImage?: AgentImageLoader
+}
+
 /** Load the recent thread and shape it for the model. */
 export async function buildAgentMessages(
   db: SupabaseClient,
   conversationId: string,
-  limit: number = AGENT_CONTEXT_MESSAGES,
+  options: BuildAgentMessagesOptions = {},
 ): Promise<AgentMessage[]> {
+  const { limit = AGENT_CONTEXT_MESSAGES, loadImage } = options
   const { data, error } = await db
     .from('messages')
-    .select('sender_type, content_type, content_text, template_name')
+    .select(
+      'sender_type, content_type, content_text, template_name, media_url, media_type',
+    )
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: false })
     .limit(limit)
 
   if (error) throw error
-  return toAgentMessages(((data ?? []) as AgentDbMessage[]).reverse())
+  const rows = ((data ?? []) as AgentDbMessage[]).reverse()
+  if (!loadImage) return toAgentMessages(rows)
+
+  const images = new Map<AgentDbMessage, AgentImageBlock>()
+  await Promise.all(
+    pendingImageRows(rows).map(async (row) => {
+      // The loader never throws; a photo it can't fetch stays described.
+      const block = await loadImage(row)
+      if (block) images.set(row, block)
+    }),
+  )
+  return toAgentMessages(rows, images)
 }
 
 /** The customer's most recent words — the knowledge-base query. */

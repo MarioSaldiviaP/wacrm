@@ -1,14 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { AiConfig } from '../types'
+import { AiError, type AiConfig } from '../types'
 import { aiRequestTimeoutMs } from '../defaults'
 import { retrieveKnowledge } from '../knowledge'
 import { logAiUsage } from '../usage'
 import { engineSendText } from '@/lib/flows/meta-send'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { AGENT_BAD_REQUEST } from './anthropic'
 import {
   buildAgentMessages,
   describeCustomerMessage,
+  hasImages,
   latestCustomerText,
+  withoutImages,
 } from './context'
 import {
   AGENT_DEFAULTS,
@@ -20,6 +23,7 @@ import {
   flagUnanswered,
   type AgentExecContext,
 } from './execute'
+import { createAgentImageLoader } from './media'
 import { buildAgentSystem, runAgentTurn, type AgentTurnResult } from './run'
 import {
   buildAgentState,
@@ -91,6 +95,11 @@ export function isHumanPauseActive(
   if (!pausedUntil) return false
   const until = Date.parse(pausedUntil)
   return Number.isFinite(until) && until > now
+}
+
+/** The provider turned the request itself down (not auth, not load). */
+function isBadRequest(err: unknown): boolean {
+  return err instanceof AiError && err.code === AGENT_BAD_REQUEST
 }
 
 async function loadGate(
@@ -220,7 +229,9 @@ export async function dispatchInboundToSalesAgent(
     return
   }
 
-  const messages = await buildAgentMessages(db, conversationId)
+  const messages = await buildAgentMessages(db, conversationId, {
+    loadImage: createAgentImageLoader(db, accountId),
+  })
   if (messages.length === 0) return
   if (messages[messages.length - 1].role !== 'user') return
 
@@ -252,16 +263,37 @@ export async function dispatchInboundToSalesAgent(
     pipelineId: config.agentPipelineId ?? null,
   }
 
-  let result: AgentTurnResult
-  try {
-    result = await runAgentTurn({
+  const execute = createAgentExecutor(ctx)
+  let toolsRun = 0
+  const turn = (transcript: typeof messages) =>
+    runAgentTurn({
       apiKey: config.apiKey,
       model: config.model,
       system,
-      messages,
+      messages: transcript,
       timeoutMs: aiRequestTimeoutMs(),
-      executeTool: createAgentExecutor(ctx),
+      executeTool: (name, input) => {
+        toolsRun++
+        return execute(name, input)
+      },
     })
+
+  let result: AgentTurnResult
+  try {
+    try {
+      result = await turn(messages)
+    } catch (err) {
+      // A photo the API won't take (corrupt, odd format) is rejected
+      // with a 400 on the first call, before any tool has run. Answer
+      // from the descriptions instead of leaving the customer waiting.
+      // Once a tool has run the turn is not repeated: its writes and
+      // its alert to the team have already happened.
+      if (!isBadRequest(err) || !hasImages(messages) || toolsRun > 0) throw err
+      console.warn(
+        `[ai agent] conversation ${conversationId}: request with photos was rejected — retrying without them.`,
+      )
+      result = await turn(withoutImages(messages))
+    }
   } catch (err) {
     // Provider down, key revoked, timeout. The customer is waiting and
     // nothing will answer them — tell the team, then let the caller log.

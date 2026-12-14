@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.1.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.1.1** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -56,6 +56,14 @@ route and `src/lib/ai/auto-reply.ts` each gained a small branch for the
 sales agent; everything else it needs lives in `src/lib/ai/agent/`.
 
 ## Changelog
+
+### wsp-1.1.1 — 2026-12-13
+
+- The sales agent reads the photos a customer has just sent (JPEG and
+  PNG, up to 3 per turn) instead of only being told one arrived.
+  Stickers are described as stickers. A photo the API rejects no
+  longer costs the customer their answer: the turn is retried without
+  it. No migration.
 
 ### wsp-1.1.0 — 2026-12-13
 

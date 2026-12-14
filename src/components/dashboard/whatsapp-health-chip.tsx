@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useFormatter, useTranslations } from 'next-intl'
 
+import { useAuth } from '@/hooks/use-auth'
 import type { PhoneHealth } from '@/lib/whatsapp/phone-health'
 import { cn } from '@/lib/utils'
 
@@ -14,14 +15,27 @@ const DOT_CLASS = {
   UNKNOWN: 'bg-muted-foreground/60',
 } as const
 
+/**
+ * Where the chip asks. The answer is cached by the browser for five
+ * minutes (it costs a call to Meta), and a browser caches by address —
+ * so the address names the business. Without that, switching business
+ * kept showing the previous one's number, or "not connected", until
+ * the cache ran out.
+ */
+export function healthUrl(accountId: string): string {
+  return `/api/whatsapp/health?account=${encodeURIComponent(accountId.slice(0, 8))}`
+}
+
 export function WhatsAppHealthChip() {
   const t = useTranslations('Dashboard.overview.health')
   const format = useFormatter()
+  const { accountId } = useAuth()
   const [health, setHealth] = useState<PhoneHealth | null>(null)
 
   useEffect(() => {
+    if (!accountId) return
     let cancelled = false
-    fetch('/api/whatsapp/health')
+    fetch(healthUrl(accountId))
       .then((res) => (res.ok ? (res.json() as Promise<PhoneHealth>) : null))
       .then((body) => {
         if (!cancelled && body) setHealth(body)
@@ -30,7 +44,7 @@ export function WhatsAppHealthChip() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [accountId])
 
   if (!health) return null
 

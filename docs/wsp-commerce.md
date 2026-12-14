@@ -109,6 +109,10 @@ Worker is carried over as it was.
   (`NEXT_PUBLIC_APP_BRAND` picks another).
 - Pages now render per request (the brand comes from a cookie), the
   sign-in screens included.
+- Fix: after switching business, the WhatsApp chip on the dashboard kept
+  showing the previous business's state for up to five minutes (the
+  browser cached the answer by address). The address now names the
+  business.
 
 ### wsp-1.4.0 — 2026-12-14
 

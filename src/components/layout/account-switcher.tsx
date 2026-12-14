@@ -10,6 +10,7 @@ import {
   ChevronsUpDown,
   Loader2,
   MessageSquare,
+  Pencil,
   Plus,
 } from "lucide-react";
 
@@ -37,8 +38,8 @@ import { Label } from "@/components/ui/label";
 // Account switcher — one person, several business accounts.
 //
 // Shown to owners in the sidebar. Lists the accounts they own, with
-// what's waiting in each, switches the active one and creates a new
-// one. Switching changes which account every query on the page reads,
+// what's waiting in each, switches the active one, creates a new one
+// and renames the one in use. Switching changes which account every query on the page reads,
 // so it ends in a full reload rather than a client-side navigation:
 // nothing cached from the previous account may survive it.
 // ============================================================
@@ -72,11 +73,12 @@ async function fetchAccounts(): Promise<MyAccount[] | null> {
 
 export function AccountSwitcher() {
   const t = useTranslations("Sidebar.accounts");
-  const { account } = useAuth();
+  const { account, refreshProfile } = useAuth();
   const [accounts, setAccounts] = useState<MyAccount[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  // One dialog, two jobs: name a new account, or rename the active one.
+  const [dialog, setDialog] = useState<"create" | "rename" | null>(null);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -155,11 +157,43 @@ export function AccountSwitcher() {
       }
       toast.success(t("created"));
       setCreating(false);
-      setDialogOpen(false);
+      setDialog(null);
       setName("");
       reload();
     } catch {
       toast.error(t("createFailed"));
+      setCreating(false);
+    }
+  };
+
+  const rename = async () => {
+    const trimmed = name.trim();
+    if (!trimmed || creating) return;
+    if (trimmed === account?.name) {
+      setDialog(null);
+      return;
+    }
+    setCreating(true);
+    try {
+      const res = await fetch("/api/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      if (!res.ok) {
+        toast.error(await readError(res, t("renameFailed")));
+        return;
+      }
+      // The name shows in the sidebar, the header and invitations —
+      // all read from the profile the page already holds.
+      await refreshProfile();
+      toast.success(t("renamed"));
+      setDialog(null);
+      setName("");
+      reload();
+    } catch {
+      toast.error(t("renameFailed"));
+    } finally {
       setCreating(false);
     }
   };
@@ -263,7 +297,20 @@ export function AccountSwitcher() {
           ) : null}
           <DropdownMenuSeparator className="bg-border" />
           <DropdownMenuItem
-            onClick={() => setDialogOpen(true)}
+            onClick={() => {
+              setName(account?.name ?? "");
+              setDialog("rename");
+            }}
+            className="flex cursor-pointer items-center gap-2"
+          >
+            <Pencil className="size-4" />
+            {t("rename")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => {
+              setName("");
+              setDialog("create");
+            }}
             className="flex cursor-pointer items-center gap-2"
           >
             <Plus className="size-4" />
@@ -273,20 +320,24 @@ export function AccountSwitcher() {
       </DropdownMenu>
 
       <Dialog
-        open={dialogOpen}
+        open={dialog !== null}
         onOpenChange={(open) => {
-          if (!creating) setDialogOpen(open);
+          if (!creating && !open) setDialog(null);
         }}
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("newTitle")}</DialogTitle>
-            <DialogDescription>{t("newDescription")}</DialogDescription>
+            <DialogTitle>
+              {dialog === "rename" ? t("renameTitle") : t("newTitle")}
+            </DialogTitle>
+            <DialogDescription>
+              {dialog === "rename" ? t("renameDescription") : t("newDescription")}
+            </DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void create();
+              void (dialog === "rename" ? rename() : create());
             }}
             className="space-y-4"
           >
@@ -307,13 +358,13 @@ export function AccountSwitcher() {
                 type="button"
                 variant="outline"
                 disabled={creating}
-                onClick={() => setDialogOpen(false)}
+                onClick={() => setDialog(null)}
               >
                 {t("cancel")}
               </Button>
               <Button type="submit" disabled={creating || !name.trim()}>
                 {creating ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                {t("create")}
+                {dialog === "rename" ? t("save") : t("create")}
               </Button>
             </DialogFooter>
           </form>

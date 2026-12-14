@@ -61,7 +61,13 @@
       "create": "Crear y abrir",
       "created": "Cuenta creada.",
       "createFailed": "No se pudo crear la cuenta.",
-      "switchFailed": "No se pudo cambiar de cuenta."
+      "switchFailed": "No se pudo cambiar de cuenta.",
+      "rename": "Renombrar este negocio",
+      "renameTitle": "Renombrar negocio",
+      "renameDescription": "Es el nombre con el que tú y tu equipo ven esta cuenta. No cambia el nombre que ven tus clientes en WhatsApp.",
+      "save": "Guardar",
+      "renamed": "Nombre actualizado.",
+      "renameFailed": "No se pudo cambiar el nombre."
     }
   },
   "Header": {

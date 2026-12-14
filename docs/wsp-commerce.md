@@ -98,6 +98,9 @@ Worker is carried over as it was.
 - The page fetch uses the webhook SSRF guard (public addresses only,
   pinned connection, redirects re-checked), with a new operator
   allow-list `AI_SETUP_ALLOWED_PRIVATE_HOSTS`.
+- The account switcher can rename the business in use ("Rename this
+  business"); until now the name set at sign-up could not be changed
+  from the app.
 
 ### wsp-1.2.0 — 2026-12-14
 

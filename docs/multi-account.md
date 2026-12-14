@@ -17,6 +17,9 @@ Added in edition wsp-1.2.0 (migration `073_multi_account_owner.sql`).
 - **New business account** asks for a name, creates the account and
   opens it on Settings → WhatsApp connection, which is where a new
   account starts.
+- **Rename this business** changes the name of the account in use
+  (wsp-1.3.0). It is the name the team sees; the name customers see on
+  WhatsApp is set in Meta.
 - Picking another account reloads the app in that account. The badge
   on the switcher is the total waiting in the *other* accounts, so
   nothing goes unnoticed while working elsewhere.

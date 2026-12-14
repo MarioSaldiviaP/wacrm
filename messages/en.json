@@ -61,7 +61,13 @@
       "create": "Create and open",
       "created": "Account created.",
       "createFailed": "Could not create the account.",
-      "switchFailed": "Could not switch accounts."
+      "switchFailed": "Could not switch accounts.",
+      "rename": "Rename this business",
+      "renameTitle": "Rename business",
+      "renameDescription": "This is the name you and your team see for this account. It does not change the name your customers see on WhatsApp.",
+      "save": "Save",
+      "renamed": "Name updated.",
+      "renameFailed": "Could not change the name."
     }
   },
   "Header": {

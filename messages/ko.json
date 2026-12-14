@@ -61,7 +61,13 @@
       "create": "만들고 열기",
       "created": "계정을 만들었습니다.",
       "createFailed": "계정을 만들지 못했습니다.",
-      "switchFailed": "계정을 전환하지 못했습니다."
+      "switchFailed": "계정을 전환하지 못했습니다.",
+      "rename": "이 비즈니스 이름 바꾸기",
+      "renameTitle": "비즈니스 이름 바꾸기",
+      "renameDescription": "나와 팀이 이 계정을 볼 때 표시되는 이름입니다. 고객이 WhatsApp에서 보는 이름은 바뀌지 않습니다.",
+      "save": "저장",
+      "renamed": "이름이 변경되었습니다.",
+      "renameFailed": "이름을 바꾸지 못했습니다."
     }
   },
   "Header": {

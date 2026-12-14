@@ -2,14 +2,7 @@
 
 import { use, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import {
-  ArrowLeft,
-  Check,
-  Loader2,
-  X,
-  ChevronDown,
-  ChevronRight,
-} from "lucide-react"
+import { ArrowLeft, Check, Loader2, X, ChevronDown, ChevronRight, Minus } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { createClient } from "@/lib/supabase/client"
@@ -150,7 +143,7 @@ export default function AutomationLogsPage({
                     )}
                     <ul className="space-y-1.5">
                       {(log.steps_executed ?? []).map((r, i) => (
-                        <StepRow key={i} result={r} />
+                        <StepRow key={i} result={r} t={t} />
                       ))}
                       {(log.steps_executed ?? []).length === 0 && (
                         <li className="text-xs text-muted-foreground">{t("noSteps")}</li>
@@ -186,22 +179,30 @@ function StatusBadge({ status, t }: { status: AutomationLog["status"], t: Return
   )
 }
 
-function StepRow({ result }: { result: AutomationLogStepResult }) {
+function StepRow({ result, t }: { result: AutomationLogStepResult, t: ReturnType<typeof useTranslations> }) {
   const ok = result.status === "success"
+  // "skipped" is a step that was deliberately not run — a sequence rule
+  // ended the run — so it reads as neutral, not as an error.
+  const skipped = result.status === "skipped"
   return (
     <li className="flex items-start gap-2 text-xs">
       <span
         className={cn(
           "mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full",
-          ok ? "bg-primary/20 text-primary" : "bg-red-500/20 text-red-400",
+          ok
+            ? "bg-primary/20 text-primary"
+            : skipped
+            ? "bg-muted text-muted-foreground"
+            : "bg-red-500/20 text-red-400",
         )}
-        aria-hidden
+        role="img"
+        aria-label={t(`stepStatus.${ok ? "success" : skipped ? "skipped" : "failed"}`)}
       >
-        {ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+        {ok ? <Check className="h-3 w-3" /> : skipped ? <Minus className="h-3 w-3" /> : <X className="h-3 w-3" />}
       </span>
       <span className="text-muted-foreground">{result.step_type}</span>
       {result.detail && (
-        <span className="truncate text-muted-foreground">— {result.detail}</span>
+        <span className="min-w-0 break-words text-muted-foreground">— {result.detail}</span>
       )}
     </li>
   )

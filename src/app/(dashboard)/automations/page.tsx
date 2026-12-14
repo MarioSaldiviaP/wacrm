@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dialog"
 import { AUTOMATION_TEMPLATES, type TemplateSlug } from "@/lib/automations/templates"
 import { triggerMeta, formatRelative, isKnownTrigger } from "@/lib/automations/trigger-meta"
+import { countSequenceRules, readSequenceRules } from "@/lib/automations/sequence-rules"
 import { cn } from "@/lib/utils"
 
 const TEMPLATE_ORDER: TemplateSlug[] = [
@@ -281,6 +282,8 @@ function AutomationCard({
 }) {
   const tTriggers = useTranslations("Automations.builder.triggers")
   const tRelative = useTranslations("Automations.relative")
+  const tRules = useTranslations("Automations.builder.rules")
+  const ruleCount = countSequenceRules(readSequenceRules(automation.trigger_config))
   const meta = triggerMeta(automation.trigger_type)
   const triggerLabel = isKnownTrigger(automation.trigger_type)
     ? tTriggers(`${automation.trigger_type}.label`)
@@ -323,6 +326,14 @@ function AutomationCard({
             >
               {triggerLabel}
             </span>
+            {ruleCount > 0 && (
+              <span
+                className="inline-flex items-center rounded-full border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[11px] font-medium text-violet-300"
+                data-sequence-pill
+              >
+                {tRules("active", { count: ruleCount })}
+              </span>
+            )}
             <span className="tabular-nums">
               {automation.execution_count === 1
                 ? t("runs", { count: automation.execution_count })

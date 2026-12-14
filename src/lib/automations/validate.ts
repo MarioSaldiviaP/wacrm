@@ -2,6 +2,7 @@ import type { AutomationTriggerType } from '@/types'
 import { validateInteractivePayload } from '@/lib/whatsapp/interactive'
 import { getT } from '@/lib/i18n/translate'
 import { isValidTimeZone } from './time-of-day'
+import { SEQUENCE_RULE_LIMITS, isValidHours } from './sequence-rules'
 
 const t = getT('Validation.automations')
 
@@ -121,6 +122,9 @@ function validateOne(step: StepLike, path: string, issues: ValidationIssue[]): v
           message: t('waitUnitInvalid'),
         })
       }
+      if (c.from !== undefined && c.from !== null && c.from !== 'start') {
+        issues.push({ path: `${path}.from`, message: t('waitFromInvalid') })
+      }
       break
     case 'condition':
       if (!nonEmpty(c.subject)) {
@@ -218,7 +222,43 @@ export function validateTriggerForActivation(
     }
   }
 
+  validateRules(cfg.rules, issues)
   return issues
+}
+
+/**
+ * Sequence rules (`trigger_config.rules`, any trigger). The engine
+ * drops what it can't use, which would turn a mistyped schedule into
+ * "no schedule" — messages at 3 a.m. — so activation refuses it here.
+ */
+function validateRules(raw: unknown, issues: ValidationIssue[]): void {
+  if (raw === undefined || raw === null) return
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    issues.push({ path: 'trigger.rules', message: t('rulesInvalid') })
+    return
+  }
+  const r = raw as Record<string, unknown>
+  const hasHours = r.hours !== undefined && r.hours !== null && r.hours !== ''
+  if (hasHours && !isValidHours(r.hours)) {
+    issues.push({ path: 'trigger.rules.hours', message: t('rulesHoursInvalid') })
+  }
+  if (hasHours && !isValidTimeZone(r.timezone)) {
+    issues.push({ path: 'trigger.rules.timezone', message: t('rulesTimezoneInvalid') })
+  }
+  for (const key of ['skip_tag_ids', 'skip_stage_ids'] as const) {
+    const v = r[key]
+    if (v === undefined || v === null) continue
+    if (
+      !Array.isArray(v) ||
+      v.length > SEQUENCE_RULE_LIMITS.maxIds ||
+      v.some((id) => typeof id !== 'string' || id.trim() === '')
+    ) {
+      issues.push({
+        path: `trigger.rules.${key}`,
+        message: t('rulesListInvalid', { max: SEQUENCE_RULE_LIMITS.maxIds }),
+      })
+    }
+  }
 }
 
 function nonEmpty(v: unknown): boolean {

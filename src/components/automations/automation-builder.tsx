@@ -72,6 +72,7 @@ import {
   type StepPath,
 } from "@/lib/automations/builder-tree"
 import { cn } from "@/lib/utils"
+import { SequenceRulesCard } from "./sequence-rules-card"
 import {
   Select,
   SelectContent,
@@ -789,6 +790,11 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
               onConfigChange={(c) => patchTop("trigger_config", c)}
               t={t}
             />
+            <div className="h-4 w-[2px] bg-border" aria-hidden />
+            <RulesSlot
+              config={state.trigger_config}
+              onChange={(c) => patchTop("trigger_config", c)}
+            />
             <StepList
               steps={state.steps}
               basePath={[]}
@@ -804,6 +810,26 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** The sequence-rules card, fed the account's tags and stages. */
+function RulesSlot({
+  config,
+  onChange,
+}: {
+  config: Record<string, unknown>
+  onChange: (c: Record<string, unknown>) => void
+}) {
+  const { tags, pipelines, stages } = useResources()
+  return (
+    <SequenceRulesCard
+      config={config}
+      onChange={onChange}
+      tags={tags}
+      pipelines={pipelines}
+      stages={stages}
+    />
   )
 }
 
@@ -1561,6 +1587,23 @@ function StepEditor({
               <option value="days">{t("config.units.days")}</option>
             </select>
           </FieldBlock>
+          <div className="col-span-2">
+            <FieldBlock label={t("config.waitFromLabel")}>
+              <select
+                value={cfg.from === "start" ? "start" : "previous"}
+                onChange={(e) =>
+                  set({ from: e.target.value === "start" ? "start" : undefined })
+                }
+                className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground"
+              >
+                <option value="previous">{t("config.waitFrom.previous")}</option>
+                <option value="start">{t("config.waitFrom.start")}</option>
+              </select>
+            </FieldBlock>
+            {cfg.from === "start" && (
+              <p className="text-[11px] text-muted-foreground">{t("config.waitFromHint")}</p>
+            )}
+          </div>
         </div>
       )
     case "condition":
@@ -1633,7 +1676,7 @@ function previewFor(
         unit === "minutes" || unit === "hours" || unit === "days"
           ? t(`preview.units.${unit}`)
           : unit
-      return t("preview.wait", {
+      return t(step.step_config.from === "start" ? "preview.waitFromStart" : "preview.wait", {
         amount: String(step.step_config.amount ?? "?"),
         unit: unitLabel,
       })

@@ -118,12 +118,23 @@ export const AUTOMATION_TEMPLATES: Record<TemplateSlug, AutomationTemplateDefini
     slug: 'follow_up_reminder',
     name: t('follow_up_reminder.name'),
     description: t('follow_up_reminder.description'),
+    // A reminder that fires a day later, whatever happened in between,
+    // is two bugs: the contact may have answered long ago, and after 24
+    // hours WhatsApp no longer takes a free-form message. So this one is
+    // a sequence: three hours, and only if nobody wrote in the meantime
+    // (see sequence-rules.ts).
     trigger_type: 'new_message_received',
-    trigger_config: {},
+    trigger_config: {
+      rules: {
+        stop_on_reply: true,
+        stop_on_human: true,
+        service_window_only: true,
+      },
+    },
     steps: [
       {
         step_type: 'wait',
-        step_config: { amount: 1, unit: 'days' },
+        step_config: { amount: 3, unit: 'hours', from: 'start' },
       },
       {
         step_type: 'send_message',

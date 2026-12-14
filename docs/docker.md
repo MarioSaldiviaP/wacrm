@@ -132,4 +132,5 @@ app reads it from a header your proxy sets. Choose that header with
   `GET /api/automations/cron` and `GET /api/flows/cron` on this
   deployment, sending the shared secret in the `x-cron-secret` header
   (`AUTOMATION_CRON_SECRET`, see `.env.example`). Both return
-  503 until that variable is set.
+  503 until that variable is set — or until the database holds a
+  secret of its own (migration 076; see [sequences.md](./sequences.md)).

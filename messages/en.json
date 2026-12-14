@@ -1244,7 +1244,12 @@
         "failed": "failed"
       },
       "back": "Back",
-      "backAria": "Back"
+      "backAria": "Back",
+      "stepStatus": {
+        "success": "done",
+        "skipped": "not run",
+        "failed": "failed"
+      }
     },
     "relative": {
       "never": "never",
@@ -1417,7 +1422,13 @@
         "matchExact": "Exact",
         "waitForReply": "Wait for reply before continuing",
         "waitForReplyHint": "Pauses here until the customer taps a button or replies (up to 24h). The steps after this one, including If/Else on message content, then use their reply.",
-        "closeConversationHint": "Sets the conversation status to \"closed\". No configuration needed."
+        "closeConversationHint": "Sets the conversation status to \"closed\". No configuration needed.",
+        "waitFromLabel": "Count from",
+        "waitFrom": {
+          "previous": "The previous step",
+          "start": "The start of the sequence"
+        },
+        "waitFromHint": "The time counts from the moment that started the sequence, so earlier holds do not push this step back."
       },
       "preview": {
         "noText": "no text yet",
@@ -1431,7 +1442,31 @@
           "days": "days"
         },
         "when": "when {subject}",
-        "noUrl": "no url"
+        "noUrl": "no url",
+        "waitFromStart": "{amount} {unit} from the start"
+      },
+      "rules": {
+        "title": "Sequence rules",
+        "none": "No rules: every wait goes on regardless",
+        "active": "{count, plural, =1 {1 rule on} other {# rules on}}",
+        "intro": "Checked every time a wait ends, just before the next step.",
+        "stopOnReply": "Stop if the contact replies",
+        "stopOnReplyHint": "If they write after the sequence started, it goes no further.",
+        "stopOnHuman": "Stop if a person is handling the chat",
+        "stopOnHumanHint": "Chat assigned, AI switched off or paused, or a teammate wrote.",
+        "openQuestion": "Only if a question of ours was left unanswered",
+        "openQuestionHint": "Goes on only when the last message in the chat is ours and ends in a question.",
+        "serviceWindow": "Only while the 24-hour window is open",
+        "serviceWindowHint": "After 24 hours without a message from the contact, WhatsApp only accepts templates.",
+        "skipTags": "Do not go on if the contact has any of these tags",
+        "noTags": "No tags yet.",
+        "skipStages": "Do not go on if they have an open deal in",
+        "noStages": "No stages yet.",
+        "hours": "Send only during these hours",
+        "hoursHint": "Outside them, the sequence waits until they open.",
+        "from": "From",
+        "to": "To",
+        "timezone": "Time zone"
       }
     }
   },
@@ -2817,7 +2852,7 @@
     },
     "follow_up_reminder": {
       "name": "Follow-up Reminder",
-      "description": "Send a nudge if a contact has not replied within 24 hours.",
+      "description": "Writes again if the contact has not replied after 3 hours. Stops by itself if they reply or a person takes the chat.",
       "text": "Just circling back — did you have any other questions for us? Happy to help!"
     }
   },
@@ -2940,7 +2975,15 @@
       "conversationNotInAccount": "conversation does not belong to this account",
       "noContactForConversation": "cannot resolve conversation: no contact",
       "noConversation": "cannot send: contact has no existing conversation",
-      "tagAddedNoConversation": "tag_added automation cannot send: contact has no existing conversation"
+      "tagAddedNoConversation": "tag_added automation cannot send: contact has no existing conversation",
+      "sequenceStopped": {
+        "replied": "sequence stopped: the contact replied",
+        "human": "sequence stopped: a person is handling the chat",
+        "tag": "sequence stopped: the contact has an excluded tag",
+        "stage": "sequence stopped: the deal is in an excluded stage",
+        "no_open_question": "sequence stopped: no question of ours was left unanswered",
+        "window_closed": "sequence stopped: the 24-hour window has closed"
+      }
     }
   },
   "Validation": {
@@ -3028,7 +3071,12 @@
       "matchTypeInvalid": "match type must be \"exact\", \"contains\" or \"word\"",
       "scheduleRequired": "schedule is required",
       "replyIdRequired": "at least one reply id is required",
-      "replyIdsEmpty": "reply ids cannot be empty strings"
+      "replyIdsEmpty": "reply ids cannot be empty strings",
+      "waitFromInvalid": "wait can only count from the previous step or from the start",
+      "rulesInvalid": "the sequence rules are not valid",
+      "rulesHoursInvalid": "the sending hours need a start and an end, like 09:00 to 20:30",
+      "rulesTimezoneInvalid": "the sending hours need a valid time zone",
+      "rulesListInvalid": "a rule can list up to {max} tags or stages"
     },
     "templates": {
       "nameRequired": "Template name is required.",

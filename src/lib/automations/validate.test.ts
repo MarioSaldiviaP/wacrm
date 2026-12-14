@@ -323,3 +323,108 @@ describe("validateTriggerForActivation", () => {
     expect(validateTriggerForActivation("some_future_trigger", {})).toEqual([]);
   });
 });
+
+describe("sequence rules and waits counted from the start", () => {
+  const paths = (issues: { path: string }[]) => issues.map((i) => i.path);
+
+  it("accepts a wait counted from the start and refuses any other anchor", () => {
+    expect(
+      validateStepsForActivation([
+        { step_type: "wait", step_config: { amount: 3, unit: "hours", from: "start" } },
+      ]),
+    ).toEqual([]);
+    expect(
+      paths(
+        validateStepsForActivation([
+          { step_type: "wait", step_config: { amount: 3, unit: "hours", from: "yesterday" } },
+        ]),
+      ),
+    ).toEqual(["steps[0].from"]);
+  });
+
+  it("accepts a full set of rules on any trigger", () => {
+    const rules = {
+      stop_on_reply: true,
+      stop_on_human: true,
+      open_question_only: true,
+      service_window_only: true,
+      skip_tag_ids: ["t1"],
+      skip_stage_ids: ["s1", "s2"],
+      hours: "09:00-20:30",
+      timezone: "America/Santiago",
+    };
+    expect(validateTriggerForActivation("new_message_received", { rules })).toEqual([]);
+    expect(validateTriggerForActivation("tag_added", { tag_id: "t1", rules })).toEqual([]);
+    expect(
+      validateTriggerForActivation("keyword_match", {
+        keywords: ["precio"],
+        match_type: "contains",
+        rules,
+      }),
+    ).toEqual([]);
+  });
+
+  it("has nothing to say about an automation without rules", () => {
+    expect(validateTriggerForActivation("new_message_received", {})).toEqual([]);
+    expect(validateTriggerForActivation("new_message_received", { rules: null })).toEqual([]);
+  });
+
+  it("refuses hours it could not keep, instead of silently sending at any hour", () => {
+    for (const hours of ["9-20", "09:00-", "09:00-09:00", "25:00-26:00"]) {
+      expect(
+        paths(
+          validateTriggerForActivation("new_message_received", {
+            rules: { hours, timezone: "America/Santiago" },
+          }),
+        ),
+      ).toEqual(["trigger.rules.hours"]);
+    }
+  });
+
+  it("refuses hours without a real time zone", () => {
+    expect(
+      paths(validateTriggerForActivation("new_message_received", { rules: { hours: "09:00-20:30" } })),
+    ).toEqual(["trigger.rules.timezone"]);
+    expect(
+      paths(
+        validateTriggerForActivation("new_message_received", {
+          rules: { hours: "09:00-20:30", timezone: "Mars/Olympus" },
+        }),
+      ),
+    ).toEqual(["trigger.rules.timezone"]);
+  });
+
+  it("refuses rules that are not an object, and id lists that are not lists of ids", () => {
+    expect(paths(validateTriggerForActivation("new_message_received", { rules: "on" }))).toEqual([
+      "trigger.rules",
+    ]);
+    expect(paths(validateTriggerForActivation("new_message_received", { rules: [] }))).toEqual([
+      "trigger.rules",
+    ]);
+    expect(
+      paths(
+        validateTriggerForActivation("new_message_received", {
+          rules: { skip_tag_ids: "t1", skip_stage_ids: ["s1", ""] },
+        }),
+      ),
+    ).toEqual(["trigger.rules.skip_tag_ids", "trigger.rules.skip_stage_ids"]);
+    expect(
+      paths(
+        validateTriggerForActivation("new_message_received", {
+          rules: { skip_tag_ids: Array.from({ length: 21 }, (_, i) => `t${i}`) },
+        }),
+      ),
+    ).toEqual(["trigger.rules.skip_tag_ids"]);
+  });
+
+  it("still reports the trigger's own problems next to the rules'", () => {
+    expect(
+      paths(
+        validateTriggerForActivation("keyword_match", {
+          keywords: [],
+          rules: { hours: "nope", timezone: "America/Santiago" },
+        }),
+      ),
+    ).toEqual(["trigger.keywords", "trigger.rules.hours"]);
+  });
+});

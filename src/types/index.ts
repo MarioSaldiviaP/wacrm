@@ -615,6 +615,12 @@ export interface CreateDealStepConfig {
 export interface WaitStepConfig {
   amount: number;
   unit: 'minutes' | 'hours' | 'days';
+  /**
+   * What the wait is counted from. Omitted (the default) is "from the
+   * previous step". `'start'` counts from when the run began, which is
+   * what a follow-up sequence means by "20 hours after they wrote".
+   */
+  from?: 'start';
 }
 
 export type ConditionSubject =

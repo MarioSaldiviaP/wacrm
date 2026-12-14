@@ -1244,7 +1244,12 @@
         "failed": "fallida"
       },
       "back": "Atrás",
-      "backAria": "Atrás"
+      "backAria": "Atrás",
+      "stepStatus": {
+        "success": "hecho",
+        "skipped": "no ejecutado",
+        "failed": "falló"
+      }
     },
     "relative": {
       "never": "nunca",
@@ -1417,7 +1422,13 @@
         "matchExact": "Exacta",
         "waitForReply": "Esperar respuesta antes de continuar",
         "waitForReplyHint": "Se detiene aquí hasta que el cliente toque un botón o responda (hasta 24 h). Los pasos siguientes, incluido Si/Si no sobre el contenido del mensaje, usan esa respuesta.",
-        "closeConversationHint": "Cambia el estado de la conversación a \"cerrada\". No requiere configuración."
+        "closeConversationHint": "Cambia el estado de la conversación a \"cerrada\". No requiere configuración.",
+        "waitFromLabel": "Contar desde",
+        "waitFrom": {
+          "previous": "El paso anterior",
+          "start": "El inicio de la secuencia"
+        },
+        "waitFromHint": "El tiempo corre desde el momento que inició la secuencia, así una espera anterior que se alargó no atrasa este paso."
       },
       "preview": {
         "noText": "sin texto aún",
@@ -1431,7 +1442,31 @@
           "days": "días"
         },
         "when": "cuando {subject}",
-        "noUrl": "sin URL"
+        "noUrl": "sin URL",
+        "waitFromStart": "{amount} {unit} desde el inicio"
+      },
+      "rules": {
+        "title": "Reglas de la secuencia",
+        "none": "Sin reglas: cada espera sigue pase lo que pase",
+        "active": "{count, plural, =1 {1 regla activa} other {# reglas activas}}",
+        "intro": "Se revisan cada vez que termina una espera, justo antes del paso siguiente.",
+        "stopOnReply": "Detener si el contacto responde",
+        "stopOnReplyHint": "Si escribe después de que empezó la secuencia, no sigue.",
+        "stopOnHuman": "Detener si una persona lleva el chat",
+        "stopOnHumanHint": "Chat asignado, IA apagada o en pausa, o alguien del equipo escribió.",
+        "openQuestion": "Solo si quedó una pregunta nuestra sin responder",
+        "openQuestionHint": "Sigue solo cuando el último mensaje del chat es nuestro y termina en pregunta.",
+        "serviceWindow": "Solo con la ventana de 24 h abierta",
+        "serviceWindowHint": "Pasadas 24 h sin mensajes del contacto, WhatsApp solo acepta plantillas.",
+        "skipTags": "No seguir si el contacto tiene alguna de estas etiquetas",
+        "noTags": "Aún no hay etiquetas.",
+        "skipStages": "No seguir si tiene un negocio abierto en",
+        "noStages": "Aún no hay etapas.",
+        "hours": "Enviar solo en este horario",
+        "hoursHint": "Fuera de horario, la secuencia espera hasta que abra.",
+        "from": "Desde",
+        "to": "Hasta",
+        "timezone": "Zona horaria"
       }
     }
   },
@@ -2817,7 +2852,7 @@
     },
     "follow_up_reminder": {
       "name": "Recordatorio de seguimiento",
-      "description": "Envía un recordatorio si un contacto no ha respondido en 24 horas.",
+      "description": "Vuelve a escribir si el contacto no respondió en 3 horas. Se detiene sola si responde o si una persona toma el chat.",
       "text": "Solo para dar seguimiento: ¿tienes alguna otra pregunta? ¡Con gusto te ayudamos!"
     }
   },
@@ -2940,7 +2975,15 @@
       "conversationNotInAccount": "la conversación no pertenece a esta cuenta",
       "noContactForConversation": "no se pudo resolver la conversación: sin contacto",
       "noConversation": "no se puede enviar: el contacto no tiene una conversación existente",
-      "tagAddedNoConversation": "la automatización tag_added no puede enviar: el contacto no tiene una conversación existente"
+      "tagAddedNoConversation": "la automatización tag_added no puede enviar: el contacto no tiene una conversación existente",
+      "sequenceStopped": {
+        "replied": "secuencia detenida: el contacto respondió",
+        "human": "secuencia detenida: una persona lleva el chat",
+        "tag": "secuencia detenida: el contacto tiene una etiqueta excluida",
+        "stage": "secuencia detenida: el negocio está en una etapa excluida",
+        "no_open_question": "secuencia detenida: no quedó una pregunta nuestra sin responder",
+        "window_closed": "secuencia detenida: la ventana de 24 h ya cerró"
+      }
     }
   },
   "Validation": {
@@ -3028,7 +3071,12 @@
       "matchTypeInvalid": "el tipo de coincidencia debe ser \"exact\", \"contains\" o \"word\"",
       "scheduleRequired": "la programación es obligatoria",
       "replyIdRequired": "se requiere al menos un ID de respuesta",
-      "replyIdsEmpty": "los IDs de respuesta no pueden estar vacíos"
+      "replyIdsEmpty": "los IDs de respuesta no pueden estar vacíos",
+      "waitFromInvalid": "la espera solo puede contar desde el paso anterior o desde el inicio",
+      "rulesInvalid": "las reglas de la secuencia no son válidas",
+      "rulesHoursInvalid": "el horario de envío necesita un inicio y un fin, como 09:00 a 20:30",
+      "rulesTimezoneInvalid": "el horario de envío necesita una zona horaria válida",
+      "rulesListInvalid": "una regla puede listar hasta {max} etiquetas o etapas"
     },
     "templates": {
       "nameRequired": "El nombre de la plantilla es obligatorio.",

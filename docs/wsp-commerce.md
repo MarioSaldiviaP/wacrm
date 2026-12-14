@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.5.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.6.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -16,6 +16,7 @@ Edition version: **wsp-1.5.0** (on wacrm 0.8.0).
 | Several accounts | One sign-in, several business accounts: an owner creates accounts and switches between them from the sidebar; each keeps its own number, agent, contacts and pipeline | [multi-account.md](./multi-account.md) |
 | Automatic setup | Type the business's website: the app reads it and proposes the profile, the agent's script, how to qualify a good customer and the knowledge base, for review before anything is applied; undoable | [ai-setup.md](./ai-setup.md) |
 | Own qualification | Each account's agent can score prospects on its own signals and call its next step by its own name (an evaluation, a quote, a visit) instead of the built-in B2B signals and "demo" | [sales-agent.md](./sales-agent.md#an-accounts-own-qualification) |
+| Sequences | Automations with waits can stop by themselves: when the contact replies, a person takes the chat, a tag or stage says so, the 24-hour window closed or nothing was left unanswered; hold outside sending hours; count a wait from the start of the run. Plus a scheduler that needs no secret copied by hand | [sequences.md](./sequences.md) |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
 | Second brand | The same app as **Bossmaker WSP**, in the look of the Bossmaker One home screen, with a switch between the two brands that each business remembers | [brands.md](./brands.md) |
 | Theme | `wsp` accent (green, mint, graphite) as the default, light mode as the default. The upstream accents and dark mode stay in Settings → Appearance | `src/app/globals.css`, `src/lib/themes.ts` |
@@ -54,6 +55,11 @@ an account's AI config, so code without the column means an agent that
 does not answer. The migration only adds two nullable columns and is
 safe while 1.3.0 is still live.
 
+`076_cron_secret.sql` (wsp-1.6.0) can go in before or after the code:
+the cron endpoints fall back to `AUTOMATION_CRON_SECRET` when the table
+isn't there. Waits in automations only move once a scheduler is calling
+those endpoints — see [sequences.md](./sequences.md#the-scheduler).
+
 ## Staying current with upstream
 
 ```
@@ -71,7 +77,11 @@ and the four `messages/*.json` files (this edition only adds keys:
 `Inbox.aiBanner.waiting*`, `Api.ai.agent*`, `Api.ai.loadAgentActionsFailed`,
 `Header.{flows,agents}`, `Sidebar.accounts.*`, `Api.account.multi.*`,
 `Api.ai.setup.*`, `Settings.aiSetup.*`, `Brand.*`, `Sidebar.lines.*`,
-`Dashboard.overview.header.hero.*` and the `AgentEngine` namespace). The webhook
+`Dashboard.overview.header.hero.*`, `Automations.builder.rules.*`,
+`Automations.builder.config.waitFrom*`, `Automations.builder.preview.waitFromStart`,
+`Automations.logs.stepStatus.*`, `LibErrors.engine.sequenceStopped.*`,
+`Validation.automations.{waitFromInvalid,rules*}` and the `AgentEngine`
+namespace; `StarterAutomations.follow_up_reminder.description` is reworded). The webhook
 route and `src/lib/ai/auto-reply.ts` each gained a small branch for the
 sales agent; everything else it needs lives in `src/lib/ai/agent/`.
 
@@ -94,6 +104,30 @@ messages do not start a new AI pause; a pause that was running in the
 Worker is carried over as it was.
 
 ## Changelog
+
+### wsp-1.6.0 — 2026-12-14
+
+- **Sequences.** An automation can now carry rules that are checked each
+  time one of its waits ends: stop if the contact replied, stop if a
+  person is handling the chat, only if a question of ours was left
+  unanswered, only while the 24-hour window is open, skip chosen tags
+  and deal stages, and send only during chosen hours (outside them the
+  run is held, not dropped). New card in the automation builder; a pill
+  marks sequences in the list. Automations without rules run exactly as
+  before.
+- A wait can count from the start of the run instead of from the
+  previous step, so "20 hours after they wrote" stays true when an
+  earlier touch was held until morning.
+- A run ended by a rule closes as a success with the reason on the log,
+  marked "not run" instead of failed.
+- The **Follow-up reminder** starter is now a three-hour sequence that
+  stops by itself. It used to wait a day and send regardless — to people
+  who had already answered, and past the window in which WhatsApp
+  accepts a free-form message.
+- **Scheduler.** The cron endpoints also accept a secret the database
+  keeps for itself (migration `076_cron_secret.sql`), so a pg_cron job
+  can drive them with nothing pasted into two dashboards.
+  `AUTOMATION_CRON_SECRET` keeps working.
 
 ### wsp-1.5.0 — 2026-12-14
 

@@ -1244,7 +1244,12 @@
         "failed": "falhou"
       },
       "back": "Voltar",
-      "backAria": "Voltar"
+      "backAria": "Voltar",
+      "stepStatus": {
+        "success": "feito",
+        "skipped": "não executado",
+        "failed": "falhou"
+      }
     },
     "relative": {
       "never": "nunca",
@@ -1417,7 +1422,13 @@
         "matchExact": "Exata",
         "waitForReply": "Aguardar resposta antes de continuar",
         "waitForReplyHint": "Pausa aqui até o cliente tocar em um botão ou responder (até 24h). As etapas seguintes, incluindo Se/Senão no conteúdo da mensagem, usam essa resposta.",
-        "closeConversationHint": "Define o status da conversa como \"fechada\". Nenhuma configuração necessária."
+        "closeConversationHint": "Define o status da conversa como \"fechada\". Nenhuma configuração necessária.",
+        "waitFromLabel": "Contar a partir de",
+        "waitFrom": {
+          "previous": "O passo anterior",
+          "start": "O início da sequência"
+        },
+        "waitFromHint": "O tempo conta a partir do momento que iniciou a sequência, assim uma espera anterior que se alongou não atrasa este passo."
       },
       "preview": {
         "noText": "sem texto ainda",
@@ -1431,7 +1442,31 @@
           "days": "dias"
         },
         "when": "quando {subject}",
-        "noUrl": "sem URL"
+        "noUrl": "sem URL",
+        "waitFromStart": "{amount} {unit} desde o início"
+      },
+      "rules": {
+        "title": "Regras da sequência",
+        "none": "Sem regras: cada espera segue aconteça o que acontecer",
+        "active": "{count, plural, =1 {1 regra ativa} other {# regras ativas}}",
+        "intro": "São verificadas sempre que uma espera termina, logo antes do passo seguinte.",
+        "stopOnReply": "Parar se o contato responder",
+        "stopOnReplyHint": "Se escrever depois que a sequência começou, ela não continua.",
+        "stopOnHuman": "Parar se uma pessoa estiver cuidando do chat",
+        "stopOnHumanHint": "Chat atribuído, IA desligada ou em pausa, ou alguém da equipe escreveu.",
+        "openQuestion": "Só se uma pergunta nossa ficou sem resposta",
+        "openQuestionHint": "Continua só quando a última mensagem do chat é nossa e termina em pergunta.",
+        "serviceWindow": "Só com a janela de 24 h aberta",
+        "serviceWindowHint": "Passadas 24 h sem mensagens do contato, o WhatsApp só aceita modelos.",
+        "skipTags": "Não continuar se o contato tiver alguma destas etiquetas",
+        "noTags": "Ainda não há etiquetas.",
+        "skipStages": "Não continuar se tiver um negócio aberto em",
+        "noStages": "Ainda não há etapas.",
+        "hours": "Enviar só neste horário",
+        "hoursHint": "Fora do horário, a sequência espera até abrir.",
+        "from": "Das",
+        "to": "Até",
+        "timezone": "Fuso horário"
       }
     }
   },
@@ -2817,7 +2852,7 @@
     },
     "follow_up_reminder": {
       "name": "Lembrete de acompanhamento",
-      "description": "Envie um lembrete se o contato não responder em 24 horas.",
+      "description": "Escreve de novo se o contato não respondeu em 3 horas. Para sozinha se ele responder ou se uma pessoa assumir o chat.",
       "text": "Passando para saber — ficou com mais alguma dúvida? Estamos à disposição!"
     }
   },
@@ -2940,7 +2975,15 @@
       "conversationNotInAccount": "a conversa não pertence a esta conta",
       "noContactForConversation": "não foi possível identificar a conversa: sem contato",
       "noConversation": "não é possível enviar: o contato não tem uma conversa existente",
-      "tagAddedNoConversation": "a automação tag_added não pode enviar: o contato não tem uma conversa existente"
+      "tagAddedNoConversation": "a automação tag_added não pode enviar: o contato não tem uma conversa existente",
+      "sequenceStopped": {
+        "replied": "sequência interrompida: o contato respondeu",
+        "human": "sequência interrompida: uma pessoa está cuidando do chat",
+        "tag": "sequência interrompida: o contato tem uma etiqueta excluída",
+        "stage": "sequência interrompida: o negócio está em uma etapa excluída",
+        "no_open_question": "sequência interrompida: nenhuma pergunta nossa ficou sem resposta",
+        "window_closed": "sequência interrompida: a janela de 24 h já fechou"
+      }
     }
   },
   "Validation": {
@@ -3028,7 +3071,12 @@
       "matchTypeInvalid": "o tipo de correspondência deve ser \"exact\", \"contains\" ou \"word\"",
       "scheduleRequired": "o agendamento é obrigatório",
       "replyIdRequired": "é necessário pelo menos um ID de resposta",
-      "replyIdsEmpty": "os IDs de resposta não podem ser vazios"
+      "replyIdsEmpty": "os IDs de resposta não podem ser vazios",
+      "waitFromInvalid": "a espera só pode contar a partir do passo anterior ou do início",
+      "rulesInvalid": "as regras da sequência não são válidas",
+      "rulesHoursInvalid": "o horário de envio precisa de um início e um fim, como 09:00 a 20:30",
+      "rulesTimezoneInvalid": "o horário de envio precisa de um fuso horário válido",
+      "rulesListInvalid": "uma regra pode listar até {max} etiquetas ou etapas"
     },
     "templates": {
       "nameRequired": "O nome do modelo é obrigatório.",

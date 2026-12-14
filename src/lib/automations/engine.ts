@@ -27,6 +27,12 @@ import { isDeliverableUrl } from '@/lib/webhooks/ssrf'
 import { isBlockedDestinationError, pinnedFetch } from '@/lib/webhooks/pinned-fetch'
 import { getT } from '@/lib/i18n/translate'
 import { isWithinTimeWindow } from './time-of-day'
+import {
+  judgeSequence,
+  loadSequenceFacts,
+  readSequenceRules,
+  type StopReason,
+} from './sequence-rules'
 
 /** Step errors land in automation_logs and are shown on the logs page. */
 const tErr = getT('LibErrors.engine')
@@ -48,6 +54,10 @@ export interface AutomationContext {
   agent_id?: string
   /** Button / list-row id the customer tapped, for interactive_reply. */
   interactive_reply_id?: string
+  /** Set by the sequence rules once a wait of this run found our
+   *  question unanswered; later waits of the same run don't ask again
+   *  (see `questionConfirmed` in sequence-rules.ts). */
+  sequence_question_ok?: boolean
 }
 
 export interface DispatchInput {
@@ -197,6 +207,36 @@ export async function resumePendingExecution(pending: {
       await setLogError(pending.log_id, tErr('stepRemovedWhileWaiting'))
       return
     }
+
+    // Sequence rules: the wait is over, but should the run go on? The
+    // contact may have answered, a teammate may own the thread, or it
+    // may be the middle of the night. Checked here — after the wait,
+    // before the next step — and never skipped: if the facts can't be
+    // read the run fails (the catch below) rather than go on unchecked.
+    const rules = readSequenceRules((automation as Automation).trigger_config)
+    if (rules) {
+      const facts = await loadSequenceFacts(db, {
+        accountId: (automation as Automation).account_id,
+        contactId: pending.contact_id,
+        conversationId: pending.context?.conversation_id ?? null,
+        logId: pending.log_id,
+        questionConfirmed: pending.context?.sequence_question_ok === true,
+      })
+      const verdict = judgeSequence(rules, facts)
+      if (verdict.kind === 'stop') {
+        await endBySequenceRule(pending, verdict.reason)
+        return
+      }
+      if (verdict.kind === 'postpone') {
+        await postponePending(pending, verdict.until)
+        return
+      }
+      if (rules.open_question_only) {
+        // Carried to every later wait of this run through the context.
+        pending.context = { ...(pending.context ?? {}), sequence_question_ok: true }
+      }
+    }
+
     await runResumed({
       automation: automation as Automation,
       contactId: pending.contact_id,
@@ -210,6 +250,56 @@ export async function resumePendingExecution(pending: {
     console.error('[automations] resume failed:', err)
     await markPending(pending.id, 'failed')
   }
+}
+
+/**
+ * A sequence rule ended the run. That is the sequence working as
+ * designed, so the log closes as a success with the reason on the wait
+ * it was parked at — not as an error.
+ */
+async function endBySequenceRule(
+  pending: { id: string; log_id: string | null; parked_step_id?: string | null },
+  reason: StopReason,
+): Promise<void> {
+  await markPending(pending.id, 'expired')
+  await appendResults(
+    pending.log_id,
+    [
+      {
+        step_id: pending.parked_step_id ?? '',
+        step_type: 'wait',
+        status: 'skipped',
+        detail: tErr(`sequenceStopped.${reason}`),
+      },
+    ],
+    'success',
+    null,
+  )
+}
+
+/**
+ * Outside the sequence's hours: put the claimed row back to sleep until
+ * they open. If a newer run for the same contact parked at this step in
+ * the meantime, that one is the live one and this row retires.
+ */
+async function postponePending(
+  pending: { id: string; log_id: string | null },
+  until: Date,
+): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from('automation_pending_executions')
+    .update({ status: 'pending', claimed_at: null, run_at: until.toISOString() })
+    .eq('id', pending.id)
+  if (!error) return
+  if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
+    await supabaseAdmin()
+      .from('automation_pending_executions')
+      .update({ status: 'superseded' })
+      .eq('id', pending.id)
+    await setLogError(pending.log_id, tErr('supersededByNewerRun'))
+    return
+  }
+  throw new Error(error.message)
 }
 
 /** How long a `wait_for_reply` step waits: WhatsApp's 24h service window. */
@@ -530,7 +620,7 @@ async function executeStepsFrom(args: ExecuteArgs): Promise<ScopeOutcome> {
     // scope. The cron endpoint will pick it up later.
     if (step.step_type === 'wait') {
       const cfg = step.step_config as WaitStepConfig
-      const waitErr = await parkForWait(step, args, new Date(Date.now() + waitMs(cfg)))
+      const waitErr = await parkForWait(step, args, await waitUntil(cfg, args))
       if (waitErr) {
         errorMessage = tErr('scheduleWaitFailed', { message: waitErr.message })
         results.push({
@@ -1197,6 +1287,25 @@ async function evaluateCondition(cfg: ConditionStepConfig, args: ExecuteArgs): P
     default:
       return false
   }
+}
+
+/**
+ * When a wait step ends. Normally "this long from now". With
+ * `from: 'start'` the time is counted from when the run began, so the
+ * second touch of a sequence lands 20 hours after the customer wrote
+ * even if the first one was held until morning. Never in the past.
+ */
+async function waitUntil(cfg: WaitStepConfig, args: ExecuteArgs): Promise<Date> {
+  const now = Date.now()
+  if (cfg.from !== 'start' || !args.logId) return new Date(now + waitMs(cfg))
+  const { data } = await supabaseAdmin()
+    .from('automation_logs')
+    .select('created_at')
+    .eq('id', args.logId)
+    .maybeSingle()
+  const started = Date.parse(String((data as { created_at?: string } | null)?.created_at ?? ''))
+  if (!Number.isFinite(started)) return new Date(now + waitMs(cfg))
+  return new Date(Math.max(now + 1_000, started + waitMs(cfg)))
 }
 
 function waitMs(cfg: WaitStepConfig): number {

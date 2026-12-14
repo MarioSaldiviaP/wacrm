@@ -1,6 +1,6 @@
-import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
+import { authorizeCron } from '@/lib/cron/auth'
 import { checkRunTimeout, markRunTimedOut } from '@/lib/flows/timeout'
 
 const TIMEOUT_SWEEP_PAGE_SIZE = 500
@@ -25,8 +25,8 @@ interface TimedOutRunRow {
  * index on `flow_runs WHERE status='active'`) forever — blocking any
  * new triggers for them. The cron is therefore not optional.
  *
- * Auth: re-uses `AUTOMATION_CRON_SECRET` so operators only have one
- * secret to provision. The two endpoints (`/api/automations/cron`
+ * Auth: the same shared secret as `/api/automations/cron` (see
+ * `@/lib/cron/auth`), so operators only have one to provision. The two endpoints (`/api/automations/cron`
  * and this one) are independent operations; we keep them on separate
  * URLs so one failing doesn't block the other.
  *
@@ -36,21 +36,11 @@ interface TimedOutRunRow {
  * tenants.
  */
 export async function GET(request: Request) {
-  const expected = process.env.AUTOMATION_CRON_SECRET
-  if (!expected) {
+  const auth = await authorizeCron(request, supabaseAdmin)
+  if (auth === 'not_configured') {
     return NextResponse.json({ error: 'cron not configured' }, { status: 503 })
   }
-  // Constant-time compare so an attacker who can hit the endpoint
-  // can't recover the secret byte-by-byte from response-time deltas.
-  // Length pre-check is required by timingSafeEqual (throws otherwise)
-  // and leaks only the length itself, which isn't sensitive.
-  const supplied = request.headers.get('x-cron-secret') ?? ''
-  const suppliedBuf = Buffer.from(supplied)
-  const expectedBuf = Buffer.from(expected)
-  if (
-    suppliedBuf.length !== expectedBuf.length ||
-    !timingSafeEqual(suppliedBuf, expectedBuf)
-  ) {
+  if (auth !== 'ok') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

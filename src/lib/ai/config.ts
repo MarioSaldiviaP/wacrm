@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import type { AiConfig } from './types'
 import { AGENT_DEFAULTS } from './agent/defaults'
+import { normalizeSalesProfile } from './agent/profile'
 
 interface AiConfigRow {
   provider: 'openai' | 'anthropic' | 'openai_compatible'
@@ -19,10 +20,11 @@ interface AiConfigRow {
   agent_human_pause_hours?: number | null
   agent_pipeline_id?: string | null
   agent_timezone?: string | null
+  agent_profile?: unknown
 }
 
 const CONFIG_COLUMNS =
-  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key, agent_mode, agent_debounce_seconds, agent_human_pause_hours, agent_pipeline_id, agent_timezone'
+  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key, agent_mode, agent_debounce_seconds, agent_human_pause_hours, agent_pipeline_id, agent_timezone, agent_profile'
 
 /**
  * Load and decrypt the account's AI config for *use* (draft or
@@ -92,6 +94,9 @@ export async function loadAiConfig(
     agentHumanPauseHours: row.agent_human_pause_hours ?? AGENT_DEFAULTS.humanPauseHours,
     agentPipelineId: row.agent_pipeline_id ?? null,
     agentTimezone: row.agent_timezone || AGENT_DEFAULTS.timezone,
+    // Re-normalised on every load: what reaches the model as tool
+    // descriptions is never trusted just because it was stored.
+    agentProfile: normalizeSalesProfile(row.agent_profile),
   }
 }
 

@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.3.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.4.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -14,7 +14,8 @@ Edition version: **wsp-1.3.0** (on wacrm 0.8.0).
 | Connect a number | "Connect with QR": Meta Embedded Signup and coexistence with the WhatsApp Business app, next to the manual form | [embedded-signup-qr.md](./embedded-signup-qr.md) |
 | Sales agent | The auto-reply bot can run as an agent that holds the whole conversation and works the CRM through tools: saves the lead, qualifies and files a deal, logs demo requests, alerts the team and keeps answering, records opt-outs. Anthropic only | [sales-agent.md](./sales-agent.md) |
 | Several accounts | One sign-in, several business accounts: an owner creates accounts and switches between them from the sidebar; each keeps its own number, agent, contacts and pipeline | [multi-account.md](./multi-account.md) |
-| Automatic setup | Type the business's website: the app reads it and proposes the profile, the agent's script and the knowledge base, for review before anything is applied; undoable | [ai-setup.md](./ai-setup.md) |
+| Automatic setup | Type the business's website: the app reads it and proposes the profile, the agent's script, how to qualify a good customer and the knowledge base, for review before anything is applied; undoable | [ai-setup.md](./ai-setup.md) |
+| Own qualification | Each account's agent can score prospects on its own signals and call its next step by its own name (an evaluation, a quote, a visit) instead of the built-in B2B signals and "demo" | [sales-agent.md](./sales-agent.md#an-accounts-own-qualification) |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
 | Theme | `wsp` accent (green, mint, graphite) as the default, light mode as the default. The upstream accents and dark mode stay in Settings → Appearance | `src/app/globals.css`, `src/lib/themes.ts` |
 | Light mode | Status colours written for dark surfaces (`text-amber-300`, `bg-red-950/30`…) are re-pointed in light mode so warnings and errors stay readable | `src/app/globals.css` |
@@ -46,6 +47,12 @@ Run `074_ai_setup_runs.sql` before deploying wsp-1.3.0: the automatic
 setup card reads that table as soon as an admin opens AI agents → Setup.
 One new table, nothing else changes.
 
+Run `075_agent_sales_profile.sql` **before** deploying wsp-1.4.0, never
+after: the agent selects `ai_configs.agent_profile` every time it loads
+an account's AI config, so code without the column means an agent that
+does not answer. The migration only adds two nullable columns and is
+safe while 1.3.0 is still live.
+
 ## Staying current with upstream
 
 ```
@@ -61,7 +68,8 @@ and the four `messages/*.json` files (this edition only adds keys:
 `Api.whatsappConfig.embeddedSignup*`, `Settings.aiConfig.agent.*`,
 `Agents.activity.*`, `Agents.tabActivity`, `Agents.playground.{silent,problem,actionsLabel}`,
 `Inbox.aiBanner.waiting*`, `Api.ai.agent*`, `Api.ai.loadAgentActionsFailed`,
-`Header.{flows,agents}` and the `AgentEngine` namespace). The webhook
+`Header.{flows,agents}`, `Sidebar.accounts.*`, `Api.account.multi.*`,
+`Api.ai.setup.*`, `Settings.aiSetup.*` and the `AgentEngine` namespace). The webhook
 route and `src/lib/ai/auto-reply.ts` each gained a small branch for the
 sales agent; everything else it needs lives in `src/lib/ai/agent/`.
 
@@ -84,6 +92,22 @@ messages do not start a new AI pause; a pause that was running in the
 Worker is carried over as it was.
 
 ## Changelog
+
+### wsp-1.4.0 — 2026-12-14
+
+- Each account's agent qualifies its own way. Automatic setup now also
+  proposes four to six signals of a good customer for that business,
+  with points adding up to 100, and a name for its next step; they are
+  shown in the review and applied (and undone) together with the script.
+  The agent then scores on those signals, stops asking a person for a
+  company and an ERP, and files and announces "hora de evaluación" (or
+  whatever the step is) instead of a demo — in the deal, the alert,
+  Activity and the Playground. Migration 075 (`ai_configs.agent_profile`,
+  `ai_setup_runs.previous_agent_profile`).
+- An account without a profile is untouched: same tools, same rules,
+  same scores as 1.3.0, checked against the deployed version.
+- A pipeline stage called Hot / Caliente / Quente is now recognised as
+  the top stage, next to Demo / Meeting / Reunión.
 
 ### wsp-1.3.0 — 2026-12-14
 

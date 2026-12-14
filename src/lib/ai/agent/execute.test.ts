@@ -10,7 +10,8 @@ import {
   stageKeyOf,
   type AgentExecContext,
 } from './execute'
-import { TOOL_RESULT, type AgentAction } from './tools'
+import { TOOL_RESULT, toolResultsFor, type AgentAction } from './tools'
+import type { AgentSalesProfile } from './profile'
 
 // ------------------------------------------------------------
 // A recording stand-in for the Supabase query builder. Every awaited
@@ -148,6 +149,16 @@ describe('stageKeyOf', () => {
     expect(stageKeyOf('Calificación')).toBe('tibio')
     expect(stageKeyOf('Demo agendada')).toBe('demo')
     expect(stageKeyOf('Reunión')).toBe('demo')
+  })
+
+  it('reads "hot" as the top stage, in the three languages', () => {
+    expect(stageKeyOf('Hot')).toBe('demo')
+    expect(stageKeyOf('Caliente')).toBe('demo')
+    expect(stageKeyOf('Calientes')).toBe('demo')
+    expect(stageKeyOf('Quente')).toBe('demo')
+    // "hot" inside another word is not the stage.
+    expect(stageKeyOf('Hotel Pacífico')).toBeNull()
+    expect(stageKeyOf('Photos')).toBeNull()
   })
 
   it('does not claim stages a person owns', () => {
@@ -624,6 +635,168 @@ describe('createSimExecutor', () => {
     const log: AgentAction[] = [{ tool: 'pasar_a_humano', detail: 'antes' }]
     expect(await createSimExecutor(log)('pasar_a_humano', { motivo: 'x' })).toBe(
       TOOL_RESULT.teamAlreadyNotified,
+    )
+  })
+})
+
+// ------------------------------------------------------------
+// An account with its own sales profile
+// ------------------------------------------------------------
+
+const CLINIC: AgentSalesProfile = {
+  stepLabel: 'hora de evaluación',
+  nextStep: 'Agendar una evaluación inicial',
+  sellsTo: 'personas',
+  signals: [
+    { key: 'senal_1', label: 'Tiene dolor o una urgencia ahora', points: 35 },
+    { key: 'senal_2', label: 'Vive o trabaja en Temuco', points: 25 },
+    { key: 'senal_3', label: 'Puede venir esta semana', points: 25 },
+    { key: 'senal_4', label: 'Decide el tratamiento', points: 15 },
+  ],
+}
+const OWN = toolResultsFor(CLINIC)
+
+describe('an account with its own sales profile', () => {
+  it('scores on its own signals and opens the deal under the person’s name', async () => {
+    const f = fakeDb(withPipeline(null))
+    const result = await createAgentExecutor(ctx(f.db, { profile: CLINIC }))('calificar', {
+      senal_1: true,
+      senal_2: true,
+      senal_3: true,
+      senal_4: false,
+      nombre: 'Ana Rojas',
+      resumen: 'Muela rota, quiere venir mañana',
+    })
+    expect(result).toBe(OWN.qualifiedHot)
+    expect(result).not.toMatch(/demo/i)
+
+    expect(f.of('ai_agent_actions', 'insert')[0].payload).toMatchObject({
+      tool: 'calificar',
+      detail: 'Puntaje 85/100. Muela rota, quiere venir mañana',
+    })
+    expect(f.of('deals', 'insert')[0].payload).toMatchObject({
+      stage_id: 's-demo',
+      title: 'Ana Rojas',
+      notes: '🤖 Score 85/100. Muela rota, quiere venir mañana',
+    })
+    const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
+    expect(rows[0].type).toBe('ai_agent_hot_lead')
+  })
+
+  it('gives the built-in questions no weight at all', async () => {
+    const f = fakeDb(withPipeline(null))
+    const result = await createAgentExecutor(ctx(f.db, { profile: CLINIC }))('calificar', HOT)
+    expect(result).toBe(OWN.qualified)
+    expect(f.of('deals', 'insert')[0].payload).toMatchObject({
+      stage_id: 's-new',
+      notes: '🤖 Score 0/100. Distribuidora, 300 pedidos al mes',
+    })
+    expect(f.of('notifications', 'insert')).toHaveLength(0)
+  })
+
+  it('files a lukewarm prospect in the warm stage without alerting anyone', async () => {
+    const f = fakeDb(withPipeline(null))
+    await createAgentExecutor(ctx(f.db, { profile: CLINIC }))('calificar', {
+      senal_1: true,
+      senal_4: true,
+      resumen: 'Consulta por precios',
+    })
+    expect(f.of('deals', 'insert')[0].payload).toMatchObject({ stage_id: 's-warm' })
+    expect(f.of('notifications', 'insert')).toHaveLength(0)
+  })
+
+  it('calls the next step by the account’s own name, in the deal and in the alert', async () => {
+    const f = fakeDb(
+      withPipeline({ id: 'deal-1', stage_id: 's-warm', title: 'Ana', notes: null }),
+    )
+    const result = await createAgentExecutor(ctx(f.db, { profile: CLINIC }))('solicitar_demo', {
+      cuando: 'jueves 10:00',
+    })
+    expect(result).toBe(OWN.demoRequested)
+    const patch = f.of('deals', 'update')[0].payload as Record<string, unknown>
+    expect(patch.stage_id).toBe('s-demo')
+    expect(patch.notes).toBe('🤖 Next step: Confirm hora de evaluación: jueves 10:00')
+    const rows = f.of('notifications', 'insert')[0].payload as Record<string, unknown>[]
+    expect(rows[0]).toMatchObject({
+      type: 'ai_agent_demo',
+      title: 'Request: hora de evaluación',
+      body: 'Ana: jueves 10:00',
+    })
+  })
+
+  it('names the top stage "Hot", not "Demo", when it creates the pipeline', async () => {
+    const f = fakeDb((op) => {
+      if (op.table === 'pipelines' && op.kind === 'insert') return [{ id: 'pipe-new' }]
+      if (op.table === 'pipeline_stages' && op.kind === 'select') {
+        return [
+          { id: 'n1', name: 'New', position: 0 },
+          { id: 'n2', name: 'Warm', position: 1 },
+          { id: 'n3', name: 'Hot', position: 2 },
+        ]
+      }
+      if (op.table === 'contacts') return [CONTACT]
+      return []
+    })
+    await createAgentExecutor(ctx(f.db, { profile: CLINIC }))('solicitar_demo', {
+      cuando: 'lunes',
+    })
+    const stages = f.of('pipeline_stages', 'insert')[0].payload as Record<string, unknown>[]
+    expect(stages.map((s) => s.name)).toEqual([
+      'New',
+      'To reactivate',
+      'Warm',
+      'Hot',
+      'Customer',
+      'Cold',
+      'Discarded',
+    ])
+    // …and finds that stage again to file the deal in it.
+    expect(f.of('deals', 'insert')[0].payload).toMatchObject({ stage_id: 'n3' })
+  })
+
+  it('still works on a pipeline whose top stage is called Demo', async () => {
+    const f = fakeDb(withPipeline(null))
+    await createAgentExecutor(ctx(f.db, { profile: CLINIC }))('solicitar_demo', {
+      cuando: 'lunes',
+    })
+    expect(f.of('deals', 'insert')[0].payload).toMatchObject({ stage_id: 's-demo' })
+  })
+
+  it('saves a person without a company', async () => {
+    const f = fakeDb()
+    const result = await createAgentExecutor(ctx(f.db, { profile: CLINIC }))('guardar_lead', {
+      nombre: 'Ana Rojas',
+      interes: 'Limpieza dental',
+    })
+    expect(result).toBe(OWN.leadSaved)
+    expect(f.of('contacts', 'update')[0].payload).toEqual({ name: 'Ana Rojas' })
+    expect(f.of('ai_agent_actions', 'insert')[0].payload).toMatchObject({ tool: 'guardar_lead' })
+  })
+
+  it('simulates with the same scoring and wording', async () => {
+    const log: AgentAction[] = []
+    const sim = createSimExecutor(log, CLINIC)
+    expect(await sim('calificar', { senal_1: true, senal_2: true, senal_3: true, resumen: 'x' })).toBe(
+      OWN.qualifiedHot,
+    )
+    expect(await sim('calificar', HOT)).toBe(OWN.qualified)
+    expect(log.map((a) => a.detail)).toEqual([
+      'Puntaje 85/100. x',
+      'Puntaje 0/100. Distribuidora, 300 pedidos al mes',
+    ])
+  })
+})
+
+describe('an account without a profile', () => {
+  it('behaves the same whether the context says null or says nothing', async () => {
+    const a = fakeDb(withPipeline(null))
+    const b = fakeDb(withPipeline(null))
+    const ra = await createAgentExecutor(ctx(a.db))('calificar', HOT)
+    const rb = await createAgentExecutor(ctx(b.db, { profile: null }))('calificar', HOT)
+    expect(rb).toBe(ra)
+    expect(rb).toBe(TOOL_RESULT.qualifiedHot)
+    expect(b.ops.map((o) => [o.table, o.kind, o.payload])).toEqual(
+      a.ops.map((o) => [o.table, o.kind, o.payload]),
     )
   })
 })

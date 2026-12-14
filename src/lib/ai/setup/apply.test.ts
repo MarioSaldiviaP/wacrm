@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { applyRun, undoRun } from './apply'
 import { memoryDb, type MemoryDb, type Row } from './memory-db'
 import { normalizeProfile } from './profile'
-import type { SetupRunRow } from './runs'
+import { salesProfileOf } from './qualification'
+import { toRunView, type SetupRunRow } from './runs'
 import { SETUP_DOC_PREFIX, SETUP_LIMITS } from './types'
 
 const ACCOUNT = 'acct-1'
@@ -39,6 +40,7 @@ function runRow(id: string, over: Partial<SetupRunRow> = {}): Row {
     script: NEW_SCRIPT,
     applied_script: false,
     previous_script: null,
+    previous_agent_profile: null,
     applied_doc_ids: [],
     applied_at: null,
     usage: {},
@@ -343,5 +345,199 @@ describe('applying a newer run over one already in use', () => {
     expect(run(db, 'run-1').previous_script).toBe(OLD_SCRIPT)
     expect(run(db, 'run-x').status).toBe('applied')
     expect(db.tables.ai_knowledge_documents.some((d) => d.id === 'doc-other')).toBe(true)
+  })
+})
+
+// ------------------------------------------------------------
+// The qualification travels with the script
+// ------------------------------------------------------------
+
+const PROFILE_Q = normalizeProfile({
+  nombre: 'Taller Rápido',
+  resumen: 'Mecánica express en Ñuñoa.',
+  rubro: 'automotriz',
+  vende_a: 'personas',
+  oferta: [{ nombre: 'Cambio de aceite', detalle: 'Con filtro', precio: 'desde $35.000' }],
+  siguiente_paso: 'Agendar una hora en el taller',
+  paso_nombre: 'hora en el taller',
+  senales: [
+    { senal: 'El auto necesita la mantención ahora', puntos: 40 },
+    { senal: 'Está en Ñuñoa o comunas vecinas', puntos: 35 },
+    { senal: 'Puede dejar el auto en la semana', puntos: 25 },
+  ],
+  falta: [],
+})!
+const OWN = salesProfileOf(PROFILE_Q)!
+/** A qualification someone set on the account before any setup ran. */
+const EARLIER = {
+  stepLabel: 'cotización',
+  nextStep: 'Pedir una cotización',
+  sellsTo: 'empresas',
+  signals: [
+    { key: 'senal_1', label: 'Tiene flota', points: 50 },
+    { key: 'senal_2', label: 'Más de 5 autos', points: 30 },
+    { key: 'senal_3', label: 'Decide la compra', points: 20 },
+  ],
+}
+
+const agentProfile = (db: MemoryDb, account = ACCOUNT) =>
+  db.tables.ai_configs.find((r) => r.account_id === account)?.agent_profile
+const withQ = (id: string, over: Partial<SetupRunRow> = {}) =>
+  runRow(id, { profile: PROFILE_Q, ...over } as Partial<SetupRunRow>)
+function setupQ(before: unknown, runs: Row[] = [withQ('run-1')]): MemoryDb {
+  const db = setup(OLD_SCRIPT, runs)
+  db.tables.ai_configs[0].agent_profile = before
+  db.tables.ai_configs[1].agent_profile = EARLIER
+  return db
+}
+
+describe('the qualification travels with the script', () => {
+  it('goes to work with the script, and remembers the built-in one was in use', async () => {
+    const db = setupQ(null)
+    expect((await apply(db, 'run-1')).ok).toBe(true)
+    expect(agentProfile(db)).toEqual(OWN)
+    expect(run(db, 'run-1').previous_agent_profile).toBeNull()
+    // Another account's agent is not touched.
+    expect(agentProfile(db, OTHER)).toEqual(EARLIER)
+  })
+
+  it('is written in the same step as the script, never ahead of it', async () => {
+    const db = setupQ(null)
+    await apply(db, 'run-1')
+    expect(db.log.filter((l) => l === 'update ai_configs')).toHaveLength(1)
+    expect(db.log.indexOf('update ai_setup_runs')).toBeLessThan(db.log.indexOf('update ai_configs'))
+  })
+
+  it('comes back out with the script', async () => {
+    const db = setupQ(null)
+    await apply(db, 'run-1')
+    expect((await undoRun(db.client, ACCOUNT, run(db, 'run-1'))).ok).toBe(true)
+    expect(script(db)).toBe(OLD_SCRIPT)
+    expect(agentProfile(db)).toBeNull()
+    expect(run(db, 'run-1').previous_agent_profile).toBeNull()
+  })
+
+  it('keeps the qualification the account had, and puts it back on undo', async () => {
+    const db = setupQ(EARLIER)
+    await apply(db, 'run-1')
+    expect(agentProfile(db)).toEqual(OWN)
+    expect(run(db, 'run-1').previous_agent_profile).toEqual(EARLIER)
+
+    await undoRun(db.client, ACCOUNT, run(db, 'run-1'))
+    expect(agentProfile(db)).toEqual(EARLIER)
+  })
+
+  it('goes back to the built-in one when the proposal has no signals', async () => {
+    // The script changes hands; another script's signals must not stay.
+    const db = setupQ(EARLIER, [runRow('run-1')])
+    await apply(db, 'run-1')
+    expect(script(db)).toBe(NEW_SCRIPT)
+    expect(agentProfile(db)).toBeNull()
+
+    await undoRun(db.client, ACCOUNT, run(db, 'run-1'))
+    expect(agentProfile(db)).toEqual(EARLIER)
+  })
+
+  it('is left alone when only the documents are applied', async () => {
+    const db = setupQ(EARLIER)
+    await apply(db, 'run-1', { applyScript: false })
+    expect(agentProfile(db)).toEqual(EARLIER)
+    expect(run(db, 'run-1').previous_agent_profile).toBeNull()
+
+    await undoRun(db.client, ACCOUNT, run(db, 'run-1'))
+    expect(agentProfile(db)).toEqual(EARLIER)
+  })
+
+  it('does not change when the script cannot be written', async () => {
+    const db = setupQ(EARLIER)
+    db.failOn = (table, op) => table === 'ai_configs' && op === 'update'
+    expect(await apply(db, 'run-1')).toEqual({ ok: false, reason: 'apply_failed' })
+    expect(agentProfile(db)).toEqual(EARLIER)
+    expect(script(db)).toBe(OLD_SCRIPT)
+  })
+
+  it('keeps one baseline when a newer run takes over', async () => {
+    const SECOND_Q = normalizeProfile({
+      nombre: 'Taller Rápido',
+      resumen: 'Mecánica express.',
+      siguiente_paso: 'Pedir un presupuesto',
+      paso_nombre: 'presupuesto',
+      senales: [
+        { senal: 'Trae el auto esta semana', puntos: 50 },
+        { senal: 'Es el dueño del auto', puntos: 30 },
+        { senal: 'Ya tiene el diagnóstico', puntos: 20 },
+      ],
+      oferta: [{ nombre: 'Frenos' }],
+      falta: [],
+    })!
+    const db = setupQ(EARLIER, [
+      withQ('run-1'),
+      runRow('run-2', {
+        profile: SECOND_Q,
+        script: 'Atiendes el taller, segunda lectura.',
+        created_at: '2026-12-15T10:00:00Z',
+      } as Partial<SetupRunRow>),
+    ])
+    await apply(db, 'run-1')
+    await apply(db, 'run-2')
+
+    expect(agentProfile(db)).toEqual(salesProfileOf(SECOND_Q))
+    // The baseline is what the account had before any setup — not the
+    // first proposal's signals.
+    expect(run(db, 'run-2').previous_agent_profile).toEqual(EARLIER)
+    expect(run(db, 'run-1').previous_agent_profile).toBeNull()
+
+    await undoRun(db.client, ACCOUNT, run(db, 'run-2'))
+    expect(agentProfile(db)).toEqual(EARLIER)
+    expect(script(db)).toBe(OLD_SCRIPT)
+  })
+
+  it('stays with the script in use when a newer run only brings documents', async () => {
+    const db = setupQ(EARLIER, [
+      withQ('run-1'),
+      runRow('run-2', { created_at: '2026-12-15T10:00:00Z' } as Partial<SetupRunRow>),
+    ])
+    await apply(db, 'run-1')
+    await apply(db, 'run-2', { applyScript: false })
+
+    expect(script(db)).toBe(NEW_SCRIPT)
+    expect(agentProfile(db)).toEqual(OWN)
+    expect(run(db, 'run-2').previous_agent_profile).toEqual(EARLIER)
+
+    await undoRun(db.client, ACCOUNT, run(db, 'run-2'))
+    expect(agentProfile(db)).toEqual(EARLIER)
+  })
+
+  it('undoes a run applied before qualifications existed', async () => {
+    // Applied by the previous version: no baseline column was written.
+    const db = setupQ(null, [
+      runRow('run-1', {
+        status: 'applied',
+        applied_script: true,
+        previous_script: OLD_SCRIPT,
+        previous_agent_profile: undefined,
+      } as Partial<SetupRunRow>),
+    ])
+    expect((await undoRun(db.client, ACCOUNT, run(db, 'run-1'))).ok).toBe(true)
+    expect(script(db)).toBe(OLD_SCRIPT)
+    expect(agentProfile(db)).toBeNull()
+  })
+})
+
+describe('what the settings screen is told about the qualification', () => {
+  it('shows the proposal’s qualification, or none', () => {
+    expect(toRunView(withQ('run-1') as unknown as SetupRunRow).qualification).toEqual(OWN)
+    expect(toRunView(runRow('run-1') as unknown as SetupRunRow).qualification).toBeNull()
+    expect(
+      toRunView(runRow('run-1', { profile: null } as Partial<SetupRunRow>) as unknown as SetupRunRow)
+        .qualification,
+    ).toBeNull()
+  })
+
+  it('never sends the earlier qualification to the browser', () => {
+    const view = toRunView(
+      withQ('run-1', { previous_agent_profile: EARLIER } as Partial<SetupRunRow>) as unknown as SetupRunRow,
+    )
+    expect(JSON.stringify(view)).not.toContain('Tiene flota')
   })
 })

@@ -19,9 +19,11 @@ import {
   agentNow,
   buildAgentSystem,
   runAgentTurn,
+  toolProtocolFor,
 } from './run'
 import { AGENT_MAX_TOKENS, AGENT_MAX_TOOL_ROUNDS } from './defaults'
-import { TOOL_RESULT } from './tools'
+import { AGENT_TOOLS, TOOL_RESULT, agentToolsFor } from './tools'
+import type { AgentSalesProfile } from './profile'
 
 const USER: AgentMessage[] = [
   { role: 'user', content: [{ type: 'text', text: 'hola' }] },
@@ -336,5 +338,110 @@ describe('runAgentTurn', () => {
   it('lets a provider failure reach the caller', async () => {
     h.call.mockRejectedValueOnce(new Error('boom'))
     await expect(run()).rejects.toThrow('boom')
+  })
+})
+
+// ------------------------------------------------------------
+// An account with its own sales profile
+// ------------------------------------------------------------
+
+const CLINIC: AgentSalesProfile = {
+  stepLabel: 'hora de evaluación',
+  nextStep: 'Agendar una evaluación inicial',
+  sellsTo: 'personas',
+  signals: [
+    { key: 'senal_1', label: 'Tiene dolor ahora', points: 40 },
+    { key: 'senal_2', label: 'Vive en Temuco', points: 30 },
+    { key: 'senal_3', label: 'Puede venir esta semana', points: 30 },
+  ],
+}
+
+describe('toolProtocolFor', () => {
+  it('is the built-in protocol, word for word, without a profile', () => {
+    expect(toolProtocolFor(null)).toBe(DEFAULT_TOOL_PROTOCOL)
+    expect(toolProtocolFor(undefined)).toBe(DEFAULT_TOOL_PROTOCOL)
+  })
+
+  it('rewrites exactly the three lines that speak of companies and demos', () => {
+    const base = DEFAULT_TOOL_PROTOCOL.split('\n')
+    const own = toolProtocolFor(CLINIC).split('\n')
+    expect(own).toHaveLength(base.length)
+    const changed = base.flatMap((line, i) => (line === own[i] ? [] : [i]))
+    // If the built-in wording is ever edited, the replacements stop
+    // matching and this is where it shows.
+    expect(changed.map((i) => base[i].split(':')[0])).toEqual([
+      '- guardar_lead',
+      '- calificar',
+      '- solicitar_demo',
+    ])
+    expect(changed.map((i) => own[i].split(':')[0])).toEqual([
+      '- guardar_lead',
+      '- calificar',
+      '- solicitar_demo',
+    ])
+  })
+
+  it('names the account step and stops asking a person for a company', () => {
+    const own = toolProtocolFor(CLINIC)
+    expect(own).toContain('acepte el siguiente paso (hora de evaluación)')
+    expect(own).toContain('cuando tengas el nombre de la persona (y su empresa, si la tiene)')
+    expect(own).not.toMatch(/una demo o reunión|algo nuevo de su empresa/)
+  })
+
+  it('keeps asking for the company when the account sells to companies', () => {
+    expect(toolProtocolFor({ ...CLINIC, sellsTo: 'empresas' })).toContain(
+      '- guardar_lead: cuando tengas nombre y empresa,',
+    )
+  })
+})
+
+describe('buildAgentSystem with an account profile', () => {
+  const args = {
+    userPrompt: 'Guion de la clínica',
+    knowledge: [],
+    state: 'Ya registrado en este chat: nada todavía.',
+    timezone: 'America/Santiago',
+    now: new Date('2026-12-14T13:32:00Z'),
+  }
+
+  it('is unchanged when the profile is absent or null', () => {
+    expect(buildAgentSystem({ ...args, profile: null })).toEqual(buildAgentSystem(args))
+  })
+
+  it('appends the account protocol to a script that has no tool rules', () => {
+    const [cached] = buildAgentSystem({ ...args, profile: CLINIC })
+    expect(cached.text).toBe(`Guion de la clínica\n\n${toolProtocolFor(CLINIC)}`)
+  })
+
+  it('leaves a script with its own tool rules alone', () => {
+    const script = 'Usa solicitar_demo cuando pida una visita.'
+    const [cached] = buildAgentSystem({ ...args, userPrompt: script, profile: CLINIC })
+    expect(cached.text).toBe(script)
+  })
+})
+
+describe('runAgentTurn tools', () => {
+  it('sends the built-in tools unless it is given others', async () => {
+    h.call.mockResolvedValue(response([text('hola')], 'end_turn'))
+    await run()
+    expect(callArgs(0).tools).toBe(AGENT_TOOLS)
+  })
+
+  it('sends the account tools on every round of the turn', async () => {
+    const tools = agentToolsFor(CLINIC)
+    h.call
+      .mockResolvedValueOnce(response([toolUse('calificar', { senal_1: true })], 'tool_use'))
+      .mockResolvedValueOnce(response([text('listo')], 'end_turn'))
+    await runAgentTurn({
+      apiKey: 'sk-ant-test',
+      model: 'claude-test',
+      system: SYSTEM,
+      messages: USER,
+      tools,
+      executeTool: async () => 'ok',
+      timeoutMs: 1000,
+    })
+    expect(callArgs(0).tools).toBe(tools)
+    expect(callArgs(1).tools).toBe(tools)
   })
 })

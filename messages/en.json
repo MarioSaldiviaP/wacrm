@@ -2367,7 +2367,7 @@
     },
     "aiSetup": {
       "title": "Automatic setup",
-      "description": "Enter the business's website. The app reads it and proposes the profile, the agent's script and the knowledge base. Nothing changes until you review and apply it.",
+      "description": "Enter the business website. The system reads it and proposes the profile, the agent's script, how to qualify a good customer and the knowledge base. Nothing changes until you review and apply it.",
       "urlLabel": "Business website",
       "urlPlaceholder": "www.yourbusiness.com",
       "extraToggle": "Add information that is not on the site",
@@ -2419,8 +2419,8 @@
       "scriptChars": "{count} characters",
       "docsTitle": "Knowledge base",
       "docsHint": "{count, plural, one {# document built} other {# documents built}} from the profile.",
-      "applyScript": "Replace the agent's script",
-      "applyScriptHint": "The current script is kept: Undo brings it back.",
+      "applyScript": "Replace the agent's script and its qualification",
+      "applyScriptHint": "The current script and qualification are kept: Undo brings them back.",
       "applyDocs": "Add the documents to the knowledge base",
       "apply": "Apply",
       "applying": "Applying…",
@@ -2432,7 +2432,7 @@
       "undo": "Undo",
       "undoing": "Undoing…",
       "undoConfirmTitle": "Undo the automatic setup?",
-      "undoConfirmDesc": "The agent goes back to the script it had before and the documents the setup added are removed. If you edited the script after applying, those changes are lost.",
+      "undoConfirmDesc": "The agent goes back to the script and qualification it had before, and the documents added by setup are removed. Edits made to the script after applying are lost.",
       "cancel": "Cancel",
       "showProposal": "Show the proposal",
       "hideProposal": "Hide the proposal",
@@ -2467,7 +2467,13 @@
         "faq": "FAQ",
         "contact": "Contact",
         "policy": "Shipping and policies"
-      }
+      },
+      "qualifyTitle": "Signs of a good customer",
+      "qualifyHint": "This is how the agent will qualify each person: it adds up the points for what they say in the chat. At 70 or more it proposes the next step and alerts you.",
+      "qualifyPoints": "{points} pts",
+      "qualifyStep": "Next step: {step}",
+      "qualifyNone": "This proposal has no signals of its own: the agent keeps the standard qualification (selling to companies, closing on a demo).",
+      "appliedQualification": "Own qualification"
     },
     "quickReplies": {
       "nameRequired": "Give the quick reply a name.",
@@ -2637,7 +2643,7 @@
     "tabActivity": "Activity",
     "activity": {
       "title": "Agent activity",
-      "description": "What the sales agent did while it talked: demos to confirm, people who asked for someone on the team, and questions it could not answer.",
+      "description": "What the sales agent did while it talked: demos or next steps to confirm, people who asked for someone on the team, and questions it could not answer.",
       "refresh": "Refresh",
       "all": "All",
       "countsWindow": "Counts cover the last {days} days.",
@@ -2654,7 +2660,8 @@
         "calificar": "Qualification",
         "solicitar_demo": "Demo requested",
         "registrar_baja": "Opt-out"
-      }
+      },
+      "nextStepRequested": "Request: {step}"
     }
   },
   "Interactive": {
@@ -2739,7 +2746,10 @@
     "demoTitle": "Demo requested",
     "hotLeadTitle": "Qualified prospect",
     "noReplyNote": "⚠️ The agent could not reply. Answer this chat by hand.",
-    "noReplyTitle": "The agent could not reply"
+    "noReplyTitle": "The agent could not reply",
+    "stageHot": "Hot",
+    "confirmNextStep": "Confirm {step}: {when}",
+    "nextStepTitle": "Request: {step}"
   },
   "Metadata": {
     "description": "Self-hostable CRM template for WhatsApp."

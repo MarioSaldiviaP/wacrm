@@ -1,16 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getT } from '@/lib/i18n/translate'
 import {
-  TOOL_RESULT,
   actionDetail,
   qualifyScore,
   stageForScore,
   str,
+  toolResultsFor,
   type AgentAction,
   type AgentStageKey,
   type AgentToolInput,
   type AgentToolName,
 } from './tools'
+import type { AgentSalesProfile } from './profile'
 
 // ============================================================
 // What each tool does to the CRM.
@@ -51,6 +52,8 @@ export interface AgentExecContext {
   handoffAgentId: string | null
   /** Pipeline to file deals in; null = the default sales pipeline. */
   pipelineId: string | null
+  /** The account's sales profile; absent or null = the built-in one. */
+  profile?: AgentSalesProfile | null
 }
 
 const ALERT_REPEAT_MS = 24 * 60 * 60 * 1000
@@ -62,7 +65,7 @@ const STAGE_ORDER: AgentStageKey[] = ['nuevo', 'tibio', 'demo']
 const STAGE_MATCH: Record<AgentStageKey, RegExp> = {
   nuevo: /nuevo|novo|new|lead|prospect/,
   tibio: /tibio|morno|warm|interes|calific|qualif/,
-  demo: /demo|reuni|meeting|agend/,
+  demo: /demo|reuni|meeting|agend|calient|quente|\bhot\b/,
 }
 
 /**
@@ -81,9 +84,15 @@ function fold(s: string): string {
     .toLowerCase()
 }
 
-/** The names the agent gives its own stages, in the app's language. */
-function seededStageName(key: AgentStageKey): string {
-  return t({ nuevo: 'stageNew', tibio: 'stageWarm', demo: 'stageDemo' }[key])
+/**
+ * The names the agent gives its own stages, in the app's language. The
+ * top stage has two: "Demo" for the built-in profile and "Hot" for an
+ * account whose next step is something else (a visit, a quote, an
+ * appointment).
+ */
+function seededStageNames(key: AgentStageKey): string[] {
+  if (key === 'demo') return [t('stageDemo'), t('stageHot')]
+  return [t(key === 'nuevo' ? 'stageNew' : 'stageWarm')]
 }
 
 export function stageKeyOf(name: string): AgentStageKey | null {
@@ -91,7 +100,7 @@ export function stageKeyOf(name: string): AgentStageKey | null {
   // The stages the agent seeded itself, whatever language they're in —
   // the patterns below only know Spanish, English and Portuguese roots.
   for (const key of STAGE_ORDER) {
-    if (fold(seededStageName(key)).trim() === folded) return key
+    if (seededStageNames(key).some((name) => fold(name).trim() === folded)) return key
   }
   // Highest first, so "Demo agendada" reads as demo, not as a new lead.
   for (const key of [...STAGE_ORDER].reverse()) {
@@ -165,7 +174,7 @@ async function logAction(
     conversation_id: ctx.conversationId,
     contact_id: ctx.contactId,
     tool,
-    detail: actionDetail(tool, input) || null,
+    detail: actionDetail(tool, input, ctx.profile) || null,
     payload: input,
   })
   if (error) console.error('[ai agent] action log insert failed:', error)
@@ -277,7 +286,7 @@ async function resolvePipeline(
     { name: t('stageNew'), color: '#64748b' },
     { name: t('stageReactivate'), color: '#8b5cf6' },
     { name: t('stageWarm'), color: '#f59e0b' },
-    { name: t('stageDemo'), color: '#16a34a' },
+    { name: t(ctx.profile ? 'stageHot' : 'stageDemo'), color: '#16a34a' },
     { name: t('stageCustomer'), color: '#0ea5e9' },
     { name: t('stageCold'), color: '#94a3b8' },
     { name: t('stageDiscarded'), color: '#ef4444' },
@@ -527,12 +536,13 @@ export async function clearUnansweredFlag(ctx: AgentExecContext): Promise<void> 
 
 /** The real executor: every tool writes to the CRM. */
 export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
+  const RESULT = toolResultsFor(ctx.profile)
   return async (name, input) => {
     switch (name) {
       case 'guardar_lead': {
         await logAction(ctx, name, input)
         await saveLead(ctx, input)
-        return TOOL_RESULT.leadSaved
+        return RESULT.leadSaved
       }
       case 'pasar_a_humano': {
         // Read before logging — the row we're about to write would
@@ -550,7 +560,7 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
           .eq('id', ctx.conversationId)
           .eq('account_id', ctx.accountId)
         if (error) console.error('[ai agent] handoff note failed:', error)
-        if (repeated) return TOOL_RESULT.teamAlreadyNotified
+        if (repeated) return RESULT.teamAlreadyNotified
         const contact = await loadContact(ctx)
         await notifyTeam(
           ctx,
@@ -558,15 +568,15 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
           t('handoffTitle'),
           `${contactLabel(contact)}: ${reason || t('noReason')}`,
         )
-        return TOOL_RESULT.teamNotified
+        return RESULT.teamNotified
       }
       case 'marcar_sin_respuesta': {
         await logAction(ctx, name, input)
-        return TOOL_RESULT.unanswered
+        return RESULT.unanswered
       }
       case 'calificar': {
         await logAction(ctx, name, input)
-        const score = qualifyScore(input)
+        const score = qualifyScore(input, ctx.profile)
         const summary = `${t('score', { score })}. ${str(input, 'resumen')}`.trim()
         const { reachedDemo } = await upsertDeal(ctx, {
           stage: stageForScore(score),
@@ -583,7 +593,7 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
             `${contactLabel(contact)}: ${summary}`,
           )
         }
-        return score >= 70 ? TOOL_RESULT.qualifiedHot : TOOL_RESULT.qualified
+        return score >= 70 ? RESULT.qualifiedHot : RESULT.qualified
       }
       case 'solicitar_demo': {
         await logAction(ctx, name, input)
@@ -591,24 +601,26 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
         await upsertDeal(ctx, {
           stage: 'demo',
           summary: str(input, 'resumen') || undefined,
-          next: t('confirmDemo', { when }),
+          next: ctx.profile
+            ? t('confirmNextStep', { step: ctx.profile.stepLabel, when })
+            : t('confirmDemo', { when }),
         })
         const contact = await loadContact(ctx)
         await notifyTeam(
           ctx,
           'ai_agent_demo',
-          t('demoTitle'),
+          ctx.profile ? t('nextStepTitle', { step: ctx.profile.stepLabel }) : t('demoTitle'),
           `${contactLabel(contact)}: ${when}`,
         )
-        return TOOL_RESULT.demoRequested
+        return RESULT.demoRequested
       }
       case 'registrar_baja': {
         await logAction(ctx, name, input)
         await optOut(ctx)
-        return TOOL_RESULT.optedOut
+        return RESULT.optedOut
       }
       default:
-        return TOOL_RESULT.unknown
+        return RESULT.unknown
     }
   }
 }
@@ -619,30 +631,34 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
  * in `log` so the tester can see it — and so the next turn's "already
  * done" state is right.
  */
-export function createSimExecutor(log: AgentAction[]): AgentToolExecutor {
+export function createSimExecutor(
+  log: AgentAction[],
+  profile?: AgentSalesProfile | null,
+): AgentToolExecutor {
+  const RESULT = toolResultsFor(profile)
   return async (name, input) => {
     const repeated =
       name === 'pasar_a_humano' && log.some((a) => a.tool === 'pasar_a_humano')
-    log.push({ tool: name, detail: actionDetail(name, input) })
+    log.push({ tool: name, detail: actionDetail(name, input, profile) })
     switch (name) {
       case 'guardar_lead':
-        return TOOL_RESULT.leadSaved
+        return RESULT.leadSaved
       case 'pasar_a_humano':
         return repeated
-          ? TOOL_RESULT.teamAlreadyNotified
-          : TOOL_RESULT.teamNotified
+          ? RESULT.teamAlreadyNotified
+          : RESULT.teamNotified
       case 'marcar_sin_respuesta':
-        return TOOL_RESULT.unanswered
+        return RESULT.unanswered
       case 'calificar':
-        return qualifyScore(input) >= 70
-          ? TOOL_RESULT.qualifiedHot
-          : TOOL_RESULT.qualified
+        return qualifyScore(input, profile) >= 70
+          ? RESULT.qualifiedHot
+          : RESULT.qualified
       case 'solicitar_demo':
-        return TOOL_RESULT.demoRequested
+        return RESULT.demoRequested
       case 'registrar_baja':
-        return TOOL_RESULT.optedOut
+        return RESULT.optedOut
       default:
-        return TOOL_RESULT.unknown
+        return RESULT.unknown
     }
   }
 }

@@ -88,12 +88,31 @@ things stand between that and the agent:
 | Piece | Where | Undo |
 | --- | --- | --- |
 | Script | `ai_configs.system_prompt` | The previous script is saved on the run before the config changes, and put back |
+| Qualification | `ai_configs.agent_profile`, in the same statement as the script | The previous one (usually none) is saved on the run with the script, and put back with it |
 | Documents | `ai_knowledge_documents` titled `Preconfiguración · …`, chunked (and embedded when the account has an embeddings key) | Removed |
 
 An account has at most one applied run. Applying a newer run takes over
-from the one in use: the baseline stays the script the agent had before
-any setup touched it, and the older run's documents are replaced rather
-than piled on.
+from the one in use: the baseline stays the script and the qualification
+the agent had before any setup touched them, and the older run's
+documents are replaced rather than piled on.
+
+### The qualification
+
+The profile call also proposes how to tell a good customer for this
+business: four to six yes/no signals with points that add up to 100,
+and a short name for the next step ("hora de evaluación", "cotización").
+The review shows them with their weights; from 70 points the agent
+proposes the next step and alerts the team, exactly as with the built-in
+signals. The script writer is given the signals (not the points) so the
+questions it tells the agent to ask are the ones that feed the score.
+
+The script and the qualification are one piece and travel together:
+ticking "Replace the agent's script and its qualification" writes both,
+undo restores both, and applying only the documents touches neither. A
+proposal that came back with fewer than three usable signals — or one
+made before this existed — applies the script with the built-in
+qualification, and the review says so. How the agent uses the profile is
+in [sales-agent.md](./sales-agent.md#an-accounts-own-qualification).
 
 The documents are built from the profile by plain code, not by a third
 model call, so they can't drift from what the owner reviewed. The
@@ -102,11 +121,15 @@ own tool protocol to any script that doesn't.
 
 ## Known limits
 
-- **Qualification is still the built-in one.** The agent's 0–100 score
-  uses six fixed, B2B-flavoured signals. A preconfigured script for,
-  say, a dental clinic works for answering, capturing the lead, booking
-  requests and hand-off, but its score is not tuned to that business.
-  Per-account qualification criteria are the next step.
+- **The signals are reviewed, not edited.** The review shows the
+  proposed signals and their points but has no fields to change them;
+  to get different ones, add a line to the notes ("lo que más importa
+  es…") and read again. The thresholds (40 and 70) are the same for
+  every account.
+- **The signals come from the model's reading of one website.** They
+  have been exercised with simulated model responses, not yet against
+  real conversations: check them in the Playground before turning the
+  agent on.
 - One website per run. Instagram and Facebook profiles sit behind a
   login and can't be read; paste their text instead.
 - The script comes out in the site's language; the section headings
@@ -122,6 +145,7 @@ own tool protocol to any script that doesn't.
 | `src/lib/ai/setup/profile.ts` | Profile prompt, tool schema, normalisation |
 | `src/lib/ai/setup/script.ts` | Script prompt and clean-up |
 | `src/lib/ai/setup/docs.ts` | Profile → knowledge documents |
+| `src/lib/ai/setup/qualification.ts` | Profile → the agent's sales profile |
 | `src/lib/ai/setup/apply.ts` | Apply / undo |
 | `src/app/api/ai/setup/**` | Routes: read, profile, script, apply, undo, discard |
 | `src/components/settings/ai-setup.tsx` | The card |

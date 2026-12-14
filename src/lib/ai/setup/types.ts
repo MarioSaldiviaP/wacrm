@@ -3,6 +3,7 @@
 // is stored on the run, and what the settings screen renders.
 // ============================================================
 
+import type { AgentSalesProfile } from '../agent/profile'
 import type { AiUsage } from '../types'
 import type { ScanPage } from './crawl'
 
@@ -33,6 +34,11 @@ export interface Offering {
   price: string
 }
 
+export interface QualifySignal {
+  label: string
+  points: number
+}
+
 export interface BusinessProfile {
   name: string
   /** What it sells and to whom, in one or two sentences. */
@@ -49,6 +55,12 @@ export interface BusinessProfile {
   differentiators: string[]
   /** The natural next commercial step: "agendar una evaluación". */
   nextStep: string
+  /** The same step as a short noun: "hora de evaluación". Absent on
+   *  proposals made before setup proposed a qualification. */
+  stepLabel?: string
+  /** Yes/no signs of a good customer for this business; the points
+   *  add up to 100. Absent or empty = no qualification proposed. */
+  signals?: QualifySignal[]
   hours: string
   locations: string[]
   /** Where it serves or delivers. */
@@ -95,6 +107,9 @@ export interface SetupRunView {
   profile: BusinessProfile | null
   script: string | null
   docs: KnowledgeDraft[]
+  /** How the agent would qualify with this proposal; null when it
+   *  brought no usable signals (the built-in qualification stays). */
+  qualification: AgentSalesProfile | null
   appliedScript: boolean
   appliedDocs: number
   appliedAt: string | null

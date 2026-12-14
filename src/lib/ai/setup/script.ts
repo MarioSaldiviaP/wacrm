@@ -46,7 +46,7 @@ Los productos o servicios de la ficha en una lista breve, con su precio cuando e
 El siguiente paso de la ficha y cómo proponerlo. El agente nunca confirma una hora, una reserva ni un pedido: dice «lo dejo anotado y el equipo te confirma».
 
 ### Qué necesitas saber de la persona
-De 3 a 5 preguntas propias de este rubro para entender qué necesita y si es buen cliente, una por mensaje, más su nombre.
+Su nombre y las preguntas que permiten saber si se cumplen las «Señales de buen cliente» de la ficha: de 3 a 5, en palabras naturales, una por mensaje, sin que suene a interrogatorio. Si la ficha no trae señales, de 3 a 5 preguntas propias de este rubro.
 
 ### Objeciones frecuentes
 Las objeciones de la ficha, cada una con su respuesta en una o dos frases.
@@ -95,6 +95,11 @@ export function profileToText(p: BusinessProfile): string {
     ),
     bullets('Diferenciadores', p.differentiators),
     line('Siguiente paso', p.nextStep),
+    line('Nombre del siguiente paso', p.stepLabel ?? ''),
+    bullets(
+      'Señales de buen cliente',
+      (p.signals ?? []).map((s) => s.label),
+    ),
     line('Horario', p.hours),
     bullets('Direcciones', p.locations),
     line('Cobertura', p.coverage),

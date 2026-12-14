@@ -2367,7 +2367,7 @@
     },
     "aiSetup": {
       "title": "Preconfiguración automática",
-      "description": "Escribe el sitio web del negocio. El sistema lo lee y te propone el perfil, el guion del agente y la base de conocimiento. Nada cambia hasta que lo revises y lo apliques.",
+      "description": "Escribe el sitio web del negocio. El sistema lo lee y te propone el perfil, el guion del agente, cómo calificar a un buen cliente y la base de conocimiento. Nada cambia hasta que lo revises y lo apliques.",
       "urlLabel": "Sitio web del negocio",
       "urlPlaceholder": "www.tunegocio.cl",
       "extraToggle": "Agregar información que no está en el sitio",
@@ -2419,8 +2419,8 @@
       "scriptChars": "{count} caracteres",
       "docsTitle": "Base de conocimiento",
       "docsHint": "{count, plural, one {# documento armado} other {# documentos armados}} con el perfil.",
-      "applyScript": "Reemplazar el guion del agente",
-      "applyScriptHint": "El guion actual queda guardado: con Deshacer vuelves a él.",
+      "applyScript": "Reemplazar el guion del agente y su calificación",
+      "applyScriptHint": "El guion y la calificación actuales quedan guardados: con Deshacer vuelves a ellos.",
       "applyDocs": "Agregar los documentos a la base de conocimiento",
       "apply": "Aplicar",
       "applying": "Aplicando…",
@@ -2432,7 +2432,7 @@
       "undo": "Deshacer",
       "undoing": "Deshaciendo…",
       "undoConfirmTitle": "¿Deshacer la preconfiguración?",
-      "undoConfirmDesc": "El agente vuelve al guion que tenía antes y se quitan los documentos que agregó la preconfiguración. Si editaste el guion después de aplicar, esos cambios se pierden.",
+      "undoConfirmDesc": "El agente vuelve al guion y a la calificación que tenía antes, y se quitan los documentos que agregó la preconfiguración. Si editaste el guion después de aplicar, esos cambios se pierden.",
       "cancel": "Cancelar",
       "showProposal": "Ver la propuesta",
       "hideProposal": "Ocultar la propuesta",
@@ -2467,7 +2467,13 @@
         "faq": "Preguntas",
         "contact": "Contacto",
         "policy": "Envíos y políticas"
-      }
+      },
+      "qualifyTitle": "Señales de buen cliente",
+      "qualifyHint": "Así calificará el agente a cada persona: suma los puntos de lo que ella misma cuenta en el chat. Con 70 o más propone el siguiente paso y te avisa.",
+      "qualifyPoints": "{points} pts",
+      "qualifyStep": "Siguiente paso: {step}",
+      "qualifyNone": "Esta propuesta no trae señales propias: el agente seguirá con la calificación estándar (venta a empresas, cierre en demo).",
+      "appliedQualification": "Calificación propia"
     },
     "quickReplies": {
       "nameRequired": "Ponle un nombre a la respuesta rápida.",
@@ -2637,7 +2643,7 @@
     "tabActivity": "Actividad",
     "activity": {
       "title": "Actividad del agente",
-      "description": "Lo que hizo el agente de ventas mientras conversaba: demos por confirmar, personas que pidieron hablar con alguien del equipo y preguntas que no supo responder.",
+      "description": "Lo que hizo el agente de ventas mientras conversaba: demos o próximos pasos por confirmar, personas que pidieron hablar con alguien del equipo y preguntas que no supo responder.",
       "refresh": "Actualizar",
       "all": "Todo",
       "countsWindow": "Los conteos cubren los últimos {days} días.",
@@ -2654,7 +2660,8 @@
         "calificar": "Calificación",
         "solicitar_demo": "Demo solicitada",
         "registrar_baja": "Baja"
-      }
+      },
+      "nextStepRequested": "Solicitud de {step}"
     }
   },
   "Interactive": {
@@ -2739,7 +2746,10 @@
     "demoTitle": "Demo solicitada",
     "hotLeadTitle": "Prospecto calificado",
     "noReplyNote": "⚠️ El agente no pudo responder. Contesta este chat a mano.",
-    "noReplyTitle": "El agente no pudo responder"
+    "noReplyTitle": "El agente no pudo responder",
+    "stageHot": "Caliente",
+    "confirmNextStep": "Confirmar {step}: {when}",
+    "nextStepTitle": "Solicitud de {step}"
   },
   "Metadata": {
     "description": "Plantilla de CRM para WhatsApp que puedes alojar tú mismo."

@@ -48,6 +48,8 @@ interface ActionsResponse {
   actions: ActionRow[];
   counts: Partial<Record<AgentToolName, number>>;
   window_days: number;
+  /** The account's own name for its next step; null = a demo. */
+  step_label?: string | null;
 }
 
 export const AGENT_TOOL_ICON: Record<AgentToolName, LucideIcon> = {
@@ -114,6 +116,12 @@ export function AiAgentActivity() {
     void load(filter);
   }, [accountId, filter, load]);
 
+  const stepLabel = data?.step_label?.trim() || null;
+  const toolLabel = (tool: AgentToolName) =>
+    tool === 'solicitar_demo' && stepLabel
+      ? t('nextStepRequested', { step: stepLabel })
+      : t(`tools.${tool}`);
+
   const counts = data?.counts ?? {};
   const total = AGENT_TOOL_NAMES.reduce((sum, k) => sum + (counts[k] ?? 0), 0);
   const actions = data?.actions ?? [];
@@ -155,7 +163,7 @@ export function AiAgentActivity() {
               key={tool}
               active={filter === tool}
               onClick={() => setFilter(tool)}
-              label={t(`tools.${tool}`)}
+              label={toolLabel(tool)}
               count={data ? (counts[tool] ?? 0) : null}
               icon={AGENT_TOOL_ICON[tool]}
             />
@@ -192,7 +200,7 @@ export function AiAgentActivity() {
                   <div className="min-w-0 flex-1">
                     <p className="text-foreground">
                       <span className="font-medium">
-                        {t(`tools.${a.tool}`)}
+                        {toolLabel(a.tool)}
                       </span>
                       <span className="text-muted-foreground"> · {who}</span>
                       {a.contact?.company?.trim() && (

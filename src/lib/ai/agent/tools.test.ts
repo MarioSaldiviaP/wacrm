@@ -2,12 +2,17 @@ import { describe, expect, it } from 'vitest'
 import {
   AGENT_TOOLS,
   AGENT_TOOL_NAMES,
+  QUALIFY_POINTS,
+  TOOL_RESULT,
   actionDetail,
+  agentToolsFor,
   buildAgentState,
   isAgentToolName,
   qualifyScore,
   stageForScore,
+  toolResultsFor,
 } from './tools'
+import type { AgentSalesProfile } from './profile'
 
 describe('agent tool definitions', () => {
   it('defines exactly the tools the names list promises', () => {
@@ -140,5 +145,185 @@ describe('buildAgentState', () => {
     ])
     expect(state).toContain('pidió no recibir más mensajes')
     expect(state).toContain('empresa calificada 1 vez')
+  })
+})
+
+// ------------------------------------------------------------
+// An account with its own sales profile
+// ------------------------------------------------------------
+
+const CLINIC: AgentSalesProfile = {
+  stepLabel: 'hora de evaluación',
+  nextStep: 'Agendar una evaluación inicial',
+  sellsTo: 'personas',
+  signals: [
+    { key: 'senal_1', label: 'Tiene dolor o una urgencia ahora', points: 35 },
+    { key: 'senal_2', label: 'Vive o trabaja en Temuco', points: 25 },
+    { key: 'senal_3', label: 'Puede venir esta semana', points: 25 },
+    { key: 'senal_4', label: 'Decide el tratamiento', points: 15 },
+  ],
+}
+const WHOLESALER: AgentSalesProfile = { ...CLINIC, sellsTo: 'empresas', stepLabel: 'cotización' }
+
+const tool = (profile: AgentSalesProfile | null, name: string) =>
+  agentToolsFor(profile).find((t) => t.name === name)!
+const props = (profile: AgentSalesProfile | null, name: string) =>
+  tool(profile, name).input_schema.properties as Record<string, { type: string; description?: string }>
+
+describe('the built-in profile', () => {
+  it('is the very same tool list, so nothing changes for an account without a profile', () => {
+    expect(agentToolsFor(null)).toBe(AGENT_TOOLS)
+    expect(agentToolsFor(undefined)).toBe(AGENT_TOOLS)
+    expect(toolResultsFor(null)).toBe(TOOL_RESULT)
+  })
+
+  it('scores, describes and summarises exactly as without the argument', () => {
+    const answers = { vende_a_empresas: true, decide: true, senal_1: true, resumen: 'x' }
+    expect(qualifyScore(answers, null)).toBe(qualifyScore(answers))
+    expect(qualifyScore(answers)).toBe(40)
+    expect(actionDetail('calificar', answers, null)).toBe(actionDetail('calificar', answers))
+    const actions = [
+      { tool: 'solicitar_demo' as const, detail: 'jueves' },
+      { tool: 'calificar' as const, detail: 'Puntaje 40/100' },
+    ]
+    expect(buildAgentState(actions, null)).toBe(buildAgentState(actions))
+  })
+
+  it('has points that add up to 100', () => {
+    expect(Object.values(QUALIFY_POINTS).reduce((a, b) => a + b, 0)).toBe(100)
+  })
+})
+
+describe('agentToolsFor an account with its own profile', () => {
+  it('keeps the same six tools, by name and in order', () => {
+    expect(agentToolsFor(CLINIC).map((t) => t.name)).toEqual(AGENT_TOOLS.map((t) => t.name))
+  })
+
+  it('leaves the built-in definitions untouched', () => {
+    const before = JSON.stringify(AGENT_TOOLS)
+    agentToolsFor(CLINIC)
+    agentToolsFor(WHOLESALER)
+    expect(JSON.stringify(AGENT_TOOLS)).toBe(before)
+  })
+
+  it('asks the model for the account signals, as yes/no answers', () => {
+    const p = props(CLINIC, 'calificar')
+    expect(Object.keys(p)).toEqual([
+      'senal_1',
+      'senal_2',
+      'senal_3',
+      'senal_4',
+      'nombre',
+      'empresa',
+      'resumen',
+    ])
+    expect(p.senal_1).toEqual({ type: 'boolean', description: 'Tiene dolor o una urgencia ahora' })
+    expect(tool(CLINIC, 'calificar').input_schema.required).toEqual([
+      'senal_1',
+      'senal_2',
+      'senal_3',
+      'senal_4',
+      'resumen',
+    ])
+    // None of the built-in company questions are left.
+    for (const key of Object.keys(QUALIFY_POINTS)) expect(p).not.toHaveProperty(key)
+  })
+
+  it('never shows the model what a signal is worth', () => {
+    expect(JSON.stringify(agentToolsFor(CLINIC))).not.toMatch(/"points"|35|puntos/)
+  })
+
+  it('does not make a person name a company or an ERP', () => {
+    expect(tool(CLINIC, 'guardar_lead').input_schema.required).toEqual(['nombre'])
+    expect(props(CLINIC, 'guardar_lead')).not.toHaveProperty('erp')
+    expect(props(CLINIC, 'guardar_lead')).toHaveProperty('empresa')
+    expect(tool(CLINIC, 'guardar_lead').description).not.toMatch(/ERP/)
+  })
+
+  it('still asks for the company when the account sells to companies', () => {
+    expect(tool(WHOLESALER, 'guardar_lead').input_schema.required).toEqual(['nombre', 'empresa'])
+  })
+
+  it('names the account’s own next step instead of a demo', () => {
+    const t = tool(CLINIC, 'solicitar_demo')
+    expect(t.description).toContain('hora de evaluación (Agendar una evaluación inicial)')
+    expect(t.description).not.toMatch(/demo/i)
+    // Same fields: the CRM side reads `cuando` whatever the step is.
+    expect(t.input_schema).toBe(AGENT_TOOLS.find((x) => x.name === 'solicitar_demo')!.input_schema)
+  })
+
+  it('does not repeat the step when it has a single name', () => {
+    const t = agentToolsFor({ ...CLINIC, nextStep: CLINIC.stepLabel }).find(
+      (x) => x.name === 'solicitar_demo',
+    )!
+    expect(t.description).toContain('el siguiente paso: hora de evaluación. No agenda')
+  })
+
+  it('leaves the tools that have nothing to do with the profile as they are', () => {
+    for (const name of ['pasar_a_humano', 'marcar_sin_respuesta', 'registrar_baja']) {
+      expect(tool(CLINIC, name)).toBe(AGENT_TOOLS.find((t) => t.name === name))
+    }
+  })
+})
+
+describe('scoring against the account signals', () => {
+  it('adds the account points, and only for an explicit true', () => {
+    expect(qualifyScore({ senal_1: true, senal_3: true }, CLINIC)).toBe(60)
+    expect(qualifyScore({ senal_1: 'true', senal_2: 1, senal_4: true }, CLINIC)).toBe(15)
+    expect(
+      qualifyScore({ senal_1: true, senal_2: true, senal_3: true, senal_4: true }, CLINIC),
+    ).toBe(100)
+  })
+
+  it('ignores the built-in questions and unknown fields', () => {
+    expect(
+      qualifyScore({ vende_a_empresas: true, quiere_ahora: true, senal_9: true }, CLINIC),
+    ).toBe(0)
+  })
+
+  it('never goes over 100, even on a profile whose points do', () => {
+    const heavy = { ...CLINIC, signals: CLINIC.signals.map((s) => ({ ...s, points: 60 })) }
+    expect(qualifyScore({ senal_1: true, senal_2: true, senal_3: true }, heavy)).toBe(100)
+  })
+
+  it('puts the account score in the activity line', () => {
+    expect(
+      actionDetail('calificar', { senal_1: true, senal_2: true, resumen: 'Muela rota' }, CLINIC),
+    ).toBe('Puntaje 60/100. Muela rota')
+  })
+
+  it('reaches the stage for a proposal at the same 70 points', () => {
+    expect(stageForScore(qualifyScore({ senal_1: true, senal_2: true, senal_4: true }, CLINIC))).toBe(
+      'demo',
+    )
+    expect(stageForScore(qualifyScore({ senal_1: true, senal_2: true }, CLINIC))).toBe('tibio')
+  })
+})
+
+describe('what the model is told with an account profile', () => {
+  it('speaks of the next step and of a prospect, not of demos and companies', () => {
+    const state = buildAgentState(
+      [
+        { tool: 'solicitar_demo', detail: 'jueves 10:00' },
+        { tool: 'calificar', detail: 'Puntaje 60/100' },
+      ],
+      CLINIC,
+    )
+    expect(state).toContain(
+      'siguiente paso anotado (hora de evaluación) para jueves 10:00, el equipo confirma la hora',
+    )
+    expect(state).toContain('prospecto calificado 1 vez')
+    expect(state).not.toMatch(/demo|empresa/)
+  })
+
+  it('answers the tools without mentioning a demo', () => {
+    const results = toolResultsFor(CLINIC)
+    expect(Object.keys(results)).toEqual(Object.keys(TOOL_RESULT))
+    expect(Object.values(results).join(' ')).not.toMatch(/demo/i)
+    expect(results.qualifiedHot).toContain('propone el siguiente paso')
+    // Everything that never mentioned a demo is word for word the same.
+    for (const key of Object.keys(TOOL_RESULT) as (keyof typeof TOOL_RESULT)[]) {
+      if (!/demo/i.test(TOOL_RESULT[key])) expect(results[key]).toBe(TOOL_RESULT[key])
+    }
   })
 })

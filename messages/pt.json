@@ -2367,7 +2367,7 @@
     },
     "aiSetup": {
       "title": "Pré-configuração automática",
-      "description": "Digite o site do negócio. O sistema lê e propõe o perfil, o roteiro do agente e a base de conhecimento. Nada muda até você revisar e aplicar.",
+      "description": "Digite o site do negócio. O sistema lê e propõe o perfil, o roteiro do agente, como qualificar um bom cliente e a base de conhecimento. Nada muda até você revisar e aplicar.",
       "urlLabel": "Site do negócio",
       "urlPlaceholder": "www.seunegocio.com.br",
       "extraToggle": "Adicionar informações que não estão no site",
@@ -2419,8 +2419,8 @@
       "scriptChars": "{count} caracteres",
       "docsTitle": "Base de conhecimento",
       "docsHint": "{count, plural, one {# documento montado} other {# documentos montados}} com o perfil.",
-      "applyScript": "Substituir o roteiro do agente",
-      "applyScriptHint": "O roteiro atual fica guardado: com Desfazer você volta a ele.",
+      "applyScript": "Substituir o roteiro do agente e sua qualificação",
+      "applyScriptHint": "O roteiro e a qualificação atuais ficam guardados: com Desfazer você volta a eles.",
       "applyDocs": "Adicionar os documentos à base de conhecimento",
       "apply": "Aplicar",
       "applying": "Aplicando…",
@@ -2432,7 +2432,7 @@
       "undo": "Desfazer",
       "undoing": "Desfazendo…",
       "undoConfirmTitle": "Desfazer a pré-configuração?",
-      "undoConfirmDesc": "O agente volta ao roteiro que tinha antes e os documentos adicionados pela pré-configuração são removidos. Se você editou o roteiro depois de aplicar, essas mudanças se perdem.",
+      "undoConfirmDesc": "O agente volta ao roteiro e à qualificação que tinha antes, e os documentos adicionados pela pré-configuração são removidos. Se você editou o roteiro depois de aplicar, essas mudanças se perdem.",
       "cancel": "Cancelar",
       "showProposal": "Ver a proposta",
       "hideProposal": "Ocultar a proposta",
@@ -2467,7 +2467,13 @@
         "faq": "Perguntas",
         "contact": "Contato",
         "policy": "Envios e políticas"
-      }
+      },
+      "qualifyTitle": "Sinais de bom cliente",
+      "qualifyHint": "É assim que o agente vai qualificar cada pessoa: soma os pontos do que ela mesma conta no chat. Com 70 ou mais propõe o próximo passo e avisa você.",
+      "qualifyPoints": "{points} pts",
+      "qualifyStep": "Próximo passo: {step}",
+      "qualifyNone": "Esta proposta não traz sinais próprios: o agente continua com a qualificação padrão (venda para empresas, fechamento em demo).",
+      "appliedQualification": "Qualificação própria"
     },
     "quickReplies": {
       "nameRequired": "Dê um nome à resposta rápida.",
@@ -2637,7 +2643,7 @@
     "tabActivity": "Atividade",
     "activity": {
       "title": "Atividade do agente",
-      "description": "O que o agente de vendas fez enquanto conversava: demos a confirmar, pessoas que pediram alguém da equipe e perguntas que ele não soube responder.",
+      "description": "O que o agente de vendas fez enquanto conversava: demos ou próximos passos a confirmar, pessoas que pediram alguém da equipe e perguntas que ele não soube responder.",
       "refresh": "Atualizar",
       "all": "Tudo",
       "countsWindow": "As contagens cobrem os últimos {days} dias.",
@@ -2654,7 +2660,8 @@
         "calificar": "Qualificação",
         "solicitar_demo": "Demo solicitada",
         "registrar_baja": "Descadastro"
-      }
+      },
+      "nextStepRequested": "Pedido de {step}"
     }
   },
   "Interactive": {
@@ -2739,7 +2746,10 @@
     "demoTitle": "Demo solicitada",
     "hotLeadTitle": "Prospecto qualificado",
     "noReplyNote": "⚠️ O agente não conseguiu responder. Responda esta conversa manualmente.",
-    "noReplyTitle": "O agente não conseguiu responder"
+    "noReplyTitle": "O agente não conseguiu responder",
+    "stageHot": "Quente",
+    "confirmNextStep": "Confirmar {step}: {when}",
+    "nextStepTitle": "Pedido de {step}"
   },
   "Metadata": {
     "description": "Modelo de CRM para WhatsApp que você pode hospedar por conta própria."

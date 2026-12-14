@@ -26,6 +26,7 @@ import {
 import { createAgentImageLoader } from './media'
 import { buildAgentSystem, runAgentTurn, type AgentTurnResult } from './run'
 import {
+  agentToolsFor,
   buildAgentState,
   isAgentToolName,
   type AgentAction,
@@ -245,13 +246,16 @@ export async function dispatchInboundToSalesAgent(
   )
   // Read once, before the turn: the system prompt must not change
   // between tool rounds (see `runAgentTurn`).
-  const state = buildAgentState(await loadActions(db, conversationId))
+  const profile = config.agentProfile ?? null
+  const state = buildAgentState(await loadActions(db, conversationId), profile)
   const system = buildAgentSystem({
     userPrompt: config.systemPrompt,
     knowledge,
     state,
     timezone: config.agentTimezone || AGENT_DEFAULTS.timezone,
+    profile,
   })
+  const tools = agentToolsFor(profile)
 
   const ctx: AgentExecContext = {
     db,
@@ -261,6 +265,7 @@ export async function dispatchInboundToSalesAgent(
     ownerUserId: args.configOwnerUserId,
     handoffAgentId: config.handoffAgentId,
     pipelineId: config.agentPipelineId ?? null,
+    profile,
   }
 
   const execute = createAgentExecutor(ctx)
@@ -271,6 +276,7 @@ export async function dispatchInboundToSalesAgent(
       model: config.model,
       system,
       messages: transcript,
+      tools,
       timeoutMs: aiRequestTimeoutMs(),
       executeTool: (name, input) => {
         toolsRun++

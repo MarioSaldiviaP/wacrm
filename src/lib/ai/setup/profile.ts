@@ -9,6 +9,7 @@
 // before a single line reaches the agent.
 // ============================================================
 
+import { normalizeSalesProfile, SALES_PROFILE_LIMITS } from '../agent/profile'
 import { AiError, type AiUsage } from '../types'
 import type { PageContacts } from './html'
 import { callStructured, type SetupTool, type StructuredCallArgs } from './model'
@@ -32,6 +33,8 @@ Reglas:
 - «preguntas»: solo preguntas cuya respuesta está en el material, como máximo 8.
 - «objeciones»: de 4 a 6 reparos que un cliente de este rubro suele poner antes de comprar, cada uno con una respuesta breve apoyada en datos de la ficha. Si ningún dato la respalda, la respuesta lleva al siguiente paso sin prometer nada.
 - «siguiente_paso»: la acción comercial natural para este negocio (agendar una hora, pedir una cotización, visitar el local, coordinar una demostración, hacer el pedido).
+- «paso_nombre»: ese mismo paso como sustantivo corto, en minúsculas y sin artículo (hora de evaluación, cotización, visita al local, demostración, pedido).
+- «senales»: de 4 a 6 señales de que una persona es buen cliente para este negocio. Cada una es una afirmación que se responde con sí o no por lo que la persona cuenta en el chat («Necesita el servicio dentro de este mes», «Está dentro de la zona de atención», «Es quien decide la compra»). Propias de este negocio y de su rubro, sin repetirse entre sí y sin depender de datos que nadie daría por chat. Reparte 100 puntos entre ellas según cuánto pesa cada una.
 - «falta»: lo que un vendedor necesita y el material no trae, en frases cortas.
 
 Entrega la ficha llamando a guardar_ficha una sola vez. No escribas nada más.`
@@ -70,6 +73,19 @@ export const PROFILE_TOOL: SetupTool = {
       },
       diferenciadores: list('Por qué elegir este negocio, según el sitio'),
       siguiente_paso: text('La acción comercial natural'),
+      paso_nombre: text('El siguiente paso como sustantivo corto: «hora de evaluación», «cotización»'),
+      senales: {
+        type: 'array',
+        description: 'De 4 a 6 señales de buen cliente; los puntos suman 100',
+        items: {
+          type: 'object',
+          properties: {
+            senal: text('Afirmación de sí o no sobre la persona'),
+            puntos: { type: 'integer', description: 'Cuánto pesa, de 5 a 40' },
+          },
+          required: ['senal', 'puntos'],
+        },
+      },
       horario: text('Horario de atención; vacío si no aparece'),
       direcciones: list('Direcciones o sucursales'),
       cobertura: text('Dónde atiende o despacha'),
@@ -98,7 +114,17 @@ export const PROFILE_TOOL: SetupTool = {
       },
       falta: list('Datos que faltan'),
     },
-    required: ['nombre', 'resumen', 'rubro', 'vende_a', 'oferta', 'siguiente_paso', 'falta'],
+    required: [
+      'nombre',
+      'resumen',
+      'rubro',
+      'vende_a',
+      'oferta',
+      'siguiente_paso',
+      'paso_nombre',
+      'senales',
+      'falta',
+    ],
   },
 }
 
@@ -220,6 +246,11 @@ export function normalizeProfile(
 
   const urls = (items: string[]) => items.filter((u) => /^https?:\/\/[^\s]+$/i.test(u))
 
+  // Same rules the agent applies when it loads them: 3 to 6 distinct
+  // signals, whole points that add up to 100. Fewer than 3 is no
+  // qualification at all — the built-in one stays.
+  const qualification = normalizeSalesProfile({ senales: raw.senales })
+
   return {
     name,
     summary,
@@ -231,6 +262,8 @@ export function normalizeProfile(
     offerings,
     differentiators: cleanList(raw.diferenciadores, 6, 200),
     nextStep: clean(raw.siguiente_paso, 160),
+    stepLabel: clean(raw.paso_nombre, SALES_PROFILE_LIMITS.stepLabelChars),
+    signals: (qualification?.signals ?? []).map(({ label, points }) => ({ label, points })),
     hours: clean(raw.horario, 300),
     locations: cleanList(raw.direcciones, 6, 200),
     coverage: clean(raw.cobertura, 300),

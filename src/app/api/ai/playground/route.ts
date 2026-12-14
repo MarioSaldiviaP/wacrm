@@ -13,6 +13,7 @@ import { chatToAgentMessages } from '@/lib/ai/agent/context'
 import { createSimExecutor } from '@/lib/ai/agent/execute'
 import { buildAgentSystem, runAgentTurn } from '@/lib/ai/agent/run'
 import {
+  agentToolsFor,
   buildAgentState,
   isAgentToolName,
   type AgentAction,
@@ -124,18 +125,21 @@ export async function POST(request: Request) {
     if (config.agentMode && config.provider === 'anthropic') {
       const done = parseActions(body?.actions)
       const taken: AgentAction[] = [...done]
+      const profile = config.agentProfile ?? null
       const result = await runAgentTurn({
         apiKey: config.apiKey,
         model: config.model,
         system: buildAgentSystem({
           userPrompt: config.systemPrompt,
           knowledge,
-          state: buildAgentState(done),
+          state: buildAgentState(done, profile),
           timezone: config.agentTimezone || AGENT_DEFAULTS.timezone,
+          profile,
         }),
         messages: chatToAgentMessages(allMessages.slice(-MAX_AGENT_TURNS)),
+        tools: agentToolsFor(profile),
         timeoutMs: aiRequestTimeoutMs(),
-        executeTool: createSimExecutor(taken),
+        executeTool: createSimExecutor(taken, profile),
       })
       return NextResponse.json({
         reply: result.reply,
@@ -144,6 +148,7 @@ export async function POST(request: Request) {
         silent: result.silent,
         problem: result.problem,
         actions: taken.slice(done.length),
+        step_label: profile?.stepLabel ?? null,
       })
     }
 

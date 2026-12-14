@@ -45,6 +45,7 @@ import {
   type BusinessProfile,
   type SetupRunView,
 } from '@/lib/ai/setup/types';
+import type { AgentSalesProfile } from '@/lib/ai/agent/profile';
 
 type Blocker = 'not_configured' | 'not_anthropic' | 'key_unreadable' | null;
 type Step = 'read' | 'profile' | 'script';
@@ -470,6 +471,11 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
                       <Check className="h-3 w-3 text-primary" /> {t('appliedScript')}
                     </span>
                   )}
+                  {run.appliedScript && run.qualification && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-foreground">
+                      <Check className="h-3 w-3 text-primary" /> {t('appliedQualification')}
+                    </span>
+                  )}
                   {run.appliedDocs > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-foreground">
                       <Check className="h-3 w-3 text-primary" />{' '}
@@ -516,6 +522,8 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
                   )}
 
                   <ProfileView profile={run.profile} />
+
+                  <QualificationView qualification={run.qualification} />
 
                   {run.profile.missing.length > 0 && (
                     <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
@@ -716,6 +724,55 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
         {label}
       </dt>
       <dd className="mt-0.5 break-words text-sm text-foreground">{children}</dd>
+    </div>
+  );
+}
+
+/**
+ * How the agent will tell a good customer from a curious one with this
+ * proposal: the signals it listens for and what each one weighs.
+ */
+function QualificationView({ qualification }: { qualification: AgentSalesProfile | null }) {
+  const t = useTranslations('Settings.aiSetup');
+
+  if (!qualification) {
+    return (
+      <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+        {t('qualifyNone')}
+      </p>
+    );
+  }
+
+  const heaviest = Math.max(...qualification.signals.map((s) => s.points));
+  return (
+    <div className="rounded-md border border-border">
+      <div className="border-b border-border px-3 py-2.5">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {t('qualifyTitle')}
+        </p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{t('qualifyHint')}</p>
+      </div>
+      <ul className="divide-y divide-border/60 px-3">
+        {qualification.signals.map((s) => (
+          <li key={s.key} className="py-2">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="min-w-0 break-words text-sm text-foreground">{s.label}</span>
+              <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">
+                {t('qualifyPoints', { points: s.points })}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1 rounded-full bg-muted" aria-hidden="true">
+              <div
+                className="h-1 rounded-full bg-primary/70"
+                style={{ width: `${Math.round((s.points / heaviest) * 100)}%` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="break-words border-t border-border px-3 py-2 text-sm text-foreground">
+        {t('qualifyStep', { step: qualification.stepLabel })}
+      </p>
     </div>
   );
 }

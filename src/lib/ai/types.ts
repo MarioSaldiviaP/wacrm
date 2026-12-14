@@ -6,6 +6,8 @@
 // whether the account is on OpenAI or Anthropic.
 // ============================================================
 
+import type { AgentSalesProfile } from './agent/profile'
+
 export type AiProvider = 'openai' | 'anthropic' | 'openai_compatible'
 
 /**
@@ -44,6 +46,9 @@ export interface AiConfig {
   agentPipelineId?: string | null
   /** IANA time zone for the date line the model sees. */
   agentTimezone?: string
+  /** How this account qualifies a prospect and names its next step;
+   *  null = the built-in profile (company seller, closes on a demo). */
+  agentProfile?: AgentSalesProfile | null
 }
 
 /** A single conversation turn in the shape both providers accept. */

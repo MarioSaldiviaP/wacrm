@@ -8,6 +8,8 @@
 // language the customer writes in.
 // ============================================================
 
+import type { AgentSalesProfile } from './profile'
+
 export const AGENT_TOOL_NAMES = [
   'guardar_lead',
   'pasar_a_humano',
@@ -27,6 +29,9 @@ export function isAgentToolName(value: unknown): value is AgentToolName {
 }
 
 export type AgentToolInput = Record<string, unknown>
+
+/** null / undefined = the built-in profile (see `./profile`). */
+type Profile = AgentSalesProfile | null | undefined
 
 /** One thing the agent did on a thread (a row of `ai_agent_actions`). */
 export interface AgentAction {
@@ -147,6 +152,75 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   },
 ]
 
+/**
+ * The tools as the model sees them for one account.
+ *
+ * Without a sales profile this is `AGENT_TOOLS` itself — the same
+ * object, so the request (and its prompt cache) is byte-for-byte what
+ * it has always been. With one, three tools change: `calificar` carries
+ * the account's own signals, `guardar_lead` stops asking a person for a
+ * company and an ERP, and `solicitar_demo` names the account's own next
+ * step. Names never change: the CRM side keys on them.
+ */
+export function agentToolsFor(profile: Profile): AgentToolDefinition[] {
+  if (!profile) return AGENT_TOOLS
+  const companies = profile.sellsTo === 'empresas'
+  return AGENT_TOOLS.map((tool): AgentToolDefinition => {
+    switch (tool.name) {
+      case 'guardar_lead':
+        return {
+          name: tool.name,
+          description: companies
+            ? 'Guarda los datos del prospecto cuando ya tienes nombre y empresa (correo si lo dio). Puedes volver a llamarla si agrega o corrige un dato.'
+            : 'Guarda los datos de la persona cuando ya tienes su nombre (empresa y correo si los dio). Puedes volver a llamarla si agrega o corrige un dato.',
+          input_schema: {
+            type: 'object',
+            properties: {
+              nombre: { type: 'string', description: 'Nombre de la persona' },
+              empresa: { type: 'string', description: 'Empresa, si corresponde' },
+              correo: { type: 'string', description: 'Correo electrónico' },
+              interes: { type: 'string', description: 'Qué le interesa, en una línea' },
+            },
+            required: companies ? ['nombre', 'empresa'] : ['nombre'],
+          },
+        }
+      case 'calificar':
+        return {
+          name: tool.name,
+          description:
+            'Anota lo que la persona ya dijo. Uso interno: nunca lo menciones. Marca verdadero solo lo que dijo.',
+          input_schema: {
+            type: 'object',
+            properties: {
+              ...Object.fromEntries(
+                profile.signals.map((s) => [s.key, { type: 'boolean', description: s.label }]),
+              ),
+              nombre: { type: 'string' },
+              empresa: { type: 'string' },
+              resumen: {
+                type: 'string',
+                description: 'Qué necesita, su situación y su objeción principal, en dos líneas',
+              },
+            },
+            required: [...profile.signals.map((s) => s.key), 'resumen'],
+          },
+        }
+      case 'solicitar_demo': {
+        const step =
+          profile.nextStep && profile.nextStep !== profile.stepLabel
+            ? `${profile.stepLabel} (${profile.nextStep})`
+            : profile.stepLabel
+        return {
+          ...tool,
+          description: `Avisa al equipo que la persona pidió o aceptó el siguiente paso: ${step}. No agenda: el equipo confirma la hora.`,
+        }
+      }
+      default:
+        return tool
+    }
+  })
+}
+
 // ------------------------------------------------------------
 // Qualification score
 // ------------------------------------------------------------
@@ -164,13 +238,19 @@ export const QUALIFY_POINTS = {
   quiere_ahora: 15,
 } as const
 
-/** 0–100. Only an explicit `true` counts. */
-export function qualifyScore(input: AgentToolInput): number {
+/**
+ * 0–100. Only an explicit `true` counts. Scored against the account's
+ * own signals when it has a sales profile, the built-in ones otherwise.
+ */
+export function qualifyScore(input: AgentToolInput, profile?: Profile): number {
+  const weights: [string, number][] = profile
+    ? profile.signals.map((s) => [s.key, s.points])
+    : Object.entries(QUALIFY_POINTS)
   let score = 0
-  for (const [key, points] of Object.entries(QUALIFY_POINTS)) {
+  for (const [key, points] of weights) {
     if (input[key] === true) score += points
   }
-  return score
+  return Math.min(100, score)
 }
 
 export type AgentStageKey = 'nuevo' | 'tibio' | 'demo'
@@ -195,7 +275,11 @@ export function str(input: AgentToolInput, key: string): string {
 }
 
 /** The one-line summary stored with an action and shown in Activity. */
-export function actionDetail(tool: AgentToolName, input: AgentToolInput): string {
+export function actionDetail(
+  tool: AgentToolName,
+  input: AgentToolInput,
+  profile?: Profile,
+): string {
   let detail = ''
   switch (tool) {
     case 'guardar_lead':
@@ -215,7 +299,7 @@ export function actionDetail(tool: AgentToolName, input: AgentToolInput): string
       break
     case 'calificar': {
       const resumen = str(input, 'resumen')
-      detail = `Puntaje ${qualifyScore(input)}/100${resumen ? `. ${resumen}` : ''}`
+      detail = `Puntaje ${qualifyScore(input, profile)}/100${resumen ? `. ${resumen}` : ''}`
       break
     }
     case 'registrar_baja':
@@ -233,7 +317,7 @@ export function actionDetail(tool: AgentToolName, input: AgentToolInput): string
  *
  * `actions` must be oldest first.
  */
-export function buildAgentState(actions: AgentAction[]): string {
+export function buildAgentState(actions: AgentAction[], profile?: Profile): string {
   if (actions.length === 0) return 'Ya registrado en este chat: nada todavía.'
 
   const latest: Partial<Record<AgentToolName, string>> = {}
@@ -255,7 +339,9 @@ export function buildAgentState(actions: AgentAction[]): string {
   }
   if (latest.solicitar_demo) {
     parts.push(
-      `demo anotada para ${latest.solicitar_demo}, el equipo confirma la hora`,
+      profile
+        ? `siguiente paso anotado (${profile.stepLabel}) para ${latest.solicitar_demo}, el equipo confirma la hora`
+        : `demo anotada para ${latest.solicitar_demo}, el equipo confirma la hora`,
     )
   }
   if (questions.length) {
@@ -269,7 +355,7 @@ export function buildAgentState(actions: AgentAction[]): string {
   if (latest.registrar_baja) parts.push('pidió no recibir más mensajes')
   if (qualified) {
     parts.push(
-      `empresa calificada ${qualified} ${qualified === 1 ? 'vez' : 'veces'}`,
+      `${profile ? 'prospecto calificado' : 'empresa calificada'} ${qualified} ${qualified === 1 ? 'vez' : 'veces'}`,
     )
   }
   return `Ya registrado en este chat: ${parts.join(' · ')}.`
@@ -296,3 +382,17 @@ export const TOOL_RESULT = {
   failed:
     'No se pudo registrar ahora. No se lo menciones a la persona; sigue la conversación.',
 } as const
+
+/**
+ * The same answers, worded for an account whose next step is not a
+ * demo. The built-in profile gets `TOOL_RESULT` itself.
+ */
+export function toolResultsFor(profile: Profile): Record<keyof typeof TOOL_RESULT, string> {
+  if (!profile) return TOOL_RESULT
+  return {
+    ...TOOL_RESULT,
+    unanswered:
+      'Registrada para el equipo. Sigue la conversación; no ofrezcas el siguiente paso si ya lo ofreciste.',
+    qualifiedHot: 'Anotado. Encaja: si aún no lo hiciste, propone el siguiente paso.',
+  }
+}

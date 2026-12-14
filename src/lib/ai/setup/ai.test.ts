@@ -17,6 +17,8 @@ import {
   SCRIPT_SYSTEM,
 } from './script'
 import { profileToDocs } from './docs'
+import { salesProfileOf } from './qualification'
+import { normalizeSalesProfile } from '../agent/profile'
 import { INDUSTRIES, SETUP_DOC_PREFIX, SETUP_LIMITS, type BusinessProfile } from './types'
 
 const toolAnswer = (name: string, input: Record<string, unknown>): AgentApiResponse => ({
@@ -210,6 +212,115 @@ describe('normalizeProfile', () => {
     expect(normalizeProfile(null)).toBeNull()
     expect(normalizeProfile({})).toBeNull()
     expect(normalizeProfile({ oferta: 'no', nombre: 7 })?.name).toBe('7')
+  })
+})
+
+describe('the qualification inside a profile', () => {
+  const SENALES = [
+    { senal: 'Tiene dolor o una urgencia ahora', puntos: 35 },
+    { senal: 'Vive o trabaja en Temuco o Padre Las Casas', puntos: 25 },
+    { senal: 'Puede venir esta semana', puntos: 25 },
+    { senal: 'Es quien decide el tratamiento', puntos: 15 },
+  ]
+
+  it('asks the model for the signals and a short name for the step', () => {
+    const props = PROFILE_TOOL.input_schema.properties as Record<string, unknown>
+    expect(props).toHaveProperty('senales')
+    expect(props).toHaveProperty('paso_nombre')
+    expect(PROFILE_TOOL.input_schema.required).toEqual(
+      expect.arrayContaining(['senales', 'paso_nombre']),
+    )
+    expect(PROFILE_SYSTEM).toMatch(/«senales»: de 4 a 6 señales/)
+    expect(PROFILE_SYSTEM).toMatch(/Reparte 100 puntos/)
+  })
+
+  it('keeps the signals with their points and the name of the step', () => {
+    const p = normalizeProfile({ ...RAW, paso_nombre: 'Hora de evaluación', senales: SENALES })!
+    expect(p.stepLabel).toBe('Hora de evaluación')
+    expect(p.signals).toEqual([
+      { label: 'Tiene dolor o una urgencia ahora', points: 35 },
+      { label: 'Vive o trabaja en Temuco o Padre Las Casas', points: 25 },
+      { label: 'Puede venir esta semana', points: 25 },
+      { label: 'Es quien decide el tratamiento', points: 15 },
+    ])
+  })
+
+  it('makes the points add up to 100 and drops the junk', () => {
+    const p = normalizeProfile({
+      ...RAW,
+      senales: [
+        { senal: 'A', puntos: 10 },
+        { senal: 'A', puntos: 99 },
+        { senal: '', puntos: 50 },
+        'no es un objeto',
+        { senal: 'B', puntos: 10 },
+        { senal: 'C', puntos: 20 },
+        ...Array.from({ length: 8 }, (_, i) => ({ senal: `Extra ${i}`, puntos: 10 })),
+      ],
+    })!
+    expect(p.signals).toHaveLength(6)
+    expect(p.signals!.map((s) => s.label).slice(0, 3)).toEqual(['A', 'B', 'C'])
+    expect(p.signals!.reduce((a, s) => a + s.points, 0)).toBe(100)
+  })
+
+  it('proposes no qualification with fewer than three signals', () => {
+    expect(normalizeProfile(RAW)!.signals).toEqual([])
+    expect(normalizeProfile({ ...RAW, senales: SENALES.slice(0, 2) })!.signals).toEqual([])
+    expect(normalizeProfile({ ...RAW, senales: 'muchas' })!.signals).toEqual([])
+    expect(normalizeProfile(RAW)!.stepLabel).toBe('')
+  })
+
+  it('becomes the profile the agent runs on', () => {
+    const p = normalizeProfile({ ...RAW, paso_nombre: 'hora de evaluación', senales: SENALES })!
+    expect(salesProfileOf(p)).toEqual({
+      stepLabel: 'hora de evaluación',
+      nextStep: 'Agendar una evaluación inicial',
+      sellsTo: 'personas',
+      signals: [
+        { key: 'senal_1', label: 'Tiene dolor o una urgencia ahora', points: 35 },
+        { key: 'senal_2', label: 'Vive o trabaja en Temuco o Padre Las Casas', points: 25 },
+        { key: 'senal_3', label: 'Puede venir esta semana', points: 25 },
+        { key: 'senal_4', label: 'Es quien decide el tratamiento', points: 15 },
+      ],
+    })
+  })
+
+  it('shows the owner the same points the agent will score with', () => {
+    // Proposed → shown → stored → loaded: four passes, one set of points.
+    const awkward = [
+      { senal: 'A', puntos: 33 },
+      { senal: 'B', puntos: 33 },
+      { senal: 'C', puntos: 33 },
+      { senal: 'D', puntos: 2 },
+    ]
+    const p = normalizeProfile({ ...RAW, senales: awkward })!
+    const shown = salesProfileOf(p)!
+    const loaded = normalizeSalesProfile(JSON.parse(JSON.stringify(shown)))!
+    expect(shown.signals.map((s) => s.points)).toEqual(p.signals!.map((s) => s.points))
+    expect(loaded).toEqual(shown)
+  })
+
+  it('is nothing for a proposal without signals, old ones included', () => {
+    expect(salesProfileOf(null)).toBeNull()
+    expect(salesProfileOf(normalizeProfile(RAW))).toBeNull()
+    // A profile stored before setup proposed signals has neither field.
+    const old: BusinessProfile = { ...normalizeProfile(RAW)! }
+    delete old.signals
+    delete old.stepLabel
+    expect(salesProfileOf(old)).toBeNull()
+    expect(profileToText(old)).not.toMatch(/Señales/)
+  })
+
+  it('hands the script writer the signals, but not what they weigh', () => {
+    const text = profileToText(
+      normalizeProfile({ ...RAW, paso_nombre: 'hora de evaluación', senales: SENALES })!,
+    )
+    expect(text).toContain('Nombre del siguiente paso: hora de evaluación')
+    expect(text).toContain(
+      'Señales de buen cliente:\n- Tiene dolor o una urgencia ahora\n- Vive o trabaja',
+    )
+    expect(text).not.toMatch(/35|puntos/)
+    expect(SCRIPT_SYSTEM).toContain('«Señales de buen cliente»')
   })
 })
 

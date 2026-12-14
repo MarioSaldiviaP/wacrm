@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { AGENT_TOOL_NAMES, isAgentToolName } from '@/lib/ai/agent/tools'
+import { normalizeSalesProfile } from '@/lib/ai/agent/profile'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -79,10 +80,24 @@ export async function GET(request: Request) {
       }),
     )
 
+    // What this account's agent calls its next step, so the list says
+    // "evaluation requested" instead of "demo requested" where there
+    // are no demos. Any member can read the config row; a failure here
+    // only costs the wording.
+    const { data: config } = await supabase
+      .from('ai_configs')
+      .select('agent_profile')
+      .eq('account_id', accountId)
+      .maybeSingle()
+    const stepLabel =
+      normalizeSalesProfile((config as { agent_profile?: unknown } | null)?.agent_profile)
+        ?.stepLabel ?? null
+
     return NextResponse.json({
       actions: (data ?? []) as unknown as ActionRow[],
       counts,
       window_days: COUNT_WINDOW_DAYS,
+      step_label: stepLabel,
     })
   } catch (err) {
     return toErrorResponse(err)

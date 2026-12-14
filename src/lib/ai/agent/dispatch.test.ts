@@ -3,6 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { AiError, type AiConfig } from '../types'
 import { AGENT_BAD_REQUEST, type AgentMessage } from './anthropic'
 import type { AgentTurnResult } from './run'
+import { AGENT_TOOLS } from './tools'
+import type { AgentSalesProfile } from './profile'
 
 const h = vi.hoisted(() => ({
   buildAgentMessages: vi.fn(),
@@ -262,6 +264,52 @@ describe('dispatchInboundToSalesAgent', () => {
         pipelineId: 'pipe-7',
       }),
     )
+  })
+
+  it('runs an account without a profile on the built-in tools and rules', async () => {
+    thread.actions = [{ tool: 'calificar', detail: 'Puntaje 40/100' }]
+    await dispatch()
+    const args = h.runAgentTurn.mock.calls[0][0]
+    expect(args.tools).toBe(AGENT_TOOLS)
+    expect(args.system[0].text).toContain('apenas pida o acepte una demo o reunión')
+    expect(args.system[1].text).toContain('empresa calificada 1 vez')
+    expect(h.createAgentExecutor.mock.calls[0][0].profile).toBeNull()
+  })
+
+  it('runs an account with a profile on its own signals, rules and wording', async () => {
+    const profile: AgentSalesProfile = {
+      stepLabel: 'hora de evaluación',
+      nextStep: 'Agendar una evaluación inicial',
+      sellsTo: 'personas',
+      signals: [
+        { key: 'senal_1', label: 'Tiene dolor ahora', points: 40 },
+        { key: 'senal_2', label: 'Vive en Temuco', points: 30 },
+        { key: 'senal_3', label: 'Puede venir esta semana', points: 30 },
+      ],
+    }
+    thread.actions = [
+      { tool: 'solicitar_demo', detail: 'jueves 10:00' },
+      { tool: 'calificar', detail: 'Puntaje 70/100' },
+    ]
+    await dispatch({ ...CONFIG, agentProfile: profile })
+
+    const args = h.runAgentTurn.mock.calls[0][0]
+    const calificar = args.tools.find((t: { name: string }) => t.name === 'calificar')
+    expect(Object.keys(calificar.input_schema.properties)).toEqual([
+      'senal_1',
+      'senal_2',
+      'senal_3',
+      'nombre',
+      'empresa',
+      'resumen',
+    ])
+    expect(args.system[0].text).toContain('acepte el siguiente paso (hora de evaluación)')
+    expect(args.system[0].text).not.toContain('una demo o reunión')
+    expect(args.system[1].text).toContain(
+      'siguiente paso anotado (hora de evaluación) para jueves 10:00',
+    )
+    expect(args.system[1].text).toContain('prospecto calificado 1 vez')
+    expect(h.createAgentExecutor.mock.calls[0][0].profile).toBe(profile)
   })
 
   describe('stands down before spending a model call when', () => {

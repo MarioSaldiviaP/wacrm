@@ -40,7 +40,11 @@ function readActions(raw: unknown): AgentAction[] {
 export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
   const t = useTranslations('Agents.playground');
   const tTools = useTranslations('Agents.activity.tools');
+  const tActivity = useTranslations('Agents.activity');
   const [turns, setTurns] = useState<Turn[]>([]);
+  // The account's own name for its next step, once the agent has
+  // answered; null = a demo.
+  const [stepLabel, setStepLabel] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -85,6 +89,11 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
         setInput(text);
         return;
       }
+      setStepLabel(
+        typeof data.step_label === 'string' && data.step_label.trim()
+          ? data.step_label.trim()
+          : null,
+      );
       setTurns([
         ...next,
         {
@@ -205,7 +214,9 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
                           <Icon className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-primary" />
                           <span>
                             <span className="font-medium text-foreground">
-                              {tTools(a.tool)}
+                              {a.tool === 'solicitar_demo' && stepLabel
+                                ? tActivity('nextStepRequested', { step: stepLabel })
+                                : tTools(a.tool)}
                             </span>
                             {a.detail && <> · {a.detail}</>}
                           </span>

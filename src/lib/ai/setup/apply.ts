@@ -2,16 +2,21 @@
 // Putting a reviewed proposal to work, and taking it back.
 //
 // The rule that keeps "undo" honest: an account has at most one
-// applied run, and that run holds the baseline — the script the agent
-// had before any setup touched it — plus the ids of every document
-// setup created. Applying a newer run takes those over instead of
-// stacking a second layer on top.
+// applied run, and that run holds the baseline — the script and the
+// qualification the agent had before any setup touched them — plus the
+// ids of every document setup created. Applying a newer run takes
+// those over instead of stacking a second layer on top.
+//
+// The script and the qualification are one piece: the script asks the
+// questions, the qualification scores the answers. They are applied
+// together and undone together.
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadEmbeddingsKey } from '../config'
 import { ingestDocument } from '../knowledge'
 import { profileToDocs } from './docs'
+import { salesProfileOf } from './qualification'
 import { SETUP_RUN_COLUMNS, type SetupRunRow } from './runs'
 import { SETUP_LIMITS } from './types'
 
@@ -79,7 +84,7 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
 
   const { data: config, error: configErr } = await db
     .from('ai_configs')
-    .select('id, system_prompt')
+    .select('id, system_prompt, agent_profile')
     .eq('account_id', accountId)
     .maybeSingle()
   if (configErr) throw configErr
@@ -123,16 +128,25 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
   }
 
   // 2. Record the baseline on the run BEFORE the script changes, so
-  //    the old script is never held only in memory.
+  //    the old script and qualification are never held only in memory.
   const scriptOwned = applyScript || (prior?.applied_script ?? false)
   const baseline = prior?.applied_script
     ? prior.previous_script
     : applyScript
       ? (config?.system_prompt ?? null)
       : null
+  const baselineProfile = prior?.applied_script
+    ? (prior.previous_agent_profile ?? null)
+    : applyScript
+      ? (config?.agent_profile ?? null)
+      : null
   const { error: stageErr } = await db
     .from('ai_setup_runs')
-    .update({ previous_script: baseline, script: script || run.script })
+    .update({
+      previous_script: baseline,
+      previous_agent_profile: baselineProfile,
+      script: script || run.script,
+    })
     .eq('account_id', accountId)
     .eq('id', run.id)
   if (stageErr) {
@@ -141,11 +155,13 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
     return { ok: false, reason: 'apply_failed' }
   }
 
-  // 3. The script.
+  // 3. The script, and with it how the agent qualifies. A proposal
+  //    without usable signals puts the built-in qualification back
+  //    rather than leave another script's signals behind.
   if (applyScript && config) {
     const { error: scriptErr } = await db
       .from('ai_configs')
-      .update({ system_prompt: script })
+      .update({ system_prompt: script, agent_profile: salesProfileOf(run.profile) })
       .eq('account_id', accountId)
     if (scriptErr) {
       console.error('[ai/setup] script update error:', scriptErr)
@@ -165,6 +181,7 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
         status: 'ready',
         applied_script: false,
         previous_script: null,
+        previous_agent_profile: null,
         applied_doc_ids: [],
         applied_at: null,
         applied_by: null,
@@ -201,8 +218,9 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
 export type UndoOutcome = { ok: true; run: SetupRunRow } | { ok: false }
 
 /**
- * Take an applied run back out: the agent gets the script it had
- * before setup (or none), and the documents setup created are removed.
+ * Take an applied run back out: the agent gets the script and the
+ * qualification it had before setup (or none), and the documents setup
+ * created are removed.
  */
 export async function undoRun(
   db: SupabaseClient,
@@ -212,7 +230,10 @@ export async function undoRun(
   if (run.applied_script) {
     const { error } = await db
       .from('ai_configs')
-      .update({ system_prompt: run.previous_script })
+      .update({
+        system_prompt: run.previous_script,
+        agent_profile: run.previous_agent_profile ?? null,
+      })
       .eq('account_id', accountId)
     if (error) {
       console.error('[ai/setup] restore script error:', error)
@@ -227,6 +248,7 @@ export async function undoRun(
       status: 'ready',
       applied_script: false,
       previous_script: null,
+      previous_agent_profile: null,
       applied_doc_ids: [],
       applied_at: null,
       applied_by: null,

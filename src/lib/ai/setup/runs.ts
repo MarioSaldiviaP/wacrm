@@ -8,6 +8,7 @@ import { AiError, type AiConfig } from '../types'
 import type { ScanPage } from './crawl'
 import type { PageContacts } from './html'
 import { profileToDocs } from './docs'
+import { salesProfileOf } from './qualification'
 import type {
   BusinessProfile,
   SetupRunStatus,
@@ -29,6 +30,8 @@ export interface SetupRunRow {
   script: string | null
   applied_script: boolean
   previous_script: string | null
+  /** `ai_configs.agent_profile` as it was before setup replaced it. */
+  previous_agent_profile: unknown
   applied_doc_ids: string[] | null
   applied_at: string | null
   usage: SetupUsage | null
@@ -36,7 +39,7 @@ export interface SetupRunRow {
 }
 
 export const SETUP_RUN_COLUMNS =
-  'id, account_id, source_url, extra_text, status, site_title, pages, contacts, corpus, profile, script, applied_script, previous_script, applied_doc_ids, applied_at, usage, created_at'
+  'id, account_id, source_url, extra_text, status, site_title, pages, contacts, corpus, profile, script, applied_script, previous_script, previous_agent_profile, applied_doc_ids, applied_at, usage, created_at'
 
 /** What the settings screen gets: everything but the raw corpus. */
 export function toRunView(row: SetupRunRow): SetupRunView {
@@ -51,6 +54,7 @@ export function toRunView(row: SetupRunRow): SetupRunView {
     profile: row.profile,
     script: row.script,
     docs: row.profile ? profileToDocs(row.profile) : [],
+    qualification: salesProfileOf(row.profile),
     appliedScript: row.applied_script,
     appliedDocs: row.applied_doc_ids?.length ?? 0,
     appliedAt: row.applied_at,

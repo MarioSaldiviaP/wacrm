@@ -65,6 +65,49 @@ it rewrites.
 Notifications go to the teammate chosen under **Notify**, or to the
 owner and admins when none is chosen.
 
+### An account's own qualification
+
+The table above describes the built-in profile: six signals written for
+a company that sells to other companies and closes on a demo. An
+account can have its own, stored in `ai_configs.agent_profile`:
+
+```json
+{
+  "stepLabel": "hora de evaluación",
+  "nextStep": "Agendar una hora de evaluación inicial",
+  "sellsTo": "personas",
+  "signals": [
+    { "key": "senal_1", "label": "Tiene dolor o una urgencia ahora", "points": 35 },
+    { "key": "senal_2", "label": "Vive o trabaja en Temuco", "points": 25 },
+    { "key": "senal_3", "label": "Puede venir esta semana", "points": 25 },
+    { "key": "senal_4", "label": "Es quien decide el tratamiento", "points": 15 }
+  ]
+}
+```
+
+Three to six yes/no signals whose points add up to 100. With a profile,
+the same six tools — same names, same effects, same thresholds — carry
+the account's wording:
+
+| | Built-in (`agent_profile` is null) | With a profile |
+| --- | --- | --- |
+| `calificar` | Six company questions | The account's signals, as `senal_1`…`senal_6`. The model sees the statements, never the points; the score is still added up in code |
+| `guardar_lead` | Name and company required, ERP asked | Name required; company only when `sellsTo` is `empresas`; no ERP |
+| `solicitar_demo` | "a demo" | The account's step: "Confirm hora de evaluación: …" in the deal, "Request: hora de evaluación" in the alert, Activity and Playground |
+| Top stage of a pipeline the agent creates | Demo | Hot (*Caliente*, *Quente*). Either name is recognised as the top stage in any pipeline |
+
+**No profile means no change**: the tool list is the same object, the
+tool rules are the same string, the scores are the same numbers. Tests
+pin that, because the campaign number runs on it.
+
+The profile is written by [automatic setup](./ai-setup.md), together
+with the script it belongs to; there is no screen to edit it by hand
+yet. It reaches the model as tool descriptions, so it is re-normalised
+on every load (`normalizeSalesProfile`): plain text, capped lengths,
+field names regenerated, points rescaled to 100. Normalising a valid
+profile changes nothing, so the points the owner reviewed are the points
+the agent scores with.
+
 ## When the agent does not answer
 
 - A flow or a message-level automation handled the message.
@@ -124,6 +167,7 @@ Activity.
 src/lib/ai/agent/
   defaults.ts    tunables
   tools.ts       tool definitions, score, "already done" state
+  profile.ts     an account's own signals and next step
   context.ts     the transcript the model reads
   media.ts       loads the customer's photos for the model
   anthropic.ts   Messages API call with tools
@@ -134,6 +178,7 @@ src/lib/ai/auto-reply.ts            branches into the agent
 src/app/api/ai/agent/actions/       Activity tab data
 src/components/agents/ai-agent-activity.tsx
 supabase/migrations/072_ai_sales_agent.sql
+supabase/migrations/075_agent_sales_profile.sql
 ```
 
 One rule in `run.ts` is load-bearing: the system prompt is built once

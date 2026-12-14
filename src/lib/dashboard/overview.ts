@@ -205,6 +205,30 @@ export function compare(
   return { percent, trend, tone: improved ? 'good' : 'bad' }
 }
 
+/**
+ * The pipeline the dashboard opens on: the one with the most open
+ * deals, the first one when none has any. Opening on "the first one"
+ * showed an empty board to anyone whose deals live in a second
+ * pipeline — the sales agent's, for instance, next to the starter one
+ * every account is created with.
+ */
+export function busiestPipelineId(pipeline: OverviewPipeline | null | undefined): string | null {
+  const pipelines = pipeline?.pipelines ?? []
+  if (pipelines.length === 0) return null
+  let best = pipelines[0].id
+  let bestCount = -1
+  for (const p of pipelines) {
+    const open = (pipeline?.stages ?? [])
+      .filter((s) => s.pipelineId === p.id)
+      .reduce((sum, s) => sum + (Number.isFinite(s.dealCount) ? s.dealCount : 0), 0)
+    if (open > bestCount) {
+      best = p.id
+      bestCount = open
+    }
+  }
+  return best
+}
+
 export function ratio(part: number, whole: number): number | null {
   if (!whole) return null
   return part / whole

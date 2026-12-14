@@ -3,6 +3,7 @@ import {
   bucketDate,
   busiestBucket,
   busiestHours,
+  busiestPipelineId,
   compare,
   loadOverview,
   minutesBetween,
@@ -56,6 +57,49 @@ describe('compare', () => {
     expect(compare(4, 4)).toEqual({ percent: 0, trend: 'flat', tone: 'neutral' })
     expect(compare(null, 4)).toEqual({ percent: null, trend: 'flat', tone: 'neutral' })
     expect(compare(4, null, true)).toEqual({ percent: null, trend: 'flat', tone: 'neutral' })
+  })
+})
+
+describe('busiestPipelineId', () => {
+  const stage = (pipelineId: string, dealCount: number) => ({
+    id: `${pipelineId}-${dealCount}-${Math.random()}`,
+    pipelineId,
+    name: 's',
+    color: '#000',
+    dealCount,
+    totalValue: 0,
+  })
+  const pipelines = [
+    { id: 'starter', name: 'Pipeline de ventas' },
+    { id: 'agent', name: 'Ventas WhatsApp' },
+  ]
+
+  it('opens on the pipeline that holds the deals, not on the first one', () => {
+    expect(
+      busiestPipelineId({
+        pipelines,
+        stages: [stage('starter', 0), stage('starter', 0), stage('agent', 2), stage('agent', 41)],
+        stats: [],
+      }),
+    ).toBe('agent')
+  })
+
+  it('keeps the first one when nobody has deals, or on a tie', () => {
+    expect(busiestPipelineId({ pipelines, stages: [stage('starter', 0), stage('agent', 0)], stats: [] })).toBe('starter')
+    expect(busiestPipelineId({ pipelines, stages: [], stats: [] })).toBe('starter')
+    expect(busiestPipelineId({ pipelines, stages: [stage('starter', 3), stage('agent', 3)], stats: [] })).toBe('starter')
+  })
+
+  it('ignores stages of a pipeline that is not listed', () => {
+    expect(
+      busiestPipelineId({ pipelines, stages: [stage('ghost', 99), stage('agent', 1)], stats: [] }),
+    ).toBe('agent')
+  })
+
+  it('is null without pipelines or data', () => {
+    expect(busiestPipelineId({ pipelines: [], stages: [], stats: [] })).toBeNull()
+    expect(busiestPipelineId(null)).toBeNull()
+    expect(busiestPipelineId(undefined)).toBeNull()
   })
 })
 

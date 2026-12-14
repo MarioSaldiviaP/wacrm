@@ -128,6 +128,10 @@ Worker is carried over as it was.
   keeps for itself (migration `076_cron_secret.sql`), so a pg_cron job
   can drive them with nothing pasted into two dashboards.
   `AUTOMATION_CRON_SECRET` keeps working.
+- Fix: the dashboard's Pipeline box opened on the first pipeline, so an
+  account whose deals are in a second one (the sales agent's, next to
+  the starter pipeline) saw "no open deals". It now opens on the one
+  with the most open deals.
 
 ### wsp-1.5.0 — 2026-12-14
 

@@ -35,6 +35,8 @@ import {
   Trash2,
   PlayCircle,
   RotateCcw,
+  CalendarClock,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -164,6 +166,7 @@ export default function BroadcastDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deliveryInFlight, setDeliveryInFlight] = useState(false);
+  const [cancellingSchedule, setCancellingSchedule] = useState(false);
   const [resumingScope, setResumingScope] = useState<
     'pending' | 'failed' | null
   >(null);
@@ -282,6 +285,29 @@ export default function BroadcastDetailPage() {
       );
     } finally {
       setResumingScope(null);
+    }
+  }
+
+  /** Cancel a scheduled broadcast before it starts (wsp-1.9.0). */
+  async function handleCancelSchedule() {
+    setCancellingSchedule(true);
+    try {
+      const res = await fetch(`/api/whatsapp/broadcast/${broadcastId}/cancel`, {
+        method: 'POST',
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          t('toastCancelScheduleFailed', {
+            error: payload?.error || `HTTP ${res.status}`,
+          }),
+        );
+      } else {
+        toast.success(t('toastScheduleCancelled'));
+      }
+      await fetchData();
+    } finally {
+      setCancellingSchedule(false);
     }
   }
 
@@ -418,7 +444,52 @@ export default function BroadcastDetailPage() {
 
       {/* Resume / retry (issue #472). Only rendered when there is
           actually something outstanding. */}
-      {!deliveryInFlight && (pendingCount > 0 || retryableCount > 0) && (
+      {/* Scheduled (wsp-1.9.0): the server sends it at the set time. */}
+      {broadcast.status === 'scheduled' && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-500/30 bg-blue-500/5 p-4"
+          data-scheduled-banner
+        >
+          <div className="flex items-start gap-3 text-sm">
+            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
+            <div>
+              <p className="font-medium text-foreground first-letter:uppercase">
+                {broadcast.scheduled_at
+                  ? t('scheduledFor', {
+                      when: new Intl.DateTimeFormat(undefined, {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }).format(new Date(broadcast.scheduled_at)),
+                    })
+                  : t('scheduledNoTime')}
+              </p>
+              <p className="mt-0.5 text-muted-foreground">
+                {t('scheduledHint', { count: pendingCount })}
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleCancelSchedule}
+            disabled={cancellingSchedule}
+            className="border-border"
+          >
+            {cancellingSchedule ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <X className="h-3.5 w-3.5" />
+            )}
+            {t('cancelSchedule')}
+          </Button>
+        </div>
+      )}
+
+      {broadcast.status !== 'scheduled' &&
+        !deliveryInFlight && (pendingCount > 0 || retryableCount > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
           <div className="text-sm">
             <p className="font-medium text-foreground">

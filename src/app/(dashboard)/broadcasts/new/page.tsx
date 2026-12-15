@@ -37,11 +37,11 @@ export default function NewBroadcastPage() {
   const [headerMediaUrl, setHeaderMediaUrl] = useState('');
   const [name, setName] = useState('');
 
-  async function handleSend() {
+  async function handleSend(scheduledAt?: string) {
     if (!template) return;
 
     try {
-      const { broadcastId, interruption } = await createAndSendBroadcast({
+      const { broadcastId, interruption, scheduledAt: savedFor } = await createAndSendBroadcast({
         name,
         template,
         audience: {
@@ -54,7 +54,21 @@ export default function NewBroadcastPage() {
         },
         variables,
         headerMediaUrl,
+        ...(scheduledAt ? { scheduledAt } : {}),
       });
+      if (savedFor) {
+        toast.success(
+          t('toastScheduled', {
+            when: new Intl.DateTimeFormat(undefined, {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              hour: '2-digit',
+              minute: '2-digit',
+            }).format(new Date(savedFor)),
+          }),
+        );
+      }
       if (interruption === 'lease_lost') toast.warning(t('toastSendTakenOver'));
       if (interruption === 'lease_error') toast.error(t('toastSendInterrupted'));
       router.push(`/broadcasts/${broadcastId}`);

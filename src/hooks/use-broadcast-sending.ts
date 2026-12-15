@@ -1,5 +1,6 @@
 'use client';
 
+import { isValidScheduleTime } from '@/lib/broadcast-schedule-time';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
@@ -52,6 +53,12 @@ interface BroadcastPayload {
    * falls back to the template's stored URL only when this is empty.
    */
   headerMediaUrl?: string;
+  /**
+   * ISO time to send at (wsp-1.9.0). When set, nothing is sent from
+   * this tab: the broadcast and its frozen recipient rows are saved as
+   * 'scheduled' and the server cron delivers them at that time.
+   */
+  scheduledAt?: string;
 }
 
 export type BroadcastSendInterruption = 'lease_lost' | 'lease_error';
@@ -59,6 +66,8 @@ export type BroadcastSendInterruption = 'lease_lost' | 'lease_error';
 export interface BroadcastSendOutcome {
   broadcastId: string;
   interruption: BroadcastSendInterruption | null;
+  /** Set when the broadcast was scheduled instead of sent. */
+  scheduledAt?: string;
 }
 
 interface UseBroadcastSendingReturn {
@@ -313,6 +322,22 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         throw new Error(t('notLinkedToAccount'));
       }
 
+      // A scheduled send is delivered later by the server, which uses the
+      // template's own header media (it has no copy of this tab's
+      // override). Refuse a time that is too close or an override it
+      // could not honour, rather than send something different.
+      const scheduledAt = payload.scheduledAt;
+      if (scheduledAt !== undefined) {
+        if (!isValidScheduleTime(scheduledAt)) {
+          throw new Error(t('scheduleTooSoon'));
+        }
+        const override = payload.headerMediaUrl?.trim();
+        const stored = payload.template.header_media_url?.trim();
+        if (override && override !== stored) {
+          throw new Error(t('scheduleHeaderOverride'));
+        }
+      }
+
       // ── Step 1: Resolve audience contacts ─────────────────────────
       setProgress(5);
       const contacts = await resolveAudience(payload.audience);
@@ -339,7 +364,8 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
             excludeTagIds: payload.audience.excludeTagIds,
             countryCode: payload.audience.countryCode,
           },
-          status: 'sending',
+          status: scheduledAt ? 'scheduled' : 'sending',
+          scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
           total_recipients: contacts.length,
           sent_count: 0,
           delivered_count: 0,
@@ -414,6 +440,16 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
             }),
           );
         }
+      }
+
+      // Scheduled: everything the server needs is saved. Done here.
+      if (scheduledAt) {
+        setProgress(100);
+        return {
+          broadcastId: broadcast.id,
+          interruption: null,
+          scheduledAt: new Date(scheduledAt).toISOString(),
+        };
       }
 
       // ── Step 4: Fetch recipients back (joined contact) ────────────

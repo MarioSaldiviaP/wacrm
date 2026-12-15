@@ -5,7 +5,7 @@ This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 
-Edition version: **wsp-1.8.0** (on wacrm 0.8.0).
+Edition version: **wsp-1.9.0** (on wacrm 0.8.0).
 
 ## What this edition changes
 
@@ -18,6 +18,7 @@ Edition version: **wsp-1.8.0** (on wacrm 0.8.0).
 | Own qualification | Each account's agent can score prospects on its own signals and call its next step by its own name (an evaluation, a quote, a visit) instead of the built-in B2B signals and "demo" | [sales-agent.md](./sales-agent.md#an-accounts-own-qualification) |
 | Sequences | Automations with waits can stop by themselves: when the contact replies, a person takes the chat, a tag or stage says so, the 24-hour window closed or nothing was left unanswered; hold outside sending hours; count a wait from the start of the run. Plus a scheduler that needs no secret copied by hand | [sequences.md](./sequences.md) |
 | Alerts by WhatsApp | The agent's alerts (demo asked, hot prospect, person asked for) can also go to a phone, by WhatsApp, from the business's own line. Off until a number is typed | [sales-agent.md](./sales-agent.md#the-same-alert-on-whatsapp) |
+| Scheduled broadcasts | The broadcast wizard can schedule a campaign for a day and time; the server sends it, with the browser closed. Anyone tagged as excluded or filed as a demo before then is skipped; it can be cancelled until it starts | [broadcast-scheduling.md](./broadcast-scheduling.md) |
 | Demo chats | A chat where the team tries the system out can be filed as a demo: it leaves the pipeline, gets no sequence and no broadcast, and is kept under its own inbox filter, where the agent still answers it | [demo-chats.md](./demo-chats.md) |
 | Templates | Meta's own sample template (`hello_world`) is no longer imported by "Sync from Meta": it cannot be sent to a customer for anything useful and cannot be deleted | `src/lib/whatsapp/meta-sample-template.ts` |
 | Brand | Name, isotype, favicon, sign-in screens | `src/lib/brand.ts`, `src/components/brand/`, `public/brand/` |
@@ -115,6 +116,14 @@ messages do not start a new AI pause; a pause that was running in the
 Worker is carried over as it was.
 
 ## Changelog
+
+### wsp-1.9.0 — 2026-12-15
+
+- Broadcasts can be scheduled. Step 4 of the wizard offers «Enviar ahora» or «Programar» with a date and time; a scheduled campaign is saved with its recipients frozen and the automations cron (every 5 minutes) starts it when due, so it goes out within 5 minutes of the chosen time with no browser open.
+- Starting is a single conditional update (scheduled → sending) plus the Resume delivery lock, so two cron ticks never send it twice.
+- At send time, recipients who since got one of the campaign's excluded tags, or were filed as a demo chat, are skipped and recorded as failed with the reason.
+- A scheduled broadcast shows its time in the list and a banner with «Cancelar programación» on its page (back to draft, recipients removed). The Resume card is hidden while it is scheduled.
+- A scheduled send uses the template's stored header media; overriding it in step 3 is refused for a scheduled send.
 
 ### wsp-1.8.0 — 2026-12-14
 

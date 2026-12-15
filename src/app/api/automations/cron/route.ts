@@ -1,5 +1,8 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { deliverBroadcast, finalizeBroadcastStatus } from '@/lib/whatsapp/broadcast-core'
+import { releaseBroadcastDelivery } from '@/lib/whatsapp/broadcast-resume'
+import { startDueScheduledBroadcasts } from '@/lib/whatsapp/broadcast-schedule'
 import { authorizeCron } from '@/lib/cron/auth'
 import {
   claimPendingExecution,
@@ -8,6 +11,50 @@ import {
   resumePendingExecution,
 } from '@/lib/automations/engine'
 import type { AutomationContext } from '@/lib/automations/engine'
+
+// Scheduled broadcasts are fanned out in after() below; one pass is up
+// to 1 000 sequential sends.
+export const maxDuration = 300
+
+/**
+ * Start the broadcasts whose scheduled time has come (wsp-1.9.0) and
+ * deliver them after the response. Never throws — a broadcast problem
+ * must not stop the automation queue below.
+ */
+async function runScheduledBroadcasts() {
+  try {
+    const admin = supabaseAdmin()
+    const tick = await startDueScheduledBroadcasts(admin)
+    if (tick.started.length > 0) {
+      after(async () => {
+        for (const { broadcastId, plan } of tick.started) {
+          try {
+            await deliverBroadcast(admin, plan)
+          } catch (err) {
+            console.error(
+              '[automations-cron] scheduled broadcast delivery threw:',
+              err instanceof Error ? err.message : err,
+            )
+            await finalizeBroadcastStatus(admin, broadcastId).catch(() => {})
+          } finally {
+            await releaseBroadcastDelivery(admin, broadcastId)
+          }
+        }
+      })
+    }
+    return {
+      started: tick.started.length,
+      failed: tick.failed.length,
+      excluded: tick.excluded,
+    }
+  } catch (err) {
+    console.error(
+      '[automations-cron] scheduled broadcasts failed:',
+      err instanceof Error ? err.message : err,
+    )
+    return { started: 0, failed: 0, excluded: 0, error: true }
+  }
+}
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -32,6 +79,8 @@ export async function GET(request: Request) {
   // Close out wait_for_reply runs whose 24h reply window lapsed. The
   // webhook already refuses to resume them; this just settles their
   // status and explains the outcome on the log.
+  const broadcasts = await runScheduledBroadcasts()
+
   const expired = await expireAwaitingReplies()
   const requeued = await requeueStalledExecutions()
 
@@ -45,7 +94,7 @@ export async function GET(request: Request) {
     .limit(50)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued })
+  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued, broadcasts })
 
   let processed = 0
   for (const row of due) {
@@ -69,5 +118,5 @@ export async function GET(request: Request) {
     processed++
   }
 
-  return NextResponse.json({ processed, expired, requeued })
+  return NextResponse.json({ processed, expired, requeued, broadcasts })
 }

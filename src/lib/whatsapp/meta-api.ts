@@ -128,6 +128,8 @@ export interface VerifyPhoneNumberArgs {
   accessToken: string
 }
 
+const VERIFY_PHONE_TIMEOUT_MS = 15_000
+
 /**
  * Verify a Meta phone number ID by fetching its public metadata
  * (display_phone_number, verified_name, quality_rating).
@@ -139,6 +141,11 @@ export async function verifyPhoneNumber(
   const url = `${META_API_BASE}/${phoneNumberId}?fields=id,display_phone_number,verified_name,quality_rating`
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
+    // Unbounded before this fix: a slow/hanging Meta response here left
+    // the settings page's loading spinner stuck forever, since the GET
+    // /api/whatsapp/config route awaits this with no catch-side timeout
+    // of its own (issue found 16-dic-2026).
+    signal: AbortSignal.timeout(VERIFY_PHONE_TIMEOUT_MS),
   })
   if (!response.ok) {
     await throwMetaError(response, `Meta API error: ${response.status}`)

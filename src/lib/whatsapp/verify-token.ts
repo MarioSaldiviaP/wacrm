@@ -23,3 +23,9 @@ export function resolveVerifyTokenForSave(
   if (trimmed) return encrypt(trimmed);
   return existingEncrypted ?? null;
 }
+
+/** A fresh webhook verify token: URL-safe, 32 characters (wsp-1.9.1). */
+export function newVerifyToken(): string {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return (require('node:crypto') as typeof import('node:crypto')).randomBytes(24).toString('base64url')
+}

@@ -2144,7 +2144,13 @@
       "qrNoNumber": "Meta finished without a phone number. Try again and pick a number.",
       "qrFailed": "The number could not be connected. Try again.",
       "qrSdkBlocked": "Facebook's sign-in script could not load. Turn off your ad blocker for this page, or use the form below.",
-      "qrFootnote": "Uses Meta's official sign-up. Prefer to paste the credentials yourself? Use the form below."
+      "qrFootnote": "Uses Meta's official sign-up. Prefer to paste the credentials yourself? Use the form below.",
+      "webhookVerifyTokenGenerate": "Generate new token",
+      "webhookVerifyTokenCopy": "Copy token",
+      "webhookVerifyTokenCopied": "Token copied. Paste it in Meta, under \"Verify token\".",
+      "webhookVerifyTokenGenerated": "New token saved. Copy it into Meta (Webhook → Verify token) with the callback URL below, then click \"Verify and save\".",
+      "webhookVerifyTokenGeneratedToast": "New token saved.",
+      "webhookVerifyTokenGenerateFailed": "Could not generate the token."
     },
     "sections": {
       "overview": "Overview",

@@ -103,6 +103,28 @@ export function WhatsAppConfig() {
   const [wabaId, setWabaId] = useState('');
   const [accessToken, setAccessToken] = useState('');
   const [verifyToken, setVerifyToken] = useState('');
+  // A token generated on the server (no access token needed), shown
+  // once so it can be pasted into Meta's webhook settings.
+  const [generatedVerifyToken, setGeneratedVerifyToken] = useState('');
+  const [generatingVerifyToken, setGeneratingVerifyToken] = useState(false);
+
+  async function handleGenerateVerifyToken() {
+    setGeneratingVerifyToken(true);
+    try {
+      const res = await fetch('/api/whatsapp/config/verify-token', { method: 'POST' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || typeof body?.verify_token !== 'string') {
+        toast.error(body?.error || t('webhookVerifyTokenGenerateFailed'));
+        return;
+      }
+      setGeneratedVerifyToken(body.verify_token);
+      setVerifyToken(body.verify_token);
+      setVerifyEdited(false);
+      toast.success(t('webhookVerifyTokenGeneratedToast'));
+    } finally {
+      setGeneratingVerifyToken(false);
+    }
+  }
   const [pin, setPin] = useState('');
   const [tokenEdited, setTokenEdited] = useState(false);
   const [verifyEdited, setVerifyEdited] = useState(false);
@@ -830,10 +852,39 @@ export function WhatsAppConfig() {
                 className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
               />
               <p className="text-xs text-muted-foreground">
-                {config?.verify_token && !verifyEdited
-                  ? t('webhookVerifyTokenSaved')
-                  : t('webhookVerifyTokenHint')}
+                {generatedVerifyToken
+                  ? t('webhookVerifyTokenGenerated')
+                  : config?.verify_token && !verifyEdited
+                    ? t('webhookVerifyTokenSaved')
+                    : t('webhookVerifyTokenHint')}
               </p>
+              {config && (
+                <div className="flex flex-wrap gap-2" data-verify-token-actions>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={generatingVerifyToken}
+                    onClick={handleGenerateVerifyToken}
+                  >
+                    {t('webhookVerifyTokenGenerate')}
+                  </Button>
+                  {generatedVerifyToken && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(generatedVerifyToken)
+                          .then(() => toast.success(t('webhookVerifyTokenCopied')))
+                          .catch(() => {});
+                      }}
+                    >
+                      {t('webhookVerifyTokenCopy')}
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">

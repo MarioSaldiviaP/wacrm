@@ -2144,7 +2144,13 @@
       "qrNoNumber": "A Meta terminou sem um número de telefone. Tente de novo e escolha um número.",
       "qrFailed": "Não foi possível conectar o número. Tente de novo.",
       "qrSdkBlocked": "Não foi possível carregar o login do Facebook. Desative o bloqueador de anúncios nesta página ou use o formulário abaixo.",
-      "qrFootnote": "Usa o cadastro oficial da Meta. Prefere colar as credenciais? Use o formulário abaixo."
+      "qrFootnote": "Usa o cadastro oficial da Meta. Prefere colar as credenciais? Use o formulário abaixo.",
+      "webhookVerifyTokenGenerate": "Gerar novo token",
+      "webhookVerifyTokenCopy": "Copiar token",
+      "webhookVerifyTokenCopied": "Token copiado. Cole na Meta, em \"Token de verificação\".",
+      "webhookVerifyTokenGenerated": "Novo token salvo. Copie para a Meta (Webhook → Token de verificação) com a URL de callback abaixo e clique em \"Verificar e salvar\".",
+      "webhookVerifyTokenGeneratedToast": "Novo token salvo.",
+      "webhookVerifyTokenGenerateFailed": "Não foi possível gerar o token."
     },
     "sections": {
       "overview": "Visão geral",

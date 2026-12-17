@@ -62,6 +62,13 @@ interface DispatchArgs {
  * reacting to a customer message that just landed — so no separate
  * window check is needed.
  */
+/** True for an automation that carries sequence stop rules. */
+export function isSequenceAutomation(triggerConfig: unknown): boolean {
+  if (!triggerConfig || typeof triggerConfig !== 'object') return false
+  const rules = (triggerConfig as { rules?: unknown }).rules
+  return Boolean(rules) && typeof rules === 'object'
+}
+
 export async function dispatchInboundToAiReply(
   args: DispatchArgs,
 ): Promise<void> {
@@ -90,14 +97,23 @@ export async function dispatchInboundToAiReply(
     // avoid double-texting the customer. (Relationship triggers like
     // `first_inbound_message` don't count — they're not per-message
     // auto-responders.)
-    const { data: autoResponders } = await db
+    //
+    // A sequence (an automation carrying stop rules in
+    // `trigger_config.rules`) is a follow-up that waits hours before it
+    // writes and stops when the contact replies — it never answers the
+    // message in front of us, so it must not silence the agent
+    // (wsp-1.9.2: the "Seguimiento" sequence did exactly that).
+    const { data: activeAutomations } = await db
       .from('automations')
-      .select('id')
+      .select('id, trigger_config')
       .eq('account_id', accountId)
       .eq('is_active', true)
       .in('trigger_type', ['new_message_received', 'keyword_match'])
-      .limit(1)
-    if (autoResponders && autoResponders.length > 0) return
+      .limit(50)
+    const autoResponders = (activeAutomations ?? []).filter(
+      (a: { trigger_config?: unknown }) => !isSequenceAutomation(a.trigger_config),
+    )
+    if (autoResponders.length > 0) return
 
     // Sales-agent mode replaces the answer-once-then-hand-off bot below
     // with an agent that keeps the conversation going and acts on the

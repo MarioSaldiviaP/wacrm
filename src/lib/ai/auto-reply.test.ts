@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   dispatchInboundToSalesAgent: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
-    autoResponders: [] as { id: string }[],
+    autoResponders: [] as { id: string; trigger_config?: unknown }[],
     claim: true as boolean,
     updatePayload: null as Record<string, unknown> | null,
     updates: [] as { payload: Record<string, unknown>; isNull: string[] }[],
@@ -185,6 +185,25 @@ describe('dispatchInboundToAiReply — sales-agent mode', () => {
       accessToken: 'tok',
       messageId: 'wamid.inbound-1',
     })
+  })
+
+  it('does not yield to a sequence (follow-up with stop rules)', async () => {
+    h.loadAiConfig.mockResolvedValue(agentConfig())
+    h.state.autoResponders = [
+      { id: 'seq-1', trigger_config: { rules: { stopOnContactReply: true } } },
+    ]
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.dispatchInboundToSalesAgent).toHaveBeenCalledTimes(1)
+  })
+
+  it('still yields when a real auto-responder sits next to a sequence', async () => {
+    h.loadAiConfig.mockResolvedValue(agentConfig())
+    h.state.autoResponders = [
+      { id: 'seq-1', trigger_config: { rules: {} } },
+      { id: 'auto-1', trigger_config: {} },
+    ]
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.dispatchInboundToSalesAgent).not.toHaveBeenCalled()
   })
 
   it('still yields to a deterministic auto-responder', async () => {

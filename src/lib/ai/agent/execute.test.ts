@@ -754,8 +754,20 @@ describe('flagUnanswered / clearUnansweredFlag', () => {
     await clearUnansweredFlag(ctx(f.db))
     const op = f.of('conversations', 'update')[0]
     expect(op.payload).toEqual({ ai_handoff_summary: null })
-    expect(op.filters.ai_handoff_summary).toBe(
+    expect(op.filters.ai_handoff_summary).toEqual([
       '⚠️ The agent could not reply. Answer this chat by hand.',
+      '⚠️ 24-hour window closed: use a template. The agent did not reply.',
+    ])
+  })
+
+  it('says when the 24-hour window is closed', async () => {
+    const f = fakeDb(withPipeline(null))
+    await flagUnanswered(ctx(f.db), 'window_closed')
+    expect(f.of('conversations', 'update')[0].payload).toEqual({
+      ai_handoff_summary: '⚠️ 24-hour window closed: use a template. The agent did not reply.',
+    })
+    expect(f.of('notifications', 'insert')[0].payload).toContainEqual(
+      expect.objectContaining({ title: '24-hour window closed: use a template' }),
     )
   })
 })

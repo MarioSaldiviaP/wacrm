@@ -2862,6 +2862,8 @@
     "hotLeadTitle": "자격을 충족한 잠재 고객",
     "noReplyNote": "⚠️ 에이전트가 답하지 못했습니다. 이 채팅에 직접 답해 주세요.",
     "noReplyTitle": "에이전트가 답하지 못했습니다",
+    "windowClosedNote": "⚠️ 24시간 창이 닫혔습니다: 템플릿을 사용하세요. 에이전트가 답하지 않았습니다.",
+    "windowClosedTitle": "24시간 창이 닫혔습니다: 템플릿을 사용하세요",
     "stageHot": "유망",
     "confirmNextStep": "{step} 확정: {when}",
     "nextStepTitle": "{step} 요청",

@@ -2862,6 +2862,8 @@
     "hotLeadTitle": "Prospecto qualificado",
     "noReplyNote": "⚠️ O agente não conseguiu responder. Responda esta conversa manualmente.",
     "noReplyTitle": "O agente não conseguiu responder",
+    "windowClosedNote": "⚠️ Janela de 24 h fechada: usar modelo. O agente não respondeu.",
+    "windowClosedTitle": "Janela de 24 h fechada: usar modelo",
     "stageHot": "Quente",
     "confirmNextStep": "Confirmar {step}: {when}",
     "nextStepTitle": "Pedido de {step}",

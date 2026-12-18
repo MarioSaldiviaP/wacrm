@@ -534,9 +534,17 @@ async function optOut(ctx: AgentExecContext) {
  * reply came back cut off) and the customer is waiting. Leave a note on
  * the thread and alert the team once — not on every message while the
  * cause, say an expired key, persists.
+ *
+ * `window_closed`: the message reached us after WhatsApp's 24-hour
+ * service window shut (a webhook delayed by an outage). Free text would
+ * be refused by Meta, so a person has to open with a template.
  */
-export async function flagUnanswered(ctx: AgentExecContext): Promise<void> {
-  const note = t('noReplyNote')
+export async function flagUnanswered(
+  ctx: AgentExecContext,
+  reason: 'failed' | 'window_closed' = 'failed',
+): Promise<void> {
+  const closed = reason === 'window_closed'
+  const note = t(closed ? 'windowClosedNote' : 'noReplyNote')
   const { data } = await ctx.db
     .from('conversations')
     .select('ai_handoff_summary')
@@ -553,7 +561,7 @@ export async function flagUnanswered(ctx: AgentExecContext): Promise<void> {
   await notifyTeam(
     ctx,
     'ai_agent_handoff',
-    t('noReplyTitle'),
+    t(closed ? 'windowClosedTitle' : 'noReplyTitle'),
     contactLabel(contact),
     contact,
   )
@@ -566,7 +574,7 @@ export async function clearUnansweredFlag(ctx: AgentExecContext): Promise<void> 
     .update({ ai_handoff_summary: null })
     .eq('id', ctx.conversationId)
     .eq('account_id', ctx.accountId)
-    .eq('ai_handoff_summary', t('noReplyNote'))
+    .in('ai_handoff_summary', [t('noReplyNote'), t('windowClosedNote')])
   if (error) console.error('[ai agent] clearing no-reply note failed:', error)
 }
 

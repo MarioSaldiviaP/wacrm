@@ -2862,6 +2862,8 @@
     "hotLeadTitle": "Prospecto calificado",
     "noReplyNote": "⚠️ El agente no pudo responder. Contesta este chat a mano.",
     "noReplyTitle": "El agente no pudo responder",
+    "windowClosedNote": "⚠️ Ventana de 24 h cerrada: usar plantilla. El agente no respondió.",
+    "windowClosedTitle": "Ventana de 24 h cerrada: usar plantilla",
     "stageHot": "Caliente",
     "confirmNextStep": "Confirmar {step}: {when}",
     "nextStepTitle": "Solicitud de {step}",

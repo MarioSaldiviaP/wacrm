@@ -47,6 +47,7 @@ import {
   dispatchInboundToSalesAgent,
   isAutomatedSender,
   isHumanPauseActive,
+  isServiceWindowOpen,
 } from './dispatch'
 
 // ------------------------------------------------------------
@@ -60,6 +61,7 @@ interface Thread {
     message_id: string | null
     content_type: string
     content_text: string | null
+    created_at: string
   } | null
   gate: {
     assigned_agent_id: string | null
@@ -174,6 +176,7 @@ beforeEach(() => {
       message_id: 'wamid.1',
       content_type: 'text',
       content_text: 'hola',
+      created_at: new Date().toISOString(),
     },
     gate: {
       assigned_agent_id: null,
@@ -227,7 +230,28 @@ describe('isHumanPauseActive', () => {
   })
 })
 
+describe('isServiceWindowOpen', () => {
+  const now = Date.parse('2026-12-17T18:00:00Z')
+  it('is open for 24 hours after the customer wrote, by their timestamp', () => {
+    expect(isServiceWindowOpen('2026-12-16T18:00:01Z', now)).toBe(true)
+    expect(isServiceWindowOpen('2026-12-16T18:00:00Z', now)).toBe(false)
+    expect(isServiceWindowOpen(null, now)).toBe(false)
+  })
+})
+
 describe('dispatchInboundToSalesAgent', () => {
+  // The 16-Dec case: a button tap processed ~30 h late after an outage.
+  it('does not send free text once the 24 hours are over, and flags the chat', async () => {
+    thread.latest!.created_at = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString()
+    await dispatch()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.runAgentTurn).not.toHaveBeenCalled()
+    expect(h.flagUnanswered).toHaveBeenCalledWith(
+      expect.objectContaining({ conversationId: 'conv-1' }),
+      'window_closed',
+    )
+  })
+
   it('waits, answers and sends on the happy path', async () => {
     await dispatch()
 

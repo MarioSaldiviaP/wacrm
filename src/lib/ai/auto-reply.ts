@@ -58,9 +58,9 @@ interface DispatchArgs {
  *   - the per-conversation reply cap is reached
  *   - there's nothing to reply to
  *
- * The 24h WhatsApp session window is inherently open here — we're
- * reacting to a customer message that just landed — so no separate
- * window check is needed.
+ * The 24h WhatsApp session window is usually open here, but not always:
+ * a webhook delayed by an outage can land after it shut. The sales agent
+ * checks it (`isServiceWindowOpen`); the plain bot below does not yet.
  */
 /** True for an automation that carries sequence stop rules. */
 export function isSequenceAutomation(triggerConfig: unknown): boolean {

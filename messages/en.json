@@ -2862,6 +2862,8 @@
     "hotLeadTitle": "Qualified prospect",
     "noReplyNote": "⚠️ The agent could not reply. Answer this chat by hand.",
     "noReplyTitle": "The agent could not reply",
+    "windowClosedNote": "⚠️ 24-hour window closed: use a template. The agent did not reply.",
+    "windowClosedTitle": "24-hour window closed: use a template",
     "stageHot": "Hot",
     "confirmNextStep": "Confirm {step}: {when}",
     "nextStepTitle": "Request: {step}",

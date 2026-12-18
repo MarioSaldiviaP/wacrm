@@ -25,6 +25,7 @@ import {
 } from './execute'
 import { isTeamAlertPhone } from './team-alert'
 import { isDemoContact } from '@/lib/contacts/demo-chat'
+import { SERVICE_WINDOW_MS } from '@/lib/automations/sequence-rules'
 import { createAgentImageLoader } from './media'
 import { buildAgentSystem, runAgentTurn, type AgentTurnResult } from './run'
 import {
@@ -100,6 +101,20 @@ export function isHumanPauseActive(
   return Number.isFinite(until) && until > now
 }
 
+/**
+ * WhatsApp's 24-hour service window, timed from when the customer wrote
+ * (Meta's timestamp, kept as the message's `created_at`) — not from when
+ * we got round to processing it. A webhook delayed by an outage can
+ * arrive with the window already shut.
+ */
+export function isServiceWindowOpen(
+  customerWroteAt: string | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  const at = Date.parse(customerWroteAt ?? '')
+  return Number.isFinite(at) && now - at < SERVICE_WINDOW_MS
+}
+
 /** The provider turned the request itself down (not auth, not load). */
 function isBadRequest(err: unknown): boolean {
   return err instanceof AiError && err.code === AGENT_BAD_REQUEST
@@ -123,6 +138,7 @@ interface LatestMessage {
   message_id: string | null
   content_type: string | null
   content_text: string | null
+  created_at: string
 }
 
 /** The newest message on the thread, whoever sent it. */
@@ -132,7 +148,7 @@ async function latestMessage(
 ): Promise<LatestMessage | null> {
   const { data, error } = await db
     .from('messages')
-    .select('sender_type, message_id, content_type, content_text')
+    .select('sender_type, message_id, content_type, content_text, created_at')
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: false })
     .limit(1)
@@ -221,6 +237,37 @@ export async function dispatchInboundToSalesAgent(
     return
   }
 
+  // A chat filed as a demo is the team trying the system: the agent
+  // answers it like any other, but it stays out of the pipeline. If the
+  // tags can't be read, treat it as a normal chat rather than drop work.
+  let demoChat = false
+  try {
+    demoChat = await isDemoContact(db, accountId, contactId)
+  } catch (err) {
+    console.error('[ai agent] could not tell whether this is a demo chat:', err)
+  }
+
+  const ctx: AgentExecContext = {
+    db,
+    accountId,
+    conversationId,
+    contactId,
+    ownerUserId: args.configOwnerUserId,
+    handoffAgentId: config.handoffAgentId,
+    alertPhone: config.agentAlertPhone ?? null,
+    demoChat,
+    pipelineId: config.agentPipelineId ?? null,
+    profile: config.agentProfile ?? null,
+  }
+
+  // Meta refuses free text once the 24 hours are over ("Re-engagement
+  // message"): the reply would be lost and nobody would know. Leave the
+  // chat flagged for a person to open it with a template instead.
+  if (!isServiceWindowOpen(newest.created_at)) {
+    await flagUnanswered(ctx, 'window_closed').catch(() => {})
+    return
+  }
+
   if ((await repliesInLastDay(db, conversationId)) >= AGENT_MAX_REPLIES_PER_DAY) {
     console.warn(
       `[ai agent] conversation ${conversationId} reached the daily reply cap — standing down.`,
@@ -265,29 +312,6 @@ export async function dispatchInboundToSalesAgent(
     profile,
   })
   const tools = agentToolsFor(profile)
-
-  // A chat filed as a demo is the team trying the system: the agent
-  // answers it like any other, but it stays out of the pipeline. If the
-  // tags can't be read, treat it as a normal chat rather than drop work.
-  let demoChat = false
-  try {
-    demoChat = await isDemoContact(db, accountId, contactId)
-  } catch (err) {
-    console.error('[ai agent] could not tell whether this is a demo chat:', err)
-  }
-
-  const ctx: AgentExecContext = {
-    db,
-    accountId,
-    conversationId,
-    contactId,
-    ownerUserId: args.configOwnerUserId,
-    handoffAgentId: config.handoffAgentId,
-    alertPhone: config.agentAlertPhone ?? null,
-    demoChat,
-    pipelineId: config.agentPipelineId ?? null,
-    profile,
-  }
 
   const execute = createAgentExecutor(ctx)
   let toolsRun = 0

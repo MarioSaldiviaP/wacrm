@@ -20,15 +20,18 @@ import {
 } from '@/lib/dashboard/overview'
 import { derivePresence } from '@/lib/presence'
 
+import { CallsStrip } from '@/components/calls/calls-strip'
 import { ActivityFeed } from '@/components/dashboard/activity-feed'
 import { AttentionRow } from '@/components/dashboard/attention-row'
 import { CampaignsCard } from '@/components/dashboard/campaigns-card'
+import { EngineCard } from '@/components/dashboard/engine-card'
 import { KpiRow } from '@/components/dashboard/kpi-row'
 import { MessageVolumeCard } from '@/components/dashboard/message-volume-card'
 import { OverviewHeader } from '@/components/dashboard/overview-header'
 import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
+import { SpendCard } from '@/components/dashboard/spend-card'
 import { TeamCard } from '@/components/dashboard/team-card'
 
 const POLL_MS = 60_000
@@ -155,8 +158,11 @@ function DashboardPageInner() {
         <SetupChecklist setup={data.setup} />
       ) : (
         <>
+          <EngineCard />
           <AttentionRow data={data} now={now} onlineCount={onlineCount} />
           <KpiRow data={data} currency={defaultCurrency} />
+          <CallsStrip days={range} />
+          <SpendCard />
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <MessageVolumeCard data={data} />

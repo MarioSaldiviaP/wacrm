@@ -15,6 +15,8 @@ const h = vi.hoisted(() => ({
   retrieveKnowledge: vi.fn(),
   logAiUsage: vi.fn(),
   engineSendText: vi.fn(),
+  applyPendingMessageStatuses: vi.fn(),
+  alertFailedAgentReply: vi.fn(),
   checkRateLimit: vi.fn(),
 }))
 
@@ -38,6 +40,10 @@ vi.mock('./media', async (importOriginal) => ({
 vi.mock('../knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('../usage', () => ({ logAiUsage: h.logAiUsage }))
 vi.mock('@/lib/flows/meta-send', () => ({ engineSendText: h.engineSendText }))
+vi.mock('./delivery-failure', () => ({ alertFailedAgentReply: h.alertFailedAgentReply }))
+vi.mock('@/lib/whatsapp/message-status-sync', () => ({
+  applyPendingMessageStatuses: h.applyPendingMessageStatuses,
+}))
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: h.checkRateLimit,
   RATE_LIMITS: { aiAutoReplyAccount: { limit: 30, windowMs: 60_000 } },
@@ -198,6 +204,7 @@ beforeEach(() => {
   h.clearUnansweredFlag.mockResolvedValue(undefined)
   h.retrieveKnowledge.mockResolvedValue([])
   h.engineSendText.mockResolvedValue({ whatsapp_message_id: 'out-1' })
+  h.applyPendingMessageStatuses.mockResolvedValue([])
   h.checkRateLimit.mockReturnValue({ success: true })
 })
 
@@ -285,7 +292,7 @@ describe('dispatchInboundToSalesAgent', () => {
     ]
     await dispatch()
     const { system } = h.runAgentTurn.mock.calls[0][0]
-    expect(system[1].text).toContain('demo anotada para jueves en la tarde')
+    expect(system[1].text).toContain('reunión anotada para jueves en la tarde')
     expect(system[1].text).not.toContain('ignored')
   })
 
@@ -447,6 +454,7 @@ describe('dispatchInboundToSalesAgent', () => {
       thread.repliesToday = 60
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       await dispatch()
+      expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
       expectQuiet()
       warn.mockRestore()
     })
@@ -455,6 +463,7 @@ describe('dispatchInboundToSalesAgent', () => {
       h.checkRateLimit.mockReturnValue({ success: false })
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       await dispatch()
+      expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
       expectQuiet()
       warn.mockRestore()
     })
@@ -602,6 +611,24 @@ describe('dispatchInboundToSalesAgent', () => {
     )
   })
 
+  it('tells the team when WhatsApp refuses the reply', async () => {
+    h.engineSendText.mockRejectedValue(new Error('Re-engagement message'))
+    await expect(dispatch()).rejects.toThrow('Re-engagement')
+    expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
+    expect(h.clearUnansweredFlag).not.toHaveBeenCalled()
+  })
+
+  it('checks for a failure Meta reported before the reply was stored', async () => {
+    await dispatch()
+    expect(h.alertFailedAgentReply).not.toHaveBeenCalled()
+    h.applyPendingMessageStatuses.mockResolvedValue([{ id: 'm1', conversation_id: 'conv-1' }])
+    await dispatch()
+    expect(h.alertFailedAgentReply).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ wamid: 'out-1' }),
+    )
+  })
+
   it('sends nothing when the model chooses silence', async () => {
     h.runAgentTurn.mockResolvedValue(turn({ reply: '', silent: true }))
     await dispatch()
@@ -623,5 +650,30 @@ describe('dispatchInboundToSalesAgent', () => {
     await expect(dispatch()).rejects.toThrow('Anthropic 529')
     expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
     expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+})
+
+describe('the second look', () => {
+  it('rewrites a reply that invents a price, without running tools again', async () => {
+    const execute = vi.fn(async () => 'ok')
+    h.createAgentExecutor.mockReturnValue(execute)
+    h.runAgentTurn
+      .mockResolvedValueOnce(turn({ reply: 'Te queda en USD 400.' }))
+      .mockImplementationOnce(async (args: { executeTool: (n: string, i: object) => Promise<string> }) => {
+        await args.executeTool('guardar_lead', {})
+        return turn({ reply: 'El equipo te confirma el valor.' })
+      })
+    await dispatch()
+    expect(h.runAgentTurn).toHaveBeenCalledTimes(2)
+    expect(execute).not.toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText.mock.calls[0][0].text).toBe('El equipo te confirma el valor.')
+  })
+
+  it('sends nothing and tells the team when our insides are still showing', async () => {
+    h.runAgentTurn.mockResolvedValue(turn({ reply: 'Hola {{1}}' }))
+    await dispatch()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.flagUnanswered).toHaveBeenCalledTimes(1)
   })
 })

@@ -17,6 +17,7 @@ import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { claimFirstInboundMessage } from '@/lib/conversations/first-inbound'
 import { captureReferralSource } from '@/lib/contacts/referral-source'
+import { alertFailedAgentReply } from '@/lib/ai/agent/delivery-failure'
 import { markTeamAlertFailed } from '@/lib/ai/agent/team-alert'
 import {
   verifyMetaWebhookSignature,
@@ -533,6 +534,13 @@ async function handleStatusUpdate(
         ? `[${failure.code}] ${failure.title}${failure.details ? ` — ${failure.details}` : ''}`
         : 'failed',
     )
+    for (const advanced of advancedMessages) {
+      await alertFailedAgentReply(supabaseAdmin(), {
+        accountId,
+        conversationId: advanced.conversation_id,
+        wamid: status.id,
+      })
+    }
   }
 
   // Webhook fan-out for this status change happens at the END of this

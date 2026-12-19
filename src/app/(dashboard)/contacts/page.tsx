@@ -1,5 +1,7 @@
 'use client';
 
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { initialsOf } from '@/components/dashboard/initials';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
@@ -36,6 +38,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
+  Phone,
   Search,
   Plus,
   Upload,
@@ -56,7 +59,9 @@ import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
 import { PhoneCountrySelect } from '@/components/contacts/phone-country-select';
 import { phoneCountryLikePattern } from '@/lib/contacts/phone-country';
+import { CallLauncher } from '@/components/contacts/call-launcher';
 import { useCan } from '@/hooks/use-can';
+import { useVoiceConfig } from '@/hooks/use-voice-config';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -78,6 +83,8 @@ export default function ContactsPage() {
   const supabase = createClient();
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
+  const { config: voice } = useVoiceConfig();
+  const [callOpen, setCallOpen] = useState(false);
 
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [loading, setLoading] = useState(true);
@@ -376,7 +383,17 @@ export default function ContactsPage() {
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canEditSettings && voice?.outbound_enabled && (
+            <Button
+              variant="outline"
+              onClick={() => setCallOpen(true)}
+              className="border-border text-muted-foreground hover:bg-muted"
+            >
+              <Phone className="size-4" />
+              {t('callBtn')}
+            </Button>
+          )}
           {canEditSettings && (
             <Button
               variant="outline"
@@ -564,7 +581,7 @@ export default function ContactsPage() {
       )}
 
       {/* Table */}
-      <div className="rounded-lg border border-border overflow-hidden">
+      <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         <Table>
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
@@ -637,7 +654,12 @@ export default function ContactsPage() {
                     />
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    <span className="flex items-center gap-3">
+                      <Avatar className="size-8">
+                        <AvatarFallback className="text-xs">{initialsOf(contact.name)}</AvatarFallback>
+                      </Avatar>
+                      {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {contact.phone}
@@ -788,6 +810,17 @@ export default function ContactsPage() {
         contactId={detailContactId}
         onUpdated={fetchContacts}
       />
+
+      {callOpen && (
+        <CallLauncher
+          onClose={() => setCallOpen(false)}
+          onStarted={(id) => {
+            setCallOpen(false);
+            void fetchContacts();
+            openDetail(id);
+          }}
+        />
+      )}
 
       {/* Import Modal */}
       <ImportModal

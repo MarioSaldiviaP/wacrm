@@ -131,7 +131,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'solicitar_demo',
     description:
-      'Avisa al equipo que la persona pidió o aceptó una demo. No agenda: el equipo confirma la hora.',
+      'Avisa al equipo que la persona pidió o aceptó una reunión o demo en vivo. No es para quien solo quiere ver una demo: a esa persona respóndele según tu guion. No agenda: el equipo confirma la hora.',
     input_schema: {
       type: 'object',
       properties: {
@@ -341,7 +341,7 @@ export function buildAgentState(actions: AgentAction[], profile?: Profile): stri
     parts.push(
       profile
         ? `siguiente paso anotado (${profile.stepLabel}) para ${latest.solicitar_demo}, el equipo confirma la hora`
-        : `demo anotada para ${latest.solicitar_demo}, el equipo confirma la hora`,
+        : `reunión anotada para ${latest.solicitar_demo}, el equipo confirma la hora`,
     )
   }
   if (questions.length) {
@@ -366,14 +366,14 @@ export function buildAgentState(actions: AgentAction[], profile?: Profile): stri
 // ------------------------------------------------------------
 
 export const TOOL_RESULT = {
-  leadSaved: 'Lead guardado. Cierra la conversación según el guion.',
+  leadSaved: 'Lead guardado. Sigue la conversación según el guion.',
   teamNotified:
     'Equipo avisado. Di la frase de aviso una vez y sigue atendiendo lo que sí sabes.',
   teamAlreadyNotified:
     'El equipo ya estaba avisado. No lo anuncies otra vez; responde lo que sí sabes.',
   unanswered:
     'Registrada para el equipo. Sigue la conversación; no ofrezcas la demo si ya la ofreciste.',
-  qualifiedHot: 'Anotado. Encaja: si aún no lo hiciste, propone la demo.',
+  qualifiedHot: 'Anotado. Encaja: sigue con el próximo paso de tu guion.',
   qualified: 'Anotado. Sigue la conversación.',
   demoRequested:
     'Equipo avisado. La hora queda anotada, todavía no confirmada.',
@@ -393,6 +393,5 @@ export function toolResultsFor(profile: Profile): Record<keyof typeof TOOL_RESUL
     ...TOOL_RESULT,
     unanswered:
       'Registrada para el equipo. Sigue la conversación; no ofrezcas el siguiente paso si ya lo ofreciste.',
-    qualifiedHot: 'Anotado. Encaja: si aún no lo hiciste, propone el siguiente paso.',
   }
 }

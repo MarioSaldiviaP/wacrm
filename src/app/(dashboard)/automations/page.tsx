@@ -21,7 +21,9 @@ import {
 import { createClient } from "@/lib/supabase/client"
 import { useCan } from "@/hooks/use-can"
 import { useTranslations } from "next-intl"
-import type { Automation } from "@/types"
+import type { Automation, AutomationStep } from "@/types"
+import { SequenceRail } from "@/components/automations/sequence-rail"
+import { Skeleton } from "@/components/dashboard/skeleton"
 import { Button } from "@/components/ui/button"
 import { GatedButton } from "@/components/ui/gated-button"
 import { Switch } from "@/components/ui/switch"
@@ -64,7 +66,7 @@ export default function AutomationsPage() {
   const canCreate = useCan("send-messages")
   const t = useTranslations("Automations.list")
   const tGate = useTranslations("GatedButton")
-  const [automations, setAutomations] = useState<Automation[] | null>(null)
+  const [automations, setAutomations] = useState<(Automation & { automation_steps?: AutomationStep[] })[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Automation | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -74,10 +76,10 @@ export default function AutomationsPage() {
       const supabase = createClient()
       const { data, error: fetchErr } = await supabase
         .from("automations")
-        .select("*")
+        .select("*, automation_steps(*)")
         .order("created_at", { ascending: false })
       if (fetchErr) throw fetchErr
-      setAutomations((data ?? []) as Automation[])
+      setAutomations((data ?? []) as (Automation & { automation_steps?: AutomationStep[] })[])
     } catch (err) {
       setError(err instanceof Error ? err.message : t("loadFailed"))
     }
@@ -152,8 +154,11 @@ export default function AutomationsPage() {
 
   if (automations === null) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="space-y-3" aria-busy>
+        <Skeleton className="h-14 w-72" />
+        {Array.from({ length: 3 }, (_, i) => (
+          <Skeleton key={i} className="h-44 rounded-xl" />
+        ))}
       </div>
     )
   }
@@ -162,7 +167,7 @@ export default function AutomationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -217,8 +222,9 @@ export default function AutomationsPage() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {automations.map((a) => (
+          {automations.map((a, i) => (
             <AutomationCard
+              index={i}
               key={a.id}
               automation={a}
               onToggle={(next) => toggleActive(a, next)}
@@ -264,6 +270,7 @@ export default function AutomationsPage() {
 }
 
 function AutomationCard({
+  index,
   automation,
   onToggle,
   onEdit,
@@ -272,7 +279,8 @@ function AutomationCard({
   onDelete,
   t,
 }: {
-  automation: Automation
+  index: number
+  automation: Automation & { automation_steps?: AutomationStep[] }
   onToggle: (next: boolean) => void
   onEdit: () => void
   onDuplicate: () => void
@@ -289,7 +297,7 @@ function AutomationCard({
     ? tTriggers(`${automation.trigger_type}.label`)
     : automation.trigger_type
   return (
-    <li className="rounded-xl border border-border bg-card transition-colors hover:border-border">
+    <li style={{ animationDelay: `${index * 50}ms` }} className="rise overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       <div className="flex items-center gap-4 p-4">
         <div
           className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10"
@@ -328,7 +336,7 @@ function AutomationCard({
             </span>
             {ruleCount > 0 && (
               <span
-                className="inline-flex items-center rounded-full border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[11px] font-medium text-violet-300"
+                className="inline-flex items-center rounded-full border border-primary/20 bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary"
                 data-sequence-pill
               >
                 {tRules("active", { count: ruleCount })}
@@ -380,6 +388,7 @@ function AutomationCard({
           </DropdownMenu>
         </div>
       </div>
+      <SequenceRail steps={automation.automation_steps ?? []} active={automation.is_active} />
     </li>
   )
 }

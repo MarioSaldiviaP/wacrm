@@ -11,7 +11,7 @@
  * light mode (a solid slate-400 would be too faint on white).
  */
 
-import type { BroadcastStatus, RecipientStatus } from "@/types";
+import type { Broadcast, BroadcastStatus, RecipientStatus } from "@/types";
 
 export interface StatusDisplay {
   label: string;
@@ -137,4 +137,22 @@ export function allowedPredecessors(next: RecipientStatus): RecipientStatus[] {
   return RECIPIENT_STATUSES.filter((current) =>
     isValidRecipientTransition(current, next)
   );
+}
+
+/** Totals over the broadcasts that already went out: drafts and scheduled ones would lower every rate. */
+export function broadcastTotals(
+  broadcasts: Pick<
+    Broadcast,
+    "status" | "total_recipients" | "delivered_count" | "read_count" | "replied_count"
+  >[]
+) {
+  const out = broadcasts.filter((b) => b.status !== "draft" && b.status !== "scheduled");
+  const sum = (key: "total_recipients" | "delivered_count" | "read_count" | "replied_count") =>
+    out.reduce((total, b) => total + (b[key] ?? 0), 0);
+  return {
+    recipients: sum("total_recipients"),
+    delivered: sum("delivered_count"),
+    read: sum("read_count"),
+    replied: sum("replied_count"),
+  };
 }

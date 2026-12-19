@@ -45,6 +45,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { ContactCallsTab } from '@/components/contacts/contact-calls-tab';
 import { ContactReferralSourceLine } from '@/components/contacts/contact-referral-source';
 
 interface ContactDetailViewProps {
@@ -459,6 +460,12 @@ export function ContactDetailView({
                   {t('tabs.details')}
                 </TabsTrigger>
                 <TabsTrigger
+                  value="calls"
+                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                >
+                  {t('tabs.calls')}
+                </TabsTrigger>
+                <TabsTrigger
                   value="tags"
                   className="data-active:bg-muted data-active:text-primary text-muted-foreground"
                 >
@@ -686,6 +693,11 @@ export function ContactDetailView({
                     </Button>
                   </div>
                 )}
+              </TabsContent>
+
+              {/* Calls Tab */}
+              <TabsContent value="calls" className="flex-1 overflow-y-auto px-4 py-3">
+                {contact && <ContactCallsTab key={contact.id} contact={contact} />}
               </TabsContent>
 
               {/* Deals Tab */}

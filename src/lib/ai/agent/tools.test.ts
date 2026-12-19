@@ -116,7 +116,7 @@ describe('buildAgentState', () => {
       { tool: 'guardar_lead', detail: 'Ana, Ferretería Sur' },
     ])
     expect(state).toContain('datos de contacto guardados (Ana, Ferretería Sur)')
-    expect(state).toContain('demo anotada para viernes a las 10')
+    expect(state).toContain('reunión anotada para viernes a las 10')
     expect(state).not.toContain('jueves')
     expect(state).toContain('empresa calificada 2 veces')
   })
@@ -320,7 +320,7 @@ describe('what the model is told with an account profile', () => {
     const results = toolResultsFor(CLINIC)
     expect(Object.keys(results)).toEqual(Object.keys(TOOL_RESULT))
     expect(Object.values(results).join(' ')).not.toMatch(/demo/i)
-    expect(results.qualifiedHot).toContain('propone el siguiente paso')
+    expect(results.qualifiedHot).toContain('próximo paso')
     // Everything that never mentioned a demo is word for word the same.
     for (const key of Object.keys(TOOL_RESULT) as (keyof typeof TOOL_RESULT)[]) {
       if (!/demo/i.test(TOOL_RESULT[key])) expect(results[key]).toBe(TOOL_RESULT[key])

@@ -4,6 +4,7 @@ import { aiRequestTimeoutMs } from '../defaults'
 import { retrieveKnowledge } from '../knowledge'
 import { logAiUsage } from '../usage'
 import { engineSendText } from '@/lib/flows/meta-send'
+import { applyPendingMessageStatuses } from '@/lib/whatsapp/message-status-sync'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { AGENT_BAD_REQUEST } from './anthropic'
 import {
@@ -23,10 +24,14 @@ import {
   flagUnanswered,
   type AgentExecContext,
 } from './execute'
+import { alertFailedAgentReply } from './delivery-failure'
 import { isTeamAlertPhone } from './team-alert'
 import { isDemoContact } from '@/lib/contacts/demo-chat'
 import { SERVICE_WINDOW_MS } from '@/lib/automations/sequence-rules'
+import { loadClientBrief } from './client-brief'
+import { reviewReply, sentTexts, transcriptText, withReview } from './review'
 import { createAgentImageLoader } from './media'
+import { createAudioTranscriber } from './transcribe'
 import { buildAgentSystem, runAgentTurn, type AgentTurnResult } from './run'
 import {
   agentToolsFor,
@@ -34,6 +39,9 @@ import {
   isAgentToolName,
   type AgentAction,
 } from './tools'
+
+/** A rewrite starts only this early in the turn, to fit the webhook's 60 s. */
+const REVIEW_DEADLINE_MS = 25_000
 
 // ============================================================
 // Sales-agent reply to a freshly-arrived inbound message.
@@ -223,7 +231,7 @@ export async function dispatchInboundToSalesAgent(
 
   const { data: contact } = await db
     .from('contacts')
-    .select('name, phone')
+    .select('name, phone, referral_source')
     .eq('id', contactId)
     .maybeSingle()
   if (isAutomatedSender(contact?.name as string | null, newest.content_text)) {
@@ -272,6 +280,7 @@ export async function dispatchInboundToSalesAgent(
     console.warn(
       `[ai agent] conversation ${conversationId} reached the daily reply cap — standing down.`,
     )
+    await flagUnanswered(ctx).catch(() => {})
     return
   }
 
@@ -283,23 +292,24 @@ export async function dispatchInboundToSalesAgent(
     console.warn(
       `[ai agent] account ${accountId} hit the per-account rate limit — skipping this inbound.`,
     )
+    await flagUnanswered(ctx).catch(() => {})
     return
   }
 
   const messages = await buildAgentMessages(db, conversationId, {
     loadImage: createAgentImageLoader(db, accountId),
+    transcribe: createAudioTranscriber(db, accountId),
   })
   if (messages.length === 0) return
   if (messages[messages.length - 1].role !== 'user') return
 
   await args.showTyping()
 
-  const knowledge = await retrieveKnowledge(
-    db,
-    accountId,
-    config,
-    latestCustomerText(messages),
-  )
+  const startedAt = Date.now()
+  const [knowledge, client] = await Promise.all([
+    retrieveKnowledge(db, accountId, config, latestCustomerText(messages)),
+    loadClientBrief(db, { accountId, contactId, conversationId }),
+  ])
   // Read once, before the turn: the system prompt must not change
   // between tool rounds (see `runAgentTurn`).
   const profile = config.agentProfile ?? null
@@ -308,8 +318,10 @@ export async function dispatchInboundToSalesAgent(
     userPrompt: config.systemPrompt,
     knowledge,
     state,
+    client,
     timezone: config.agentTimezone || AGENT_DEFAULTS.timezone,
     profile,
+    referralSource: contact?.referral_source,
   })
   const tools = agentToolsFor(profile)
 
@@ -352,14 +364,16 @@ export async function dispatchInboundToSalesAgent(
     throw err
   }
 
-  void logAiUsage(db, {
-    accountId,
-    conversationId,
-    mode: 'auto_reply',
-    provider: config.provider,
-    model: config.model,
-    usage: result.usage,
-  })
+  const logUsage = (usage: AgentTurnResult['usage']) =>
+    void logAiUsage(db, {
+      accountId,
+      conversationId,
+      mode: 'auto_reply',
+      provider: config.provider,
+      model: config.model,
+      usage,
+    })
+  logUsage(result.usage)
 
   if (result.problem) {
     console.error(
@@ -369,6 +383,38 @@ export async function dispatchInboundToSalesAgent(
     return
   }
   if (!result.reply) return // the model chose silence
+
+  // A second look before the client gets it. What fails is written once
+  // more; tools stay out of reach, their work is already done.
+  const sent = sentTexts(messages)
+  const sources = [...system.map((b) => b.text), transcriptText(messages)].join('\n')
+  let reply = result.reply
+  let review = reviewReply(reply, sent, sources)
+  if (review.fix.length > 0 && Date.now() - startedAt < REVIEW_DEADLINE_MS) {
+    try {
+      const second = await runAgentTurn({
+        apiKey: config.apiKey,
+        model: config.model,
+        system,
+        messages: withReview(withoutImages(messages), reply, review.fix),
+        tools,
+        timeoutMs: aiRequestTimeoutMs(),
+        executeTool: async () => 'Eso ya quedó hecho. Escribe solo el mensaje corregido.',
+      })
+      logUsage(second.usage)
+      if (second.reply) {
+        reply = second.reply
+        review = reviewReply(reply, sent, sources)
+      }
+    } catch (err) {
+      console.error(`[ai agent] conversation ${conversationId}: rewrite failed:`, err)
+    }
+  }
+  if (review.block) {
+    console.error(`[ai agent] conversation ${conversationId}: reply held back by the review.`)
+    await flagUnanswered(ctx).catch(() => {})
+    return
+  }
 
   // The turn took seconds. If the customer wrote again, that message's
   // own dispatch answers with the full picture; if a teammate stepped
@@ -382,13 +428,28 @@ export async function dispatchInboundToSalesAgent(
   // `ai_autoreply_disabled` is deliberately not re-checked: an opt-out
   // recorded in this very turn sets it, and the goodbye still goes out.
 
-  await engineSendText({
-    accountId,
-    userId: args.configOwnerUserId,
-    conversationId,
-    contactId,
-    text: result.reply,
-    aiGenerated: true,
-  })
+  let wamid: string
+  try {
+    const sent = await engineSendText({
+      accountId,
+      userId: args.configOwnerUserId,
+      conversationId,
+      contactId,
+      text: reply,
+      aiGenerated: true,
+    })
+    wamid = sent.whatsapp_message_id
+  } catch (err) {
+    // Refused by WhatsApp (24-hour window shut, token revoked): the
+    // customer got nothing, so a person has to know.
+    await flagUnanswered(ctx).catch(() => {})
+    throw err
+  }
   await clearUnansweredFlag(ctx).catch(() => {})
+  // Meta's "failed" can arrive before the reply is stored; it waits
+  // parked until someone applies it, and the team still has to know.
+  const early = await applyPendingMessageStatuses(db, accountId, wamid).catch(() => [])
+  if (early.length > 0) {
+    await alertFailedAgentReply(db, { accountId, conversationId, wamid })
+  }
 }

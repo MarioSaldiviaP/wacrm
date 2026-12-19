@@ -37,6 +37,12 @@ export const AGENT_CONTEXT_MESSAGES = 30
  */
 export const AGENT_MAX_IMAGES_PER_TURN = 3
 
+/** Voice notes transcribed per turn, newest first. */
+export const AGENT_MAX_AUDIOS_PER_TURN = 5
+
+/** WhatsApp's own limit for an audio message. */
+export const AGENT_MAX_AUDIO_BYTES = 16 * 1024 * 1024
+
 /**
  * Largest photo attached to a request. The API takes 5 MB per image
  * measured after base64 grows it by a third; WhatsApp's own compression

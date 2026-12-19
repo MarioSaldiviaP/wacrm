@@ -24,7 +24,7 @@ import { sendTeamAlert } from './team-alert'
 //   calificar            → a deal in the sales pipeline, staged by score
 //   solicitar_demo       → that deal moved to "Demo" + a team alert
 //   pasar_a_humano       → a team alert; the agent keeps answering
-//   marcar_sin_respuesta → a line in the Activity tab
+//   marcar_sin_respuesta → a line in the Activity tab + alert
 //   registrar_baja       → the bot off on the thread + a "do not
 //                          contact" tag
 //
@@ -617,6 +617,15 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
       }
       case 'marcar_sin_respuesta': {
         await logAction(ctx, name, input)
+        // The agent told the customer it would check: someone has to.
+        const contact = await loadContact(ctx)
+        await notifyTeam(
+          ctx,
+          'ai_agent_handoff',
+          t('unansweredTitle'),
+          `${contactLabel(contact)}: ${str(input, 'pregunta')}`,
+          contact,
+        )
         return RESULT.unanswered
       }
       case 'calificar': {

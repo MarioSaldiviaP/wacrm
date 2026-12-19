@@ -94,7 +94,7 @@ describe('POST /api/ai/playground in sales-agent mode', () => {
     const args = h.runAgentTurn.mock.calls[0][0]
     expect(args.tools).toBe(AGENT_TOOLS)
     expect(args.system[0].text).toContain('apenas pida o acepte una demo o reunión')
-    expect(args.system[1].text).toContain('demo anotada para jueves')
+    expect(args.system[1].text).toContain('reunión anotada para jueves')
     expect(result).toBe(TOOL_RESULT.qualifiedHot)
     expect(body.step_label).toBeNull()
     expect(body.actions).toEqual([{ tool: 'calificar', detail: 'Puntaje 75/100. Distribuidora' }])

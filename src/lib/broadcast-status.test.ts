@@ -3,6 +3,7 @@ import {
   RECIPIENT_STATUSES,
   allowedPredecessors,
   broadcastStatusConfig,
+  broadcastTotals,
   getBroadcastStatus,
   getRecipientStatus,
   isValidRecipientTransition,
@@ -85,5 +86,20 @@ describe("recipient status transitions", () => {
         expect(isValidRecipientTransition(current, next)).toBe(true);
       }
     }
+  });
+});
+
+describe("broadcastTotals", () => {
+  it("adds up what went out and leaves drafts and scheduled ones aside", () => {
+    const row = { total_recipients: 10, delivered_count: 8, read_count: 5, replied_count: 1 };
+    const idle = { total_recipients: 90, delivered_count: 0, read_count: 0, replied_count: 0 };
+    expect(
+      broadcastTotals([
+        { ...row, status: "sent" },
+        { ...row, status: "sending" },
+        { ...idle, status: "draft" },
+        { ...idle, status: "scheduled" },
+      ])
+    ).toEqual({ recipients: 20, delivered: 16, read: 10, replied: 2 });
   });
 });

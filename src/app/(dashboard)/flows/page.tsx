@@ -7,10 +7,8 @@ import {
   Workflow,
   Plus,
   Trash2,
-  Pencil,
   Loader2,
   MessageSquare,
-  PlayCircle,
   PauseCircle,
   Archive,
   HelpCircle,
@@ -18,7 +16,8 @@ import {
   FileText,
 } from "lucide-react";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
+import { Skeleton } from "@/components/dashboard/skeleton";
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
@@ -63,7 +62,7 @@ const STATUS_LABELS = (t: ReturnType<typeof useTranslations>): Record<FlowRow["s
 
 const STATUS_COLORS: Record<FlowRow["status"], string> = {
   draft: "border-border bg-muted text-muted-foreground",
-  active: "border-emerald-600/40 bg-emerald-500/10 text-emerald-300",
+  active: "border-primary/20 bg-primary-soft text-primary",
   archived: "border-border bg-muted/50 text-muted-foreground",
 };
 
@@ -194,18 +193,23 @@ export default function FlowsPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="space-y-6">
+        <Skeleton className="h-14 w-72" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-44 rounded-xl" />
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 p-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
             <span className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
               {t("beta")}
             </span>
@@ -232,8 +236,9 @@ export default function FlowsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {flows.map((flow) => (
+          {flows.map((flow, i) => (
             <FlowCard
+              index={i}
               key={flow.id}
               flow={flow}
               onEdit={() => router.push(`/flows/${flow.id}`)}
@@ -271,7 +276,7 @@ export default function FlowsPage() {
                       type="button"
                       onClick={() => handleUseTemplate(template.slug)}
                       disabled={creating}
-                      className="flex flex-col gap-2.5 rounded-lg border border-border bg-background p-4 text-left transition-colors hover:border-primary/40 hover:bg-muted disabled:opacity-50"
+                      className="flex flex-col gap-2.5 rounded-xl border border-border bg-card-2 p-4 text-left transition-colors hover:border-primary/40 hover:bg-muted disabled:opacity-50"
                     >
                       <Icon className="h-5 w-5 text-primary" />
                       <span className="text-sm font-semibold text-popover-foreground">
@@ -335,9 +340,9 @@ function EmptyState({
 }) {
   const tGate = useTranslations("GatedButton");
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/50 px-6 py-16 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
-        <Workflow className="h-6 w-6 text-muted-foreground" />
+    <div className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-16 ring-1 ring-foreground/10 text-center">
+      <div className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
+        <Workflow className="size-6" />
       </div>
       <h2 className="mt-4 text-base font-medium text-foreground">
         {t("emptyTitle")}
@@ -359,68 +364,80 @@ function EmptyState({
 }
 
 function FlowCard({
+  index,
   flow,
   onEdit,
   onDelete,
   t,
 }: {
+  index: number;
   flow: FlowRow;
   onEdit: () => void;
   onDelete: () => void;
   t: ReturnType<typeof useTranslations>;
 }) {
   const triggerSummary = describeTrigger(flow, t);
-  const StatusIcon =
-    flow.status === "active"
-      ? PlayCircle
-      : flow.status === "archived"
-        ? Archive
-        : PauseCircle;
+  const format = useFormatter();
+  const StatusIcon = flow.status === "archived" ? Archive : PauseCircle;
   return (
-    <div className="flex flex-col rounded-lg border border-border bg-card p-4 transition-colors hover:border-border">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Workflow className="h-4 w-4 shrink-0 text-primary" />
-          <h3 className="truncate text-sm font-semibold text-foreground">
-            {flow.name}
-          </h3>
-        </div>
-        <Badge
-          variant="outline"
+    <div
+      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+      className="rise relative flex flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-colors focus-within:ring-ring hover:bg-muted/50"
+    >
+      <div className="flex items-start gap-3">
+        <span
           className={cn(
-            "shrink-0 gap-1 text-[10px]",
-            STATUS_COLORS[flow.status],
+            "flex size-9 shrink-0 items-center justify-center rounded-lg",
+            flow.status === "active"
+              ? "bg-primary-soft text-primary"
+              : "bg-muted text-muted-foreground",
           )}
         >
-          <StatusIcon className="h-3 w-3" />
+          <Workflow className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-semibold text-foreground">
+            {/* The whole card opens the flow; delete sits above it. */}
+            <button
+              type="button"
+              onClick={onEdit}
+              className="max-w-full truncate outline-none after:absolute after:inset-0 after:rounded-xl"
+            >
+              {flow.name}
+            </button>
+          </h3>
+          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+            {flow.description || triggerSummary}
+          </p>
+        </div>
+        <Badge variant="outline" className={cn("shrink-0 gap-1.5", STATUS_COLORS[flow.status])}>
+          {flow.status === "active" ? (
+            <span className="relative flex size-1.5" aria-hidden>
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
+            </span>
+          ) : (
+            <StatusIcon />
+          )}
           {STATUS_LABELS(t)[flow.status]}
         </Badge>
       </div>
 
-      <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-        {flow.description || triggerSummary}
-      </p>
-
-      <div className="mt-4 flex items-center gap-3 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <MessageSquare className="h-3 w-3" />
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+        <span className="tabular-nums">
           {t("runCount", { count: flow.execution_count })}
+          {flow.last_executed_at &&
+            ` · ${format.relativeTime(new Date(flow.last_executed_at))}`}
         </span>
-      </div>
-
-      <div className="mt-4 flex items-center justify-end gap-2 border-t border-border pt-3">
-        <Button variant="ghost" size="sm" onClick={onEdit}>
-          <Pencil className="h-3.5 w-3.5" />
-          {t("edit")}
-        </Button>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           onClick={onDelete}
-          className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+          aria-label={`${t("delete")}: ${flow.name}`}
+          title={t("delete")}
+          className="relative z-10 hover:bg-status-critical/12 hover:text-status-critical"
         >
-          <Trash2 className="h-3.5 w-3.5" />
-          {t("delete")}
+          <Trash2 className="size-3.5" />
         </Button>
       </div>
     </div>

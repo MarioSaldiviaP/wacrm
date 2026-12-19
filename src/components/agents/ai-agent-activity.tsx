@@ -184,8 +184,8 @@ export function AiAgentActivity() {
             {!filter && <p className="text-xs">{t('emptyHint')}</p>}
           </div>
         ) : (
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {actions.map((a) => {
+          <ul>
+            {actions.map((a, i) => {
               const Icon = AGENT_TOOL_ICON[a.tool] ?? Activity;
               const who =
                 a.contact?.name?.trim() ||
@@ -194,10 +194,13 @@ export function AiAgentActivity() {
               return (
                 <li
                   key={a.id}
-                  className="flex items-start gap-3 px-3 py-2.5 text-sm"
+                  style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
+                  className="rise relative flex items-start gap-3 pb-4 text-sm before:absolute before:top-8 before:bottom-0 before:left-[13px] before:w-0.5 before:rounded-full before:bg-border last:pb-0 last:before:hidden"
                 >
-                  <Icon className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                  <div className="min-w-0 flex-1">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                    <Icon className="size-3.5" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1 pt-1">
                     <p className="text-foreground">
                       <span className="font-medium">
                         {toolLabel(a.tool)}

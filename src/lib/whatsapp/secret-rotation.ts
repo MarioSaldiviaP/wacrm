@@ -4,6 +4,7 @@ export const ENCRYPTED_COLUMNS = [
   { table: 'whatsapp_config', columns: ['access_token', 'verify_token'] },
   { table: 'ai_configs', columns: ['api_key', 'embeddings_api_key'] },
   { table: 'webhook_endpoints', columns: ['secret'] },
+  { table: 'voice_configs', columns: ['api_key', 'webhook_secret'] },
 ] as const
 
 export type EncryptedTable = {

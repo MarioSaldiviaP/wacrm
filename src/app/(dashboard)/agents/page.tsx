@@ -66,7 +66,7 @@ export default function AgentsPage() {
         >
           {/* Four tabs don't fit a phone; let the strip scroll sideways
               rather than clip the last one. */}
-          <TabsList className="max-w-full justify-start overflow-x-auto">
+          <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden">
             <TabsTrigger value="playground">
               <Sparkles className="mr-1.5 h-4 w-4" /> {t('tabPlayground')}
             </TabsTrigger>

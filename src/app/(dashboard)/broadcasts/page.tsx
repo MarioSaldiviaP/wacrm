@@ -13,10 +13,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Radio, Plus, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { CheckCheck, Eye, MessageCircle, Plus, Radio, Users } from 'lucide-react';
+import { Skeleton } from '@/components/dashboard/skeleton';
+import { Bar, StatTile } from '@/components/dashboard/stat-tile';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
-import { getBroadcastStatus } from '@/lib/broadcast-status';
+import { broadcastTotals, getBroadcastStatus } from '@/lib/broadcast-status';
 import { useTranslations } from 'next-intl';
 
 /**
@@ -31,27 +34,14 @@ function percent(numerator: number, denominator: number): number {
   return Math.round((numerator / denominator) * 100);
 }
 
-function RateCell({
-  value,
-  total,
-  color,
-}: {
-  value: number;
-  total: number;
-  /** Tailwind bg class for the fill, e.g. "bg-primary" */
-  color: string;
-}) {
-  const pct = percent(value, total);
+function RateCell({ value, total }: { value: number; total: number }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
-        {pct}%
+      <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+        {percent(value, total)}%
       </span>
-      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-        <div
-          className={`h-1.5 rounded-full ${color}`}
-          style={{ width: `${pct}%` }}
-        />
+      <div className="w-20">
+        <Bar total={total} parts={[[value, 'bg-primary']]} />
       </div>
     </div>
   );
@@ -60,6 +50,8 @@ function RateCell({
 export default function BroadcastsPage() {
   const router = useRouter();
   const t = useTranslations('Broadcasts.page');
+  const tStats = useTranslations('Broadcasts.detail.stats');
+  const tCalls = useTranslations('Calls');
   const tStatus = useTranslations('Broadcasts.status');
   const tGate = useTranslations('GatedButton');
   const canCreate = useCan('send-messages');
@@ -134,8 +126,14 @@ export default function BroadcastsPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="space-y-6">
+        <Skeleton className="h-14 w-72" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-28 rounded-xl" />
+          ))}
+        </div>
+        <Skeleton className="h-64 rounded-xl" />
       </div>
     );
   }
@@ -150,6 +148,13 @@ export default function BroadcastsPage() {
       </div>
     );
   }
+
+  const totals = broadcastTotals(broadcasts);
+  const rates = [
+    { key: 'delivered', icon: CheckCheck },
+    { key: 'read', icon: Eye },
+    { key: 'replied', icon: MessageCircle },
+  ] as const;
 
   return (
     <div className="space-y-6">
@@ -181,7 +186,7 @@ export default function BroadcastsPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -200,8 +205,10 @@ export default function BroadcastsPage() {
       </div>
 
       {broadcasts.length === 0 ? (
-        <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-border bg-card">
-          <Radio className="mb-3 h-10 w-10 text-muted-foreground" />
+        <div className="flex h-64 flex-col items-center justify-center rounded-xl bg-card px-4 text-center ring-1 ring-foreground/10">
+          <span className="mb-3 flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
+            <Radio className="size-6" />
+          </span>
           <p className="text-sm font-medium text-foreground">{t('noBroadcastsYet')}</p>
           <p className="mt-1 text-xs text-muted-foreground">
             {t('createFirst')}
@@ -217,7 +224,22 @@ export default function BroadcastsPage() {
           </GatedButton>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile icon={Users} title={t('table.recipients')} value={totals.recipients} />
+          {rates.map(({ key, icon }, i) => (
+            <StatTile
+              key={key}
+              index={i + 1}
+              icon={icon}
+              title={tStats(key)}
+              value={totals.recipients ? `${percent(totals[key], totals.recipients)}%` : '—'}
+              chart={<Bar total={totals.recipients} parts={[[totals[key], 'bg-primary']]} />}
+              foot={tCalls('answeredFoot', { count: totals[key], total: totals.recipients })}
+            />
+          ))}
+        </div>
+        <div className="overflow-x-auto rounded-xl bg-card ring-1 ring-foreground/10">
           <Table>
             <TableHeader>
               <TableRow className="border-border hover:bg-transparent">
@@ -242,7 +264,16 @@ export default function BroadcastsPage() {
                     onClick={() => router.push(`/broadcasts/${broadcast.id}`)}
                   >
                     <TableCell className="font-medium text-foreground">
-                      {broadcast.name}
+                      <Link
+                        href={`/broadcasts/${broadcast.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                          <Radio className="size-4" />
+                        </span>
+                        {broadcast.name}
+                      </Link>
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground md:table-cell">
                       {broadcast.template_name}
@@ -254,14 +285,12 @@ export default function BroadcastsPage() {
                       <RateCell
                         value={broadcast.delivered_count}
                         total={broadcast.total_recipients}
-                        color="bg-primary"
                       />
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
                       <RateCell
                         value={broadcast.read_count}
                         total={broadcast.total_recipients}
-                        color="bg-blue-500"
                       />
                     </TableCell>
                     <TableCell>
@@ -296,6 +325,7 @@ export default function BroadcastsPage() {
             </TableBody>
           </Table>
         </div>
+        </>
       )}
     </div>
   );

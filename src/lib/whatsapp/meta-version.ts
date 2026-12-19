@@ -23,5 +23,6 @@ export function metaApiVersion(
 }
 
 export function metaApiBase(version: string = metaApiVersion()): string {
-  return `https://graph.facebook.com/${version}`;
+  // META_GRAPH_BASE points a local rehearsal at its stand-in; unset everywhere else.
+  return `${process.env.META_GRAPH_BASE || 'https://graph.facebook.com'}/${version}`;
 }

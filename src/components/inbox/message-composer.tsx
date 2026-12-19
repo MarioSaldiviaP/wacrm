@@ -22,6 +22,7 @@ import {
   Plus,
   MessageSquareDashed,
   Zap,
+  AudioLines,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
@@ -39,6 +40,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useCan } from "@/hooks/use-can";
+import { useVoiceConfig } from "@/hooks/use-voice-config";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -203,6 +205,7 @@ export function MessageComposer({
   // For solo users this is always true — single-owner accounts pass
   // every capability — so the disabled branch is a no-op there.
   const canSend = useCan("send-messages");
+  const { config: voice } = useVoiceConfig();
   const readOnly = !canSend;
   // Media (like free-form text) is only allowed inside the 24h window.
   const inputsDisabled = readOnly || sessionExpired;
@@ -465,6 +468,36 @@ export function MessageComposer({
     [removeStaged, t],
   );
 
+  // The typed text read aloud by the account's ElevenLabs voice. Lands as
+  // an audio draft, so it is listened to before it goes out.
+  const textToVoice = useCallback(async () => {
+    const spoken = text.trim();
+    if (!spoken || inputsDisabled || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/voice/speech", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: spoken }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || t("textToVoiceFailed"));
+      }
+      const file = new File([await res.blob()], `voice-${Date.now()}.mp3`, {
+        type: "audio/mpeg",
+      });
+      const { mediaUrl, path } = await uploadAccountMedia(CHAT_MEDIA_BUCKET, file);
+      removeStaged(draftRef.current?.path);
+      setDraft({ kind: "audio", mediaUrl, path, filename: file.name, caption: "" });
+      setText("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("textToVoiceFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }, [text, inputsDisabled, busy, removeStaged, t]);
+
   const startRecording = useCallback(async () => {
     if (inputsDisabled || busy || recording) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === "undefined") {
@@ -650,7 +683,7 @@ export function MessageComposer({
           {/* Action buttons. On mobile this group wraps to its own row
               below the textarea (basis-full + order-2) so the input gets
               the full width; on sm+ it sits inline before the textarea. */}
-          <div className="order-2 flex basis-full items-end gap-2 sm:order-1 sm:basis-auto">
+          <div className="order-2 flex basis-full items-end gap-2 @lg:order-1 @lg:basis-auto">
           {/* Attach menu — photo / video / document / voice. */}
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -715,6 +748,15 @@ export function MessageComposer({
                 <Zap className="mr-2 h-4 w-4" />
                 {t("quickReplies")}
               </DropdownMenuItem>
+              {voice?.note_voice_id && (
+                <DropdownMenuItem
+                  onClick={() => void textToVoice()}
+                  disabled={!text.trim() || busy}
+                >
+                  <AudioLines className="mr-2 h-4 w-4" />
+                  {t("textToVoice")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -767,7 +809,7 @@ export function MessageComposer({
             // The placeholder text also surfaces the read-only state.
             title={readOnly ? t("readOnlyTitle") : undefined}
             className={cn(
-              "order-1 min-w-0 flex-1 resize-none rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
+              "order-1 min-w-0 flex-1 resize-none placeholder:truncate rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 @lg:order-2",
               (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
             )}
           />
@@ -778,7 +820,7 @@ export function MessageComposer({
             gateReason={tGate("reasons.sendMessages")}
             disabled={!text.trim() || sessionExpired || sending}
             onClick={handleSend}
-            className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
+            className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 @lg:order-3"
           >
             <Send className="h-4 w-4" />
           </GatedButton>
@@ -789,7 +831,7 @@ export function MessageComposer({
           `items-end` buttons below the textarea. Indented to line up
           under the textarea left edge. */}
       {!draft && !recording && (
-        <p className="mt-1 pl-1 text-[10px] text-muted-foreground sm:pl-[5.5rem]">
+        <p className="mt-1 pl-1 text-[10px] text-muted-foreground @lg:pl-[5.5rem]">
           {t("draftHint")}
         </p>
       )}

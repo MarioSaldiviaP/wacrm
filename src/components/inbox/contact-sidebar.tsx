@@ -36,6 +36,7 @@ import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
 import { hasDemoTag } from "@/lib/contacts/demo-chat";
+import { InboxCalls } from "./inbox-calls";
 import { DemoChatControl } from "./demo-chat-control";
 
 interface ContactSidebarProps {
@@ -330,6 +331,8 @@ export function ContactSidebar({ contact, onTagsChange }: ContactSidebarProps) {
               onChanged={reloadAfterTagChange}
             />
           </div>
+
+          <InboxCalls key={contact.id} contact={contact} />
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />

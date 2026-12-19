@@ -426,6 +426,9 @@ html[data-theme="rose"] {
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    /* Scrollbars in the skin's own color instead of the system's. */
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
   body {
     @apply bg-background text-foreground;
@@ -437,6 +440,85 @@ html[data-theme="rose"] {
     @apply font-sans;
   }
 }
+/* ---- MOTION ----
+ *
+ * One vocabulary for every brand: things arrive by rising a few pixels
+ * (a page as a whole, or its tiles one after the other), and only what
+ * is really happening keeps moving (a live call, clients advancing).
+ */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.page-enter > * { animation: rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.rise { animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* Who spoke, drawn in the order it happened (call-card.tsx). */
+@keyframes call-turn {
+  from { opacity: 0; transform: scaleY(0.2); }
+}
+.call-turn { animation: call-turn 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes voice-wave {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.voice-wave > * { animation: voice-wave 900ms ease-in-out infinite; }
+/* A funnel fills from the left, one stage after the other (flow-funnel.tsx). */
+@keyframes funnel-band {
+  from { clip-path: inset(0 100% 0 0); transform: scaleY(0.4); }
+  to { clip-path: inset(0); transform: none; }
+}
+.funnel-band { transform-origin: center; animation: funnel-band 560ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* A rate closes its ring (orbit-rings.tsx). */
+@keyframes ring-draw { from { stroke-dasharray: 0 100; } }
+.ring-draw { animation: ring-draw 800ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* A sequence: the line reaches each stop, and the stop lights up (sequence-rail.tsx). */
+@keyframes rail-fill { from { clip-path: inset(0 100% 100% 0); } to { clip-path: inset(0); } }
+.rail-fill { animation: rail-fill 420ms ease-out backwards; }
+@keyframes rail-stop { from { opacity: 0; transform: scale(0.5); } }
+.rail-stop { animation: rail-stop 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* Working something out (thinking.tsx). */
+@keyframes thinking-dot { 0%, 60%, 100% { opacity: 0.2; } 25% { opacity: 1; } }
+.thinking-grid > * { animation: thinking-dot 1.2s ease-in-out infinite; }
+@keyframes thinking-label { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+.thinking-label {
+  background: linear-gradient(100deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 220% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: thinking-label 1.8s linear infinite;
+}
+/* Asked for less motion: nothing travels. Spinners stay, they mean "wait". */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin), *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The dashboard's flow of clients (engine-card.tsx): constant and slow. */
+@keyframes engine-drift {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+.engine-track {
+  background: radial-gradient(circle at center, var(--primary) 0 2px, transparent 2.5px) 0 50% / 40px 4px repeat-x;
+  opacity: 0.6;
+  /* Whole steps of the 40px pattern, so the loop has no seam. */
+  animation: engine-dots 6s linear infinite;
+}
+@keyframes engine-dots {
+  from { transform: translateX(-40px); }
+  to { transform: translateX(0); }
+}
+.engine-ticker-row { animation: engine-drift 120s linear infinite; }
+.engine-ticker:hover .engine-ticker-row,
+.engine-ticker:focus-within .engine-ticker-row { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .engine-track, .engine-ticker-row { animation: none; }
+  .engine-ticker { overflow-x: auto; }
+}
+
 /* ============================================================
  * BRAND: Bossmaker WSP
  *

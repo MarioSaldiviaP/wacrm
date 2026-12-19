@@ -207,6 +207,7 @@ describe('the texts the second brand needs', () => {
   const NAV = [
     'dashboard',
     'inbox',
+    'calls',
     'notifications',
     'contacts',
     'pipelines',

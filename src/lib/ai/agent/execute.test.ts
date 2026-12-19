@@ -685,17 +685,18 @@ describe('solicitar_demo', () => {
 })
 
 describe('marcar_sin_respuesta', () => {
-  it('only records the question', async () => {
-    const f = fakeDb()
+  it('records the question and alerts the team', async () => {
+    const f = fakeDb((op) => (op.table === 'profiles' ? [{ user_id: 'owner-1' }] : []))
     const result = await createAgentExecutor(ctx(f.db))('marcar_sin_respuesta', {
       pregunta: '¿Integran con Defontana?',
     })
     expect(result).toBe(TOOL_RESULT.unanswered)
-    expect(f.ops).toHaveLength(1)
     expect(f.ops[0]).toMatchObject({
       table: 'ai_agent_actions',
       kind: 'insert',
     })
+    const alert = f.of('notifications', 'insert')[0].payload as { body: string }[]
+    expect(alert[0].body).toContain('¿Integran con Defontana?')
   })
 })
 

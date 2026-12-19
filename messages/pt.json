@@ -79,10 +79,13 @@
       "automations": "Regras automáticas",
       "flows": "Chats guiados",
       "aiAgents": "Seu vendedor 24/7",
-      "settings": "Conta, equipe e canal"
-    }
+      "settings": "Conta, equipe e canal",
+      "calls": "Voz e acordos"
+    },
+    "calls": "Ligações"
   },
   "Header": {
+    "control": "Controle",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
@@ -99,7 +102,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "calls": "Ligações"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"
@@ -371,6 +375,22 @@
         "hoursOnly": "{value} h",
         "days": "{value} d {remainder} h",
         "daysOnly": "{value} d"
+      },
+      "spend": {
+        "title": "Gasto do sistema este mês",
+        "twilio": "Twilio",
+        "voice": "Agente de voz (créditos)",
+        "infra": "Infraestrutura fixa",
+        "total": "Total até agora",
+        "notConfigured": "Não conectado",
+        "failed": "Não foi possível carregar",
+        "twilioFoot": "{minutes} min em chamadas · saldo {balance}",
+        "voiceFoot": "Plano {plan} · {percent}% usado · renova {reset}",
+        "infraFoot": "Vercel, Supabase e domínio",
+        "totalFoot": "Tudo incluído, exceto recargas de voz",
+        "totalPartial": "Parcial: falta {missing}",
+        "ai": "Inteligência artificial",
+        "aiFoot": "Estimativa · {calls} respostas"
       }
     }
   },
@@ -487,7 +507,9 @@
         "document": "documento",
         "audio": "áudio"
       },
-      "uploadFailed": "Falha ao enviar o arquivo."
+      "uploadFailed": "Falha ao enviar o arquivo.",
+      "textToVoice": "Converter texto em áudio",
+      "textToVoiceFailed": "Não foi possível converter o texto em áudio."
     },
     "bubble": {
       "photo": "Foto",
@@ -671,7 +693,8 @@
       "toastBulkDeleted": "{count, plural, =1 {# contato excluído} other {# contatos excluídos}}",
       "filterByTag": "Filtrar por {name}",
       "removeTagFilter": "Remover o filtro {name}",
-      "selectContact": "Selecionar {name}"
+      "selectContact": "Selecionar {name}",
+      "callBtn": "Ligar"
     },
     "form": {
       "addTitle": "Adicionar contato",
@@ -719,7 +742,8 @@
         "tags": "Tags",
         "noTags": "Sem tags",
         "noDeals": "Sem negócios",
-        "addNotePlaceholder": "Adicionar uma nota..."
+        "addNotePlaceholder": "Adicionar uma nota...",
+        "calls": "Chamadas"
       },
       "actions": {
         "edit": "Editar",
@@ -777,7 +801,25 @@
       "toastCustomFieldsFailed": "Falha ao salvar os campos personalizados",
       "toastTemplateSent": "Modelo \"{name}\" enviado",
       "toastTemplateFailed": "Falha ao enviar o modelo: {reason}",
-      "networkError": "erro de rede"
+      "networkError": "erro de rede",
+      "callsTab": {
+        "call": "Ligar",
+        "empty": "Ainda não há chamadas com este contato.",
+        "loadFailed": "Não foi possível carregar as chamadas.",
+        "inProgress": "Chamada em andamento. O resumo aparece aqui quando terminar.",
+        "failure": {
+          "busy": "Ocupado.",
+          "no-answer": "Não atendeu.",
+          "unknown": "Não foi possível completar a chamada."
+        },
+        "acceptsYes": "Aceitou receber mensagens no WhatsApp",
+        "acceptsNo": "Não quer receber mensagens no WhatsApp",
+        "listen": "Ouvir",
+        "audioFailed": "A gravação não está disponível.",
+        "transcript": "Ver transcrição",
+        "customer": "Cliente",
+        "agent": "Agente"
+      }
     },
     "importModal": {
       "title": "Importar contatos",
@@ -849,10 +891,84 @@
       "toastRenameFailed": "Não foi possível renomear o campo.",
       "toastDeleteFailed": "Não foi possível excluir o campo.",
       "toastDeleted": "\"{name}\" excluído."
+    },
+    "callLauncher": {
+      "title": "Preparar uma chamada",
+      "description": "Conte com suas palavras, revise a ficha e confirme. Ninguém recebe uma chamada até você confirmar.",
+      "textLabel": "Para quem ligar e por quê",
+      "textPlaceholder": "Ligue para Ricardo, este é o número, esta é a empresa e este é o cenário…",
+      "read": "Preencher a ficha",
+      "readFailed": "Não foi possível ler o texto. Você pode preencher a ficha à mão.",
+      "missing": "Falta: {fields}. Adicione ao texto ou escreva na ficha.",
+      "fields": {
+        "nombre": "Com quem fala",
+        "phone": "Número com código do país",
+        "empresa": "Empresa",
+        "origen": "Onde deixou os dados",
+        "escenario": "Ramo e cenário",
+        "objetivo": "Objetivo da chamada"
+      },
+      "placeholders": {
+        "nombre": "Nome da pessoa",
+        "phone": "+55 11 91234 5678",
+        "empresa": "Nome do negócio",
+        "origen": "a campanha do Instagram",
+        "escenario": "O cargo, o que a empresa faz e o que não mencionar",
+        "objetivo": "Mostrar a demo e agendar uma reunião"
+      },
+      "opening": "O agente dirá: “Você deixou seus dados em {origen}”. Precisa ser verdade.",
+      "warning": "A chamada para {phone} será feita agora. É real e tem custo.",
+      "confirmLabel": "Para confirmar, digite os últimos 4 dígitos do número",
+      "cancel": "Cancelar",
+      "confirm": "Ligar agora",
+      "callStarted": "Ligando. O resumo chegará a esta ficha quando terminar.",
+      "callFailed": "Não foi possível iniciar a chamada.",
+      "sampleWarning": "Ensaio com dados de exemplo: o telefone {phone} não vai tocar."
+    },
+    "demoRecord": {
+      "title": "Registro da demonstração",
+      "noData": "Sem dado",
+      "yes": "Sim",
+      "no": "Não",
+      "cost": "Custo: US${amount}",
+      "version": "Versão do agente: {id}",
+      "fields": {
+        "answered": "Atendeu?",
+        "interest": "Interesse",
+        "scenario": "Cenário",
+        "objective": "Objetivo",
+        "pain": "Dor, nas palavras da pessoa",
+        "questions": "Dúvidas",
+        "agreement": "Acordo",
+        "next_step": "Próximo passo",
+        "outcome": "Resultado posterior",
+        "case_candidate": "Candidato a caso de sucesso",
+        "case_authorization": "Autorização do cliente: quem, quando e como"
+      },
+      "authorizationHint": "Só um administrador pode registrá-la. Sem autorização, o caso fica interno.",
+      "interests": {
+        "high": "Alto",
+        "medium": "Médio",
+        "low": "Baixo",
+        "none": "Nenhum"
+      },
+      "outcomes": {
+        "meeting": "Reunião",
+        "proposal": "Proposta",
+        "won": "Fechado",
+        "lost": "Perdido"
+      },
+      "casePublic": "Caso autorizado",
+      "caseInternal": "Caso interno: falta autorização",
+      "save": "Salvar registro",
+      "saved": "Registro salvo.",
+      "saveFailed": "Não foi possível salvar o registro."
     }
   },
   "Pipelines": {
     "page": {
+      "title": "Pipelines",
+      "subtitle": "Cada negócio, na etapa em que está. Arraste para avançar.",
       "selectPipeline": "Selecionar pipeline",
       "noPipelinesYet": "Nenhum pipeline ainda",
       "managePipelines": "Gerenciar pipelines",
@@ -971,7 +1087,9 @@
       "wonThisMonthTooltip": "Negócios marcados como ganhos desde o primeiro dia do mês atual.",
       "lostThisMonth": "Perdidos neste mês",
       "lostThisMonthTooltip": "Negócios marcados como perdidos desde o primeiro dia do mês atual.",
-      "howCalculated": "Como {label} é calculado"
+      "howCalculated": "Como {label} é calculado",
+      "funnel": "Funil",
+      "funnelHint": "Quantos negócios chegaram a cada etapa. Os perdidos não contam."
     }
   },
   "Broadcasts": {
@@ -1504,6 +1622,19 @@
         "from": "Das",
         "to": "Até",
         "timezone": "Fuso horário"
+      }
+    },
+    "rail": {
+      "now": "Ao começar",
+      "at": {
+        "minutes": "{count, plural, one {# minuto} other {# minutos}} após o início",
+        "hours": "{count, plural, one {# hora} other {# horas}} após o início",
+        "days": "{count, plural, one {# dia} other {# dias}} após o início"
+      },
+      "after": {
+        "minutes": "{count, plural, one {# minuto} other {# minutos}} depois",
+        "hours": "{count, plural, one {# hora} other {# horas}} depois",
+        "days": "{count, plural, one {# dia} other {# dias}} depois"
       }
     }
   },
@@ -2164,7 +2295,8 @@
       "deals": "Negócios e moeda",
       "inbox": "Caixa de entrada",
       "members": "Membros da equipe",
-      "api": "Chaves de API"
+      "api": "Chaves de API",
+      "voice": "Voz"
     },
     "groups": {
       "account": "Conta",
@@ -2609,6 +2741,70 @@
       "textPlaceholder": "O texto da mensagem a inserir",
       "cancel": "Cancelar",
       "save": "Salvar"
+    },
+    "voice": {
+      "title": "Voz",
+      "description": "Chamadas com agente de voz, áudios do WhatsApp em texto e notas de voz, com a conta ElevenLabs deste negócio.",
+      "adminOnly": "Só um administrador pode alterar estas configurações.",
+      "none": "Nenhum",
+      "stored": "Salvo. Digite outro para substituir.",
+      "save": "Salvar",
+      "saved": "Salvo.",
+      "saveFailed": "Não foi possível salvar.",
+      "copy": "Copiar",
+      "copied": "Copiado.",
+      "copyFailed": "Não foi possível copiar.",
+      "connection": {
+        "title": "Conexão com a ElevenLabs",
+        "description": "A chave é verificada antes de salvar e fica criptografada."
+      },
+      "api_key": {
+        "label": "Chave de API",
+        "hint": "ElevenLabs → Developers → API Keys. Usada para chamadas, gravações, transcrição e voz."
+      },
+      "after": {
+        "title": "Quando uma chamada termina",
+        "description": "O resumo, a transcrição e a gravação chegam sozinhos à ficha do contato. Se o contato não existir, ele é criado."
+      },
+      "webhookUrl": "Endereço do webhook",
+      "webhookUrlPending": "Aparece depois de salvar a chave de API.",
+      "webhookUrlHint": "Cole na ElevenLabs como webhook pós-chamada, com a transcrição e o aviso de chamada não iniciada ativados. O áudio não é necessário.",
+      "webhook_secret": {
+        "label": "Segredo do webhook",
+        "hint": "A ElevenLabs mostra ao criar o webhook. Sem ele nenhuma chamada é registrada."
+      },
+      "completed_tag_id": {
+        "label": "Etiqueta se aceitar WhatsApp",
+        "hint": "Inicia a sequência que você tem para essa etiqueta. Só é aplicada se o agente registrar um sim no dado “acepta_whatsapp”."
+      },
+      "outgoing": {
+        "title": "Chamadas de saída",
+        "description": "Mostra o botão “Ligar” na ficha do contato."
+      },
+      "agent_id": {
+        "label": "Agente que liga",
+        "hint": "Um dos agentes da sua conta ElevenLabs."
+      },
+      "phone_number_id": {
+        "label": "Número que liga",
+        "hint": "O número conectado na ElevenLabs."
+      },
+      "outbound_enabled": {
+        "label": "Permitir chamadas de saída",
+        "hint": "Cada chamada é real, tem custo e pede confirmação."
+      },
+      "whatsapp": {
+        "title": "Áudios do WhatsApp",
+        "description": "Para o agente entender os áudios e a equipe poder responder com voz."
+      },
+      "transcribe_enabled": {
+        "label": "Transcrever os áudios recebidos",
+        "hint": "O agente de vendas responde ao que o áudio diz e o texto fica no chat. A ElevenLabs cobra por minuto de áudio."
+      },
+      "note_voice_id": {
+        "label": "Voz para notas de voz",
+        "hint": "Adiciona “Converter texto em áudio” ao chat. Você ouve antes de enviar."
+      }
     }
   },
   "SignupPage": {
@@ -2862,6 +3058,7 @@
     "hotLeadTitle": "Prospecto qualificado",
     "noReplyNote": "⚠️ O agente não conseguiu responder. Responda esta conversa manualmente.",
     "noReplyTitle": "O agente não conseguiu responder",
+    "unansweredTitle": "Pergunta sem resposta: alguém precisa responder",
     "windowClosedNote": "⚠️ Janela de 24 h fechada: usar modelo. O agente não respondeu.",
     "windowClosedTitle": "Janela de 24 h fechada: usar modelo",
     "stageHot": "Quente",
@@ -3468,6 +3665,25 @@
       "submitFailed": "Falha ao enviar o modelo.",
       "metaApiStatus": "Erro da API da Meta: {status}",
       "syncFailed": "Falha ao sincronizar os modelos"
+    },
+    "voice": {
+      "tagInvalid": "Essa etiqueta não existe nesta conta.",
+      "keyRefused": "A ElevenLabs recusou a chave. Verifique se está completa e se tem permissão para agentes.",
+      "unreachable": "Não foi possível conectar à ElevenLabs. Tente de novo.",
+      "outboundIncomplete": "Para ativar as chamadas faltam a chave, o agente ou o número.",
+      "saveFailed": "Não foi possível salvar a configuração de voz.",
+      "callInvalid": "Preencha toda a ficha antes de ligar.",
+      "outboundOff": "As chamadas de saída estão desativadas. Um administrador pode ativá-las em Configurações → Voz.",
+      "callInProgress": "Já há uma chamada em andamento com este contato.",
+      "callFailed": "A ElevenLabs não conseguiu iniciar a chamada.",
+      "noteLength": "Escreva entre 1 e {max} caracteres.",
+      "noteOff": "Escolha uma voz em Configurações → Voz.",
+      "noteFailed": "A ElevenLabs não conseguiu criar o áudio.",
+      "notConfirmed": "Confirme com os últimos 4 dígitos do número.",
+      "callUncertain": "A ElevenLabs não respondeu a tempo. A chamada pode ter saído: verifique antes de tentar de novo.",
+      "authorizationAdmin": "Só um administrador pode registrar a autorização do cliente.",
+      "recordFailed": "Não foi possível salvar o registro.",
+      "callNotFound": "Chamada não encontrada."
     }
   },
   "Brand": {
@@ -3475,5 +3691,131 @@
     "forAccount": "Marca deste negócio",
     "hint": "Muda o nome, o logo e o estilo do app. Fica lembrada por negócio neste navegador.",
     "locked": "Bossmaker WSP usa um único estilo: escuro, com um só destaque. O modo e a cor são escolhidos com a marca WSP Commerce."
+  },
+  "Calls": {
+    "subtitle": "Cada ligação deixa o resumo, o que a pessoa pediu e o próximo passo.",
+    "new": "Nova ligação",
+    "sample": "Dados de exemplo",
+    "openAll": "Ver ligações",
+    "title": "Ligações",
+    "total": "Ligações",
+    "answered": "Atenderam",
+    "answeredFoot": "{count} de {total}",
+    "interested": "Com interesse",
+    "minutes": "Minutos falados",
+    "minutesFoot": "Custo: US${amount}",
+    "next": "Para acompanhar",
+    "nextFoot": "Algo combinado, sem resultado anotado",
+    "search": "Buscar por nome ou empresa",
+    "empty": "Nenhuma ligação com este filtro.",
+    "none": "Ainda não há ligações. Prepare a primeira.",
+    "loadFailed": "Não foi possível carregar as ligações.",
+    "unknown": "Sem nome",
+    "inProgress": "Ligação em andamento",
+    "noAnswer": "Não atendeu",
+    "nextStep": "Próximo passo",
+    "openChat": "Abrir o WhatsApp",
+    "pick": "Escolha uma ligação para ver o detalhe.",
+    "last": "Última ligação",
+    "off": "As ligações de saída estão desligadas. Ative em Configurações, seção Voz.",
+    "filters": {
+      "all": "Todas",
+      "pending": "Para acompanhar",
+      "failed": "Não atenderam"
+    },
+    "writes": "Seguem pelo WhatsApp"
+  },
+  "Engine": {
+    "title": "O sistema em andamento",
+    "subtitle": "Seus clientes, passo a passo, nos últimos 7 dias.",
+    "pause": "Pausar o movimento",
+    "play": "Retomar o movimento",
+    "stations": {
+      "received": "Nos escrevem",
+      "answered": "Respondemos",
+      "followUp": "Acompanhamento",
+      "call": "Chamadas",
+      "deal": "Negócios"
+    },
+    "events": {
+      "received": "escreveu",
+      "answered": "recebeu resposta",
+      "followUp": "recebeu um acompanhamento",
+      "call": "teve uma chamada",
+      "deal": "avançou no pipeline"
+    },
+    "parts": "{ready} de {total} peças configuradas. Abra qualquer uma para ajustar.",
+    "toSet": "Falta configurar",
+    "setBy": "Ajustado por {name} {when}",
+    "running": "Em andamento",
+    "pieces": {
+      "whatsapp": "WhatsApp",
+      "agent": "Agente de IA",
+      "knowledge": "O que ele sabe",
+      "sequences": "Sequências",
+      "templates": "Modelos aprovados",
+      "voice": "Chamadas",
+      "pipeline": "Pipeline",
+      "flows": "Fluxos",
+      "broadcasts": "Transmissões",
+      "quickReplies": "Respostas rápidas",
+      "teamAlert": "Avisos à equipe"
+    }
+  },
+  "Control": {
+    "title": "Controle",
+    "close": "Fechar",
+    "send": "Enviar",
+    "working": "Um momento",
+    "placeholder": "Digite um número ou um nome",
+    "home": "Olá{name}. {waiting, plural, =0 {Ninguém espera resposta} one {Um cliente espera resposta} other {# clientes esperam resposta}} e {missing, plural, =0 {tudo está configurado} one {falta uma peça para configurar} other {faltam # peças para configurar}}. Por onde começamos?",
+    "waiting": "Ver quem espera resposta ({count})",
+    "find": "Buscar um cliente",
+    "sequences": "Sequências",
+    "setup": "Ver a configuração",
+    "week": "Como vai a semana",
+    "back": "Voltar ao início",
+    "shown": "Pronto, está na tela.",
+    "findHow": "Digite o nome da pessoa ou da empresa.",
+    "nobodyWaiting": "Ninguém espera resposta.",
+    "pickWaiting": "Eles esperam resposta. Com quem começamos?",
+    "pickClient": "Encontrei estas pessoas. Qual é?",
+    "notFound": "Não encontrei «{text}». Isto podemos fazer:",
+    "clientOf": "{name}, de {company}.",
+    "stage": "Etapa: {stage}.",
+    "nextStep": "Próximo passo: {step}",
+    "aiOn": "A IA responde neste chat.",
+    "aiPaused": "A IA está em pausa neste chat.",
+    "whatWith": "O que fazemos com {name}?",
+    "openChat": "Abrir o chat",
+    "callThem": "Preparar uma chamada",
+    "callCard": "Abri a ficha da chamada. Nada é discado até você confirmar ali.",
+    "sameClient": "Continuar com este cliente",
+    "pauseAi": "Pausar a IA e atender eu mesmo",
+    "resumeAi": "Deixar a IA responder de novo",
+    "pauseAsk": "A IA para de responder a {name} e o chat fica atribuído a você. Faço isso?",
+    "resumeAsk": "A IA volta a responder a {name} e o chat fica sem responsável. Faço isso?",
+    "pausedNow": "Pronto. O chat de {name} é seu.",
+    "resumed": "Pronto. A IA volta a responder a {name}.",
+    "yes": "Sim, faça",
+    "no": "Não, voltar",
+    "on": "ligada",
+    "off": "desligada",
+    "pickSequence": "Estas são suas sequências. Qual vemos?",
+    "noSequences": "Você ainda não tem sequências.",
+    "sequenceOn": "«{name}» está ligada.",
+    "sequenceOff": "«{name}» está desligada.",
+    "seeSteps": "Ver os passos",
+    "turnOn": "Ligar",
+    "turnOff": "Desligar",
+    "turnOnAsk": "Ao ligar «{name}», ela começa a escrever aos clientes que cumprem a condição. Faço isso?",
+    "turnOffAsk": "Ao desligar «{name}», nenhum cliente novo entra nessa sequência. Faço isso?",
+    "turnedOn": "Pronto. «{name}» está ligada.",
+    "turnedOff": "Pronto. «{name}» está desligada.",
+    "setupMissing": "{count, plural, one {Falta uma peça} other {Faltam # peças}} para configurar. Qual abrimos?",
+    "setupAll": "Tudo está configurado. O que você quer ajustar?",
+    "weekText": "Nos últimos 7 dias:\nMensagens recebidas: {received}\nRespostas: {answered}\nAcompanhamentos: {followUp}\nChamadas: {call}\nNegócios com movimento: {deal}",
+    "openPanel": "Abrir o Painel",
+    "failed": "Não foi possível concluir. Tente de novo."
   }
 }

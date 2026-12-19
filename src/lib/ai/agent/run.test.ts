@@ -445,3 +445,20 @@ describe('runAgentTurn tools', () => {
     expect(callArgs(1).tools).toBe(tools)
   })
 })
+
+describe('where the person came from', () => {
+  const args = { userPrompt: 'Guion', knowledge: [], state: 'Nada.', timezone: 'UTC', now: new Date(0) }
+
+  it('tells the model what the ad was about, outside the cached block', () => {
+    const [cached, dynamic] = buildAgentSystem({
+      ...args,
+      referralSource: { source_type: 'ad', headline: 'Que el pedido llegue solo a tu ERP' },
+    })
+    expect(dynamic.text).toContain('un anuncio: «Que el pedido llegue solo a tu ERP»')
+    expect(cached.text).not.toContain('ERP')
+  })
+
+  it('changes nothing for someone who wrote on their own', () => {
+    expect(buildAgentSystem({ ...args, referralSource: null })).toEqual(buildAgentSystem(args))
+  })
+})

@@ -14,7 +14,8 @@ const t = getT('LibErrors')
 // prompt and the model's own thinking carried between tool rounds.
 // ============================================================
 
-const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
+const ANTHROPIC_URL =
+  process.env.ANTHROPIC_MESSAGES_URL || 'https://api.anthropic.com/v1/messages'
 
 /** `AiError.code` when Anthropic rejected the request body (HTTP 400). */
 export const AGENT_BAD_REQUEST = 'bad_request'

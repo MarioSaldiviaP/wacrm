@@ -211,6 +211,10 @@ export const RATE_LIMITS = {
   whatsappHealth: { limit: 30, windowMs: 60_000 },
   whatsappMedia: { limit: 240, windowMs: 60_000 },
   automationTrigger: { limit: 30, windowMs: 60_000 },
+  /** Outgoing phone calls, per account: each one costs money and rings
+   *  a real person. */
+  voiceCall: { limit: 5, windowMs: 60_000 },
+  voiceNote: { limit: 10, windowMs: 60_000 },
 } as const;
 
 /** Test-only helper. Clears the in-memory state so unit tests don't

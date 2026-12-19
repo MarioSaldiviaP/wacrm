@@ -11,7 +11,8 @@ import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
 
-const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
+const ANTHROPIC_URL =
+  process.env.ANTHROPIC_MESSAGES_URL || 'https://api.anthropic.com/v1/messages'
 const ANTHROPIC_VERSION = '2023-06-01'
 
 interface AnthropicResponse {

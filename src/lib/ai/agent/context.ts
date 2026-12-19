@@ -8,6 +8,7 @@ import type {
 } from './anthropic'
 import {
   AGENT_CONTEXT_MESSAGES,
+  AGENT_MAX_AUDIOS_PER_TURN,
   AGENT_MAX_IMAGES_PER_TURN,
   AGENT_TEAM_LABEL,
   AGENT_TEAM_LABEL_ALIASES,
@@ -30,6 +31,7 @@ import {
 // ============================================================
 
 export interface AgentDbMessage {
+  id?: string
   sender_type: 'customer' | 'agent' | 'bot'
   content_type: string | null
   content_text: string | null
@@ -79,7 +81,8 @@ export function describeCustomerMessage(m: AgentDbMessage): string | null {
         ? '[El cliente envió un sticker]'
         : withCaption('[El cliente envió una imagen]')
     case 'audio':
-      return '[El cliente envió un audio de voz]'
+      // The words are there once the note has been transcribed.
+      return withCaption('[El cliente envió un audio de voz]')
     case 'video':
       return withCaption('[El cliente envió un video]')
     case 'document':
@@ -141,6 +144,19 @@ export function pendingImageRows(
   return picked.reverse()
 }
 
+/** The customer's newest voice notes that nobody has transcribed yet. */
+export function pendingAudioRows(rows: AgentDbMessage[]): AgentDbMessage[] {
+  const picked: AgentDbMessage[] = []
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i]
+    if (row.sender_type !== 'customer' || picked.length >= AGENT_MAX_AUDIOS_PER_TURN) break
+    if (row.content_type === 'audio' && row.media_url && !row.content_text?.trim()) {
+      picked.push(row)
+    }
+  }
+  return picked
+}
+
 /**
  * Turn stored rows (oldest first) into alternating Anthropic turns that
  * start on the customer. Consecutive messages from the same side become
@@ -199,6 +215,8 @@ export interface BuildAgentMessagesOptions {
   limit?: number
   /** Fetches a photo's bytes. Omit to keep every photo a description. */
   loadImage?: AgentImageLoader
+  /** Turns a voice note into words. Omit to keep it a description. */
+  transcribe?: (row: AgentDbMessage) => Promise<string | null>
 }
 
 /** Load the recent thread and shape it for the model. */
@@ -207,11 +225,11 @@ export async function buildAgentMessages(
   conversationId: string,
   options: BuildAgentMessagesOptions = {},
 ): Promise<AgentMessage[]> {
-  const { limit = AGENT_CONTEXT_MESSAGES, loadImage } = options
+  const { limit = AGENT_CONTEXT_MESSAGES, loadImage, transcribe } = options
   const { data, error } = await db
     .from('messages')
     .select(
-      'sender_type, content_type, content_text, template_name, media_url, media_type',
+      'id, sender_type, content_type, content_text, template_name, media_url, media_type',
     )
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: false })
@@ -219,6 +237,13 @@ export async function buildAgentMessages(
 
   if (error) throw error
   const rows = ((data ?? []) as AgentDbMessage[]).reverse()
+  if (transcribe) {
+    await Promise.all(
+      pendingAudioRows(rows).map(async (row) => {
+        row.content_text = (await transcribe(row)) ?? row.content_text
+      }),
+    )
+  }
   if (!loadImage) return toAgentMessages(rows)
 
   const images = new Map<AgentDbMessage, AgentImageBlock>()

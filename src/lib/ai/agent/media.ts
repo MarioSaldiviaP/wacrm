@@ -55,10 +55,7 @@ export type AgentImageLoader = (
   ref: AgentImageRef,
 ) => Promise<AgentImageBlock | null>
 
-function toBlock(bytes: Uint8Array | Buffer, mime: string): AgentImageBlock | null {
-  if (bytes.byteLength === 0 || bytes.byteLength > AGENT_MAX_IMAGE_BYTES) {
-    return null
-  }
+function toBlock(bytes: Uint8Array | Buffer, mime: string): AgentImageBlock {
   return {
     type: 'image',
     source: {
@@ -69,15 +66,27 @@ function toBlock(bytes: Uint8Array | Buffer, mime: string): AgentImageBlock | nu
   }
 }
 
+export interface AgentMediaLimits {
+  maxBytes: number
+  /** Which (normalised) MIME types are worth downloading. */
+  accepts: (mime: string) => boolean
+}
+
+export type AgentMediaFetcher = (
+  ref: AgentImageRef,
+  limits: AgentMediaLimits,
+) => Promise<{ bytes: Uint8Array; mime: string } | null>
+
 /**
- * Builds the loader for one account. The WhatsApp token is read at most
- * once per turn, and only when a photo is still on Meta's side rather
- * than mirrored into the account's own bucket.
+ * Gets the bytes behind a message's attachment, for one account. The
+ * WhatsApp token is read at most once per turn, and only when a file is
+ * still on Meta's side rather than mirrored into the account's own
+ * bucket. May throw; the loaders below and in `./transcribe` catch.
  */
-export function createAgentImageLoader(
+export function createAgentMediaFetcher(
   db: SupabaseClient,
   accountId: string,
-): AgentImageLoader {
+): AgentMediaFetcher {
   let token: Promise<string | null> | null = null
   const accessToken = () => {
     token ??= (async () => {
@@ -92,45 +101,59 @@ export function createAgentImageLoader(
     return token
   }
 
-  return async (ref) => {
-    try {
-      const url = (ref.media_url ?? '').trim()
-      if (!url) return null
+  return async (ref, { maxBytes, accepts }) => {
+    const sized = (bytes: Uint8Array, mime: string) =>
+      bytes.byteLength === 0 || bytes.byteLength > maxBytes ? null : { bytes, mime }
 
-      // Mirrored into `chat-media` by the webhook — the usual case.
-      const stored = parseMediaUrl(url)
-      if (stored) {
-        // The path names its tenant; never read another account's file.
-        if (stored.owner.kind !== 'account' || stored.owner.id !== accountId) {
-          return null
-        }
-        const mime = imageMimeType(ref.media_type)
-        if (!mime || !READABLE_IMAGE_TYPES.has(mime)) return null
-        const { data, error } = await db.storage
-          .from(stored.bucket)
-          .download(stored.path)
-        if (error || !data) return null
-        if (data.size > AGENT_MAX_IMAGE_BYTES) return null
-        return toBlock(new Uint8Array(await data.arrayBuffer()), mime)
-      }
+    const url = (ref.media_url ?? '').trim()
+    if (!url) return null
 
-      // The mirror failed and the row points at Meta's copy.
-      const proxied = WHATSAPP_MEDIA_ROUTE.exec(url)
-      if (!proxied || !isMetaMediaId(proxied[1])) return null
-      const key = await accessToken()
-      if (!key) return null
-      const info = await getMediaUrl({ mediaId: proxied[1], accessToken: key })
-      const mime = imageMimeType(ref.media_type) ?? imageMimeType(info.mimeType)
-      if (!mime || !READABLE_IMAGE_TYPES.has(mime)) return null
-      if (info.fileSize !== null && info.fileSize > AGENT_MAX_IMAGE_BYTES) {
+    // Mirrored into `chat-media` by the webhook — the usual case.
+    const stored = parseMediaUrl(url)
+    if (stored) {
+      // The path names its tenant; never read another account's file.
+      if (stored.owner.kind !== 'account' || stored.owner.id !== accountId) {
         return null
       }
-      const { buffer } = await downloadMedia({
-        downloadUrl: info.url,
-        accessToken: key,
+      const mime = imageMimeType(ref.media_type)
+      if (!mime || !accepts(mime)) return null
+      const { data, error } = await db.storage.from(stored.bucket).download(stored.path)
+      if (error || !data) return null
+      if (data.size > maxBytes) return null
+      return sized(new Uint8Array(await data.arrayBuffer()), mime)
+    }
+
+    // The mirror failed and the row points at Meta's copy.
+    const proxied = WHATSAPP_MEDIA_ROUTE.exec(url)
+    if (!proxied || !isMetaMediaId(proxied[1])) return null
+    const key = await accessToken()
+    if (!key) return null
+    const info = await getMediaUrl({ mediaId: proxied[1], accessToken: key })
+    const mime = imageMimeType(ref.media_type) ?? imageMimeType(info.mimeType)
+    if (!mime || !accepts(mime)) return null
+    if (info.fileSize !== null && info.fileSize > maxBytes) return null
+    const { buffer } = await downloadMedia({
+      downloadUrl: info.url,
+      accessToken: key,
+      maxBytes,
+    })
+    return sized(buffer, mime)
+  }
+}
+
+/** Builds the photo loader for one account. */
+export function createAgentImageLoader(
+  db: SupabaseClient,
+  accountId: string,
+): AgentImageLoader {
+  const fetchMedia = createAgentMediaFetcher(db, accountId)
+  return async (ref) => {
+    try {
+      const file = await fetchMedia(ref, {
         maxBytes: AGENT_MAX_IMAGE_BYTES,
+        accepts: (mime) => READABLE_IMAGE_TYPES.has(mime),
       })
-      return toBlock(buffer, mime)
+      return file && toBlock(file.bytes, file.mime)
     } catch (err) {
       console.warn(
         '[ai agent] could not load a customer image:',

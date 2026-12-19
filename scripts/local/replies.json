@@ -1,0 +1,12 @@
+{
+  "Hola, ¿en qué habíamos quedado?": {
+    "Camila Rojas": "Quedamos en armar tu ejemplo con tus productos, Camila. ¿Me mandas por aquí los 5 productos que quieres ver, con su nombre como los pides normalmente?",
+    "Rodrigo Peña": "Quedamos en revisar si se puede conectar con tu sistema a medida, Rodrigo. ¿Me pasas el contacto de quien lo mantiene para consultarle?",
+    "Valentina Soto": "Quedamos en que te mostraba cómo entra un pedido con tus quesos y yogures, Valentina. ¿Me mandas 3 productos con cómo los piden tus clientes y lo armamos aquí mismo?",
+    "Felipe Araya": "Quedamos en tu demo, Felipe: con tus bebidas y aguas, y Softland como sistema, sujeto a factibilidad. ¿Me pasas 3 de tus productos para armarte un pedido de ejemplo aquí mismo?",
+    "Daniela Muñoz": {
+      "motivo": "Quedó pendiente enviarle la propuesta; Daniela pregunta en qué habían quedado.",
+      "text": "¡Hola, Daniela! En la llamada quedamos en que recibirías la propuesta para que cada una de tus 12 sucursales tenga su pedido habitual. Ya avisé al equipo para que te la haga llegar. ¿Los pedidos de las sucursales van todos a una misma central?"
+    }
+  }
+}

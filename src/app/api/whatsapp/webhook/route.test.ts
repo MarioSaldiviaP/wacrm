@@ -303,6 +303,8 @@ vi.mock('@/lib/ai/agent/team-alert', () => ({
   markTeamAlertFailed: h.markTeamAlertFailed,
 }))
 
+vi.mock('@/lib/ai/agent/delivery-failure', () => ({ alertFailedAgentReply: vi.fn() }))
+
 import { POST } from './route'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { findExistingContact } from '@/lib/contacts/dedupe'

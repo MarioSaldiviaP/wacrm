@@ -1,23 +1,23 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { parseOverviewRange } from '@/lib/dashboard/overview'
 import { messageStation, type EngineData, type FlowEvent, type Piece } from '@/lib/engine/flow'
 import { loadVoiceConfig } from '@/lib/voice/config'
 
-const DAYS = 7
 type Person = { id: string; name: string | null; company: string | null } | null
 
 /**
- * GET /api/engine
+ * GET /api/engine?range=7
  *
- * Any member: what moved in the last seven days, client by client, and
+ * Any member: what moved in the period, client by client, and
  * which parts of the system are set up. Only flags, counts and dates of
  * a configuration leave the server, never its keys.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const { supabase: db, accountId } = await getCurrentAccount()
-    const since = new Date(Date.now() - DAYS * 86_400_000).toISOString()
+    const since = new Date(Date.now() - parseOverviewRange(new URL(request.url).searchParams.get('range')) * 86_400_000).toISOString()
 
     const messages = (columns: string, head = false) =>
       db

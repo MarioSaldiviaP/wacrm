@@ -1,8 +1,7 @@
 // The dashboard's moving strip: what happened with each client, in order.
 
-/** Where a client passes through, left to right. */
-export const STATIONS = ['received', 'answered', 'followUp', 'call', 'deal'] as const
-export type Station = (typeof STATIONS)[number]
+/** What can happen with a client. */
+export type Station = 'received' | 'answered' | 'followUp' | 'call' | 'deal'
 
 export interface FlowEvent {
   id: string
@@ -17,18 +16,6 @@ export interface FlowEvent {
 export function messageStation(m: { sender_type: string; ai_generated: boolean | null }): Station {
   if (m.sender_type === 'customer') return 'received'
   return m.sender_type === 'bot' && !m.ai_generated ? 'followUp' : 'answered'
-}
-
-/** Each client once, at the station of their newest event; newest client first. */
-export function whereClientsAre(events: FlowEvent[]): Record<Station, FlowEvent[]> {
-  const out = Object.fromEntries(STATIONS.map((s) => [s, []])) as unknown as Record<Station, FlowEvent[]>
-  const seen = new Set<string>()
-  for (const e of [...events].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
-    if (seen.has(e.contactId)) continue
-    seen.add(e.contactId)
-    out[e.station].push(e)
-  }
-  return out
 }
 
 export const PIECES = [

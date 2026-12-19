@@ -3727,16 +3727,17 @@
   },
   "Engine": {
     "title": "The system at work",
-    "subtitle": "Your clients, step by step, over the last 7 days.",
+    "subtitle": "Everyone who wrote to you in this period, and how far they got.",
     "pause": "Pause the motion",
     "play": "Resume the motion",
-    "stations": {
-      "received": "They write",
-      "answered": "We answer",
-      "followUp": "Follow-up",
-      "call": "Calls",
-      "deal": "Deals"
+    "steps": {
+      "wrote": "Wrote",
+      "answered": "Answered",
+      "talking": "In conversation"
     },
+    "leak": "{lost} of {total} stop at “{step}”. That is your biggest opportunity.",
+    "moves": "{answered} replies · {followUp} follow-ups · {call} calls",
+    "quiet": "Nobody has written in this period.",
     "events": {
       "received": "wrote",
       "answered": "got an answer",

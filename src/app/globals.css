@@ -502,7 +502,7 @@ html[data-theme="rose"] {
   to { transform: translateX(0); }
 }
 .engine-track {
-  background: radial-gradient(circle at center, var(--primary) 0 2px, transparent 2.5px) 0 50% / 40px 4px repeat-x;
+  background: radial-gradient(circle at center, var(--foreground) 0 2px, transparent 2.5px) 0 50% / 40px 4px repeat-x;
   opacity: 0.6;
   /* Whole steps of the 40px pattern, so the loop has no seam. */
   animation: engine-dots 6s linear infinite;

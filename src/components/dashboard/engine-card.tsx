@@ -10,8 +10,11 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { STATIONS, whereClientsAre, type EngineData, type PieceKey } from '@/lib/engine/flow'
+import { FunnelBands } from '@/components/ui/flow-funnel'
+import { biggestLeak, type FunnelStep } from '@/lib/engine/funnel'
+import type { EngineData, PieceKey } from '@/lib/engine/flow'
 import { cn } from '@/lib/utils'
+import { Skeleton } from './skeleton'
 
 export const PARTS: Record<PieceKey, { icon: LucideIcon; href: string }> = {
   whatsapp: { icon: Smartphone, href: '/settings?tab=whatsapp' },
@@ -27,40 +30,50 @@ export const PARTS: Record<PieceKey, { icon: LucideIcon; href: string }> = {
   teamAlert: { icon: Siren, href: '/agents' },
 }
 
-/**
- * The system at work: clients passing from one station to the next, and
- * the parts that move them. The motion is constant and slow; what it
- * carries are the account's real events, repeated until new ones come.
- */
-export function EngineCard() {
-  const t = useTranslations('Engine')
-  const format = useFormatter()
-  const [data, setData] = useState<EngineData | null>(null)
-  const [now, setNow] = useState(() => new Date())
-  const [paused, setPaused] = useState(false)
+/** A step, with its first names and how many are waiting there in all. */
+type Step = FunnelStep & { waiting: number }
 
+/** Loads a URL now and every so often while the tab is in view. */
+function usePolled<T>(url: string, every: number): { data: T | null; now: Date } {
+  const [state, setState] = useState<{ url: string; data: T | null; now: Date }>(() => ({ url, data: null, now: new Date() }))
   useEffect(() => {
     let alive = true
     const load = async () => {
-      const res = await fetch('/api/engine').catch(() => null)
+      const res = await fetch(url).catch(() => null)
       if (!alive || !res?.ok) return
-      const next = (await res.json()) as EngineData
-      if (!alive) return
-      setData(next)
-      setNow(new Date())
+      const data = (await res.json()) as T
+      if (alive) setState({ url, data, now: new Date() })
     }
     void load()
     const timer = window.setInterval(() => {
       if (!document.hidden) void load()
-    }, 15_000)
+    }, every)
     return () => {
       alive = false
       window.clearInterval(timer)
     }
-  }, [])
+  }, [url, every])
+  // Another period's figures are not this one's.
+  return { data: state.url === url ? state.data : null, now: state.now }
+}
 
-  if (!data) return null
-  const at = whereClientsAre(data.events)
+/**
+ * The system at work: clients passing through one funnel, from their
+ * first message to the last stage of the pipeline, and the parts that
+ * move them. The motion is constant and slow; what it
+ * carries are the account's real events, repeated until new ones come.
+ */
+export function EngineCard({ range }: { range: number }) {
+  const t = useTranslations('Engine')
+  const format = useFormatter()
+  const { data, now } = usePolled<EngineData>(`/api/engine?range=${range}`, 15_000)
+  const { data: funnel } = usePolled<{ steps: Step[] }>(`/api/engine/funnel?range=${range}`, 60_000)
+  const [paused, setPaused] = useState(false)
+
+  if (!data) return <Skeleton className="h-96 w-full rounded-xl" />
+  const steps = funnel?.steps ?? []
+  const label = (s: Step) => s.name ?? t(`steps.${s.key as 'wrote'}`)
+  const leak = biggestLeak(steps)
   const latest = data.events.slice(0, 14)
   const ready = data.pieces.filter((p) => p.configured).length
   const ago = (iso: string) => format.relativeTime(new Date(iso), now)
@@ -78,28 +91,40 @@ export function EngineCard() {
         </Button>
       </div>
 
-      <ol className="relative grid grid-cols-2 gap-y-4 px-4 pt-5 pb-4 sm:grid-cols-5">
-        <li aria-hidden className="pointer-events-none absolute inset-x-0 top-[38px] hidden h-1 overflow-hidden sm:block">
-          <span className="engine-track block h-full w-[200%]" style={motion} />
-        </li>
-        {STATIONS.map((s) => (
-          <li key={s} className="relative min-w-0 text-center">
-            <span className="mx-auto flex h-10 min-w-10 w-fit items-center justify-center rounded-full border border-border bg-card px-3 text-base font-semibold tabular-nums">
-              {data.counts[s]}
-            </span>
-            <p className="mt-2 text-xs font-medium">{t(`stations.${s}`)}</p>
-            <div className="mt-2 flex flex-wrap justify-center gap-1 px-1">
-              {at[s].slice(0, 3).map((e) => (
-                <Link key={e.id} href={e.href} title={`${e.name} · ${ago(e.at)}`}
-                  className="max-w-full truncate rounded-full bg-muted px-2 py-0.5 text-xs duration-700 animate-in fade-in slide-in-from-left-4 hover:bg-accent motion-reduce:animate-none">
-                  {e.name.split(' ')[0]}
-                </Link>
-              ))}
-              {at[s].length > 3 && <span className="px-1 py-0.5 text-xs text-muted-foreground">+{at[s].length - 3}</span>}
-            </div>
-          </li>
-        ))}
-      </ol>
+      <div className="px-4 pt-4 pb-3">
+        {!funnel ? (
+          <Skeleton className="h-64 w-full" />
+        ) : steps[0]?.count ? (
+          <FunnelBands
+            flow={paused ? 'paused' : 'running'}
+            stages={steps.map((s) => ({
+              key: s.key,
+              label: label(s),
+              value: s.count,
+              foot: (
+                <div className="mt-2 flex flex-wrap justify-center gap-1">
+                  {s.here.map((p) => (
+                    <Link key={p.id} href={p.href} title={p.name} className="max-w-full truncate rounded-full bg-muted px-2 py-0.5 text-xs hover:bg-accent">
+                      {p.name.split(' ')[0]}
+                    </Link>
+                  ))}
+                  {s.waiting > s.here.length && <span className="px-1 py-0.5 text-xs text-muted-foreground">+{s.waiting - s.here.length}</span>}
+                </div>
+              ),
+            }))}
+          />
+        ) : (
+          <p className="py-10 text-center text-sm text-muted-foreground">{t('quiet')}</p>
+        )}
+        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs">
+          <p className="font-medium">
+            {leak && t('leak', { lost: leak.lost, total: steps[leak.step].count, step: label(steps[leak.step]) })}
+          </p>
+          <p className="text-muted-foreground tabular-nums">
+            {t('moves', { answered: data.counts.answered, followUp: data.counts.followUp, call: data.counts.call })}
+          </p>
+        </div>
+      </div>
 
       {latest.length > 0 && (
         <div className="engine-ticker overflow-hidden border-y border-border bg-muted/40 py-2">

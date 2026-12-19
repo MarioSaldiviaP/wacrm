@@ -3727,16 +3727,17 @@
   },
   "Engine": {
     "title": "El sistema en marcha",
-    "subtitle": "Tus clientes, paso a paso, en los últimos 7 días.",
+    "subtitle": "Cada persona que te escribió en el período y hasta dónde llegó.",
     "pause": "Pausar el movimiento",
     "play": "Reanudar el movimiento",
-    "stations": {
-      "received": "Nos escriben",
-      "answered": "Respondemos",
-      "followUp": "Seguimiento",
-      "call": "Llamadas",
-      "deal": "Negocios"
+    "steps": {
+      "wrote": "Escribieron",
+      "answered": "Respondidos",
+      "talking": "Conversan"
     },
+    "leak": "{lost} de {total} se quedan en «{step}». Ahí está tu mayor oportunidad.",
+    "moves": "{answered} respuestas · {followUp} seguimientos · {call} llamadas",
+    "quiet": "Nadie ha escrito en este período.",
     "events": {
       "received": "escribió",
       "answered": "recibió respuesta",

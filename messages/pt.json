@@ -3727,16 +3727,17 @@
   },
   "Engine": {
     "title": "O sistema em andamento",
-    "subtitle": "Seus clientes, passo a passo, nos últimos 7 dias.",
+    "subtitle": "Cada pessoa que escreveu no período e até onde chegou.",
     "pause": "Pausar o movimento",
     "play": "Retomar o movimento",
-    "stations": {
-      "received": "Nos escrevem",
-      "answered": "Respondemos",
-      "followUp": "Acompanhamento",
-      "call": "Chamadas",
-      "deal": "Negócios"
+    "steps": {
+      "wrote": "Escreveram",
+      "answered": "Respondidos",
+      "talking": "Conversam"
     },
+    "leak": "{lost} de {total} param em «{step}». Aí está a sua maior oportunidade.",
+    "moves": "{answered} respostas · {followUp} acompanhamentos · {call} chamadas",
+    "quiet": "Ninguém escreveu neste período.",
     "events": {
       "received": "escreveu",
       "answered": "recebeu resposta",

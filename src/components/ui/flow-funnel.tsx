@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { cn } from '@/lib/utils'
 
 export interface FunnelStage {
@@ -6,6 +8,8 @@ export interface FunnelStage {
   value: number
   /** One more fact under the name, e.g. the money in it. */
   note?: string
+  /** Shown under the band, e.g. who is waiting there. */
+  foot?: ReactNode
 }
 
 const W = 100
@@ -23,20 +27,31 @@ function band(from: number, to: number) {
 
 /** How many make it from one stage to the next, read left to right. */
 export function FlowFunnel({ title, hint, stages }: { title: string; hint?: string; stages: FunnelStage[] }) {
-  const shares = funnelShares(stages)
-  const half = shares.map((s) => Math.max(s * FULL, 0.7))
   return (
     <section className="rise rounded-xl bg-card p-4 ring-1 ring-foreground/10">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-base font-medium">{title}</h2>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
-      <div className="overflow-x-auto">
-        <ol className="group/funnel flex min-w-full gap-1">
-          {stages.map((s, i) => (
-            <li
-              key={s.key}
-              className="relative flex h-64 min-w-20 flex-1 flex-col items-center justify-between overflow-hidden rounded-lg px-2 py-3 text-center transition-[background-color,opacity] duration-200 odd:bg-muted/50 group-hover/funnel:opacity-55 hover:bg-muted hover:opacity-100!"
+      <FunnelBands stages={stages} />
+    </section>
+  )
+}
+
+/** The bands alone, for a card that has its own header. `flow`: dots travel along them. */
+export function FunnelBands({ stages, flow }: { stages: FunnelStage[]; flow?: 'running' | 'paused' }) {
+  const shares = funnelShares(stages)
+  const half = shares.map((s) => Math.max(s * FULL, 0.7))
+  return (
+    <div className="overflow-x-auto">
+      <ol className="group/funnel flex min-w-full gap-1">
+        {stages.map((s, i) => (
+          <li key={s.key} className="min-w-24 flex-1 transition-opacity duration-200 group-hover/funnel:opacity-55 hover:opacity-100!">
+            <div
+              className={cn(
+                'relative flex h-64 flex-col items-center justify-between overflow-hidden rounded-lg px-2 py-3 text-center transition-colors duration-200 hover:bg-muted',
+                i % 2 === 0 && 'bg-muted/50',
+              )}
             >
               <svg
                 viewBox={`0 0 ${W} 100`}
@@ -55,18 +70,24 @@ export function FlowFunnel({ title, hint, stages }: { title: string; hint?: stri
                   />
                 ))}
               </svg>
+              {flow && s.value > 0 && (
+                <span aria-hidden className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden">
+                  <span className="engine-track block h-full w-[200%]" style={{ animationPlayState: flow }} />
+                </span>
+              )}
               <span className="relative rounded-full bg-card/85 px-2 text-lg font-semibold tabular-nums">{s.value.toLocaleString()}</span>
-              <span className="relative rounded-full bg-foreground px-2.5 py-0.5 text-xs font-semibold text-background tabular-nums">
+              <span className="absolute top-1/2 -translate-y-1/2 rounded-full bg-foreground px-2.5 py-0.5 text-xs font-semibold text-background tabular-nums">
                 {Math.round(shares[i] * 100)}%
               </span>
               <span className="relative max-w-full rounded-md bg-card/85 px-1.5">
                 <span className="block truncate text-xs font-medium" title={s.label}>{s.label}</span>
                 {s.note && <span className="block truncate text-xs text-muted-foreground tabular-nums">{s.note}</span>}
               </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
+            </div>
+            {s.foot}
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }

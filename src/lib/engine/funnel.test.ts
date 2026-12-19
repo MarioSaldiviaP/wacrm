@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { biggestLeak, clientFunnel, type FunnelMessage } from './funnel'
+
+const stages = ['Nuevo', 'Por reactivar', 'Tibio', 'Demo', 'Cliente', 'Frío'].map((name) => ({ id: name, name }))
+let minute = 0
+const says = (contactId: string, ...who: ('client' | 'us')[]): FunnelMessage[] =>
+  who.map((w) => ({ contactId, conversationId: `c-${contactId}`, name: contactId, fromClient: w === 'client', at: new Date(2026, 0, 1, 0, minute++).toISOString() }))
+
+describe('the client funnel', () => {
+  it('counts each person once per step, from the first message to the sale', () => {
+    const steps = clientFunnel(
+      [
+        ...says('quiet', 'client'),
+        ...says('answered', 'client', 'us', 'us'),
+        ...says('talks', 'client', 'us', 'client', 'us', 'client'),
+        ...says('cold', 'client', 'us', 'client'),
+        ...says('demo', 'client', 'us'),
+        ...says('campaign', 'us'),
+      ],
+      [
+        { contactId: 'demo', stageId: 'Demo', won: false },
+        { contactId: 'cold', stageId: 'Frío', won: false },
+        { contactId: 'campaign', stageId: 'Cliente', won: true },
+      ],
+      stages,
+    )
+    expect(steps.map((s) => [s.key, s.count])).toEqual([
+      ['wrote', 5], ['answered', 4], ['talking', 3], ['Tibio', 1], ['Demo', 1], ['Cliente', 0],
+    ])
+    expect(steps[2].here.map((p) => p.name)).toEqual(['talks'])
+    expect(biggestLeak(steps)).toEqual({ step: 2, lost: 2 })
+  })
+
+  it('works without a pipeline and without clients', () => {
+    expect(clientFunnel([], [], []).map((s) => s.count)).toEqual([0, 0, 0])
+    expect(biggestLeak(clientFunnel([], [], stages))).toBeNull()
+  })
+
+  it('takes a won deal to the end', () => {
+    expect(clientFunnel(says('a', 'client'), [{ contactId: 'a', stageId: 'Nuevo', won: true }], stages).map((s) => s.count)).toEqual([1, 1, 1, 1, 1, 1])
+  })
+})

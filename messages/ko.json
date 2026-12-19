@@ -3727,16 +3727,17 @@
   },
   "Engine": {
     "title": "작동 중인 시스템",
-    "subtitle": "최근 7일간 고객의 단계별 흐름입니다.",
+    "subtitle": "이 기간에 메시지를 보낸 모든 고객과 도달한 단계입니다.",
     "pause": "움직임 일시정지",
     "play": "움직임 재개",
-    "stations": {
-      "received": "수신",
-      "answered": "응답",
-      "followUp": "후속 연락",
-      "call": "통화",
-      "deal": "거래"
+    "steps": {
+      "wrote": "메시지 보냄",
+      "answered": "응답함",
+      "talking": "대화 중"
     },
+    "leak": "{total}명 중 {lost}명이 ‘{step}’ 단계에서 멈췄습니다. 가장 큰 기회입니다.",
+    "moves": "응답 {answered} · 후속 {followUp} · 통화 {call}",
+    "quiet": "이 기간에 메시지를 보낸 고객이 없습니다.",
     "events": {
       "received": "님이 메시지를 보냄",
       "answered": "님에게 응답함",

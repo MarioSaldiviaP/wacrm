@@ -158,7 +158,7 @@ function DashboardPageInner() {
         <SetupChecklist setup={data.setup} />
       ) : (
         <>
-          <EngineCard />
+          <EngineCard range={range} />
           <AttentionRow data={data} now={now} onlineCount={onlineCount} />
           <KpiRow data={data} currency={defaultCurrency} />
           <CallsStrip days={range} />

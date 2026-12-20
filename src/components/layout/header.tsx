@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut, Menu, MessageSquareCode, Settings as SettingsIcon, User } from "lucide-react";
+import { LogOut, Menu, MessageSquareCode, Search, Settings as SettingsIcon, User } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -47,12 +47,15 @@ interface HeaderProps {
   /** Opens or closes the control chat. */
   onToggleControl?: () => void;
   controlOpen?: boolean;
+  /** Opens the search-and-go menu (also Ctrl+K). */
+  onOpenSearch?: () => void;
 }
 
 import { useTranslations } from "next-intl";
 
-export function Header({ onOpenSidebar, onToggleControl, controlOpen }: HeaderProps) {
+export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSearch }: HeaderProps) {
   const t = useTranslations("Header");
+  const tSearch = useTranslations("CommandMenu");
   const pathname = usePathname();
   const { profile, signOut } = useAuth();
   const titleKey = getPageTitleKey(pathname);
@@ -80,6 +83,17 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen }: HeaderPr
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          aria-label={tSearch("title")}
+          aria-keyshortcuts="Control+K"
+          className="flex h-9 items-center gap-2 rounded-md border border-border px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:w-64"
+        >
+          <Search className="size-4" />
+          <span className="hidden flex-1 text-left md:inline">{tSearch("open")}</span>
+          <kbd className="hidden rounded border border-border px-1.5 py-0.5 text-[10px] md:block">Ctrl K</kbd>
+        </button>
         <button
           type="button"
           onClick={onToggleControl}

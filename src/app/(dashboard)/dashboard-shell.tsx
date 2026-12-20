@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { BrandAccountSync } from "@/hooks/use-brand";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
+import { CommandMenu } from "@/components/layout/command-menu";
 import { ControlChat } from "@/components/control/control-chat";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
@@ -26,6 +27,8 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   const [controlOpen, setControlOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const openControl = useCallback(() => setControlOpen(true), []);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -63,6 +66,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           onOpenSidebar={() => setSidebarOpen(true)}
           onToggleControl={() => setControlOpen((open) => !open)}
           controlOpen={controlOpen}
+          onOpenSearch={() => setSearchOpen(true)}
         />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
         <main className="page-enter relative flex-1 overflow-y-auto p-4 sm:p-6">
@@ -72,6 +76,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+      <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} onOpenControl={openControl} />
       <ControlChat key={accountId} open={controlOpen} onClose={() => setControlOpen(false)} />
     </div>
   );

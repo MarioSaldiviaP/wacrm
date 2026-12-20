@@ -150,6 +150,11 @@ export function MessageComposer({
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Opening a chat leaves you ready to type. Not on touch screens,
+  // where it would raise the keyboard over the conversation.
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) textareaRef.current?.focus();
+  }, [conversationId]);
 
   // Enter-to-send only on devices with a mouse/keyboard (fine pointer).
   // On touch devices (phones) Enter inserts a newline and the Send button

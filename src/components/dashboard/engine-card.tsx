@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FunnelBands } from '@/components/ui/flow-funnel'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { biggestLeak, type FunnelStep } from '@/lib/engine/funnel'
 import type { EngineData, PieceKey } from '@/lib/engine/flow'
 import { cn } from '@/lib/utils'
@@ -104,9 +105,15 @@ export function EngineCard({ range }: { range: number }) {
               foot: (
                 <div className="mt-2 flex flex-wrap justify-center gap-1">
                   {s.here.map((p) => (
-                    <Link key={p.id} href={p.href} title={p.name} className="max-w-full truncate rounded-full bg-muted px-2 py-0.5 text-xs hover:bg-accent">
-                      {p.name.split(' ')[0]}
-                    </Link>
+                    <Tooltip key={p.id}>
+                      <TooltipTrigger render={<Link href={p.href} className="max-w-full truncate rounded-full bg-muted px-2 py-0.5 text-xs transition-transform hover:-translate-y-0.5 hover:bg-accent" />}>
+                        {p.name.split(' ')[0]}
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" className="block max-w-64 text-left">
+                        <span className="block font-medium">{p.name}</span>
+                        {p.last && <span className="line-clamp-3 opacity-80">{p.last}</span>}
+                      </TooltipContent>
+                    </Tooltip>
                   ))}
                   {s.waiting > s.here.length && <span className="px-1 py-0.5 text-xs text-muted-foreground">+{s.waiting - s.here.length}</span>}
                 </div>

@@ -3818,5 +3818,22 @@
     "weekText": "Nos últimos 7 dias:\nMensagens recebidas: {received}\nRespostas: {answered}\nAcompanhamentos: {followUp}\nChamadas: {call}\nNegócios com movimento: {deal}",
     "openPanel": "Abrir o Painel",
     "failed": "Não foi possível concluir. Tente de novo."
+  },
+  "CommandMenu": {
+    "title": "Buscar ou ir para",
+    "open": "Buscar ou ir para…",
+    "placeholder": "Busque um cliente ou escreva para onde ir…",
+    "control": "Abrir Controle",
+    "empty": "Nada com «{query}»",
+    "move": "mover",
+    "select": "abrir",
+    "jump": "Alt + número leva você direto",
+    "unread": "Não lida",
+    "groups": {
+      "recent": "Últimas conversas",
+      "people": "Clientes",
+      "go": "Ir para",
+      "create": "Criar"
+    }
   }
 }

@@ -11,6 +11,8 @@ export interface FunnelMessage {
   name: string
   fromClient: boolean
   at: string
+  /** The last thing said in the chat, to read without opening it. */
+  last?: string
 }
 export interface FunnelDeal {
   contactId: string | null
@@ -21,6 +23,7 @@ export interface FunnelPerson {
   id: string
   name: string
   href: string
+  last?: string
 }
 export interface FunnelStep {
   key: string
@@ -47,7 +50,7 @@ export function clientFunnel(
     if (!p) {
       // Nobody is in the funnel until they write.
       if (m.fromClient) {
-        people.set(m.contactId, { person: { id: m.contactId, name: m.name, href: `/inbox?c=${m.conversationId}` }, step: 0, last: m.at })
+        people.set(m.contactId, { person: { id: m.contactId, name: m.name, href: `/inbox?c=${m.conversationId}`, last: m.last }, step: 0, last: m.at })
       }
       continue
     }

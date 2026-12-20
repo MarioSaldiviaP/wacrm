@@ -3818,5 +3818,22 @@
     "weekText": "In the last 7 days:\nMessages received: {received}\nAnswers: {answered}\nFollow-ups: {followUp}\nCalls: {call}\nDeals with activity: {deal}",
     "openPanel": "Open the dashboard",
     "failed": "That did not work. Try again."
+  },
+  "CommandMenu": {
+    "title": "Search or go to",
+    "open": "Search or go to…",
+    "placeholder": "Search a client or type where to go…",
+    "control": "Open Control",
+    "empty": "Nothing for “{query}”",
+    "move": "move",
+    "select": "open",
+    "jump": "Alt + number takes you straight there",
+    "unread": "Unread",
+    "groups": {
+      "recent": "Latest conversations",
+      "people": "Clients",
+      "go": "Go to",
+      "create": "Create"
+    }
   }
 }

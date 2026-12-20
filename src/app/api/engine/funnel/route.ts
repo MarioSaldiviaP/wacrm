@@ -26,14 +26,14 @@ export async function GET(request: Request) {
     type Row = {
       sender_type: string
       created_at: string
-      conversations: { id: string; contact: { id: string; name: string | null; phone: string | null } | null }
+      conversations: { id: string; last_message_text: string | null; contact: { id: string; name: string | null; phone: string | null } | null }
     }
     const readMessages = async () => {
       const rows: Row[] = []
       for (let page = 0; page < PAGES; page++) {
         const { data, error } = await db
           .from('messages')
-          .select('sender_type, created_at, conversations!inner(id, account_id, contact:contacts(id, name, phone))')
+          .select('sender_type, created_at, conversations!inner(id, account_id, last_message_text, contact:contacts(id, name, phone))')
           .eq('conversations.account_id', accountId)
           .gte('created_at', since)
           .order('created_at', { ascending: false })
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     const messages = rows.flatMap((m): FunnelMessage[] => {
       const c = m.conversations.contact
       if (!c || demos.has(c.id)) return []
-      return [{ contactId: c.id, conversationId: m.conversations.id, name: c.name || c.phone || '—', fromClient: m.sender_type === 'customer', at: m.created_at }]
+      return [{ contactId: c.id, conversationId: m.conversations.id, name: c.name || c.phone || '—', fromClient: m.sender_type === 'customer', at: m.created_at, last: m.conversations.last_message_text ?? undefined }]
     })
     const boards = pipelines.data as unknown as { id: string; stages: { id: string; name: string; position: number }[] }[]
     const allDeals = deals.data ?? []

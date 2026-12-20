@@ -451,6 +451,11 @@ html[data-theme="rose"] {
 }
 .page-enter > * { animation: rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .rise { animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* The search-and-go menu drops in (command-menu.tsx). */
+@keyframes command-in {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.97); filter: blur(6px); }
+}
+.command-in { animation: command-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* Who spoke, drawn in the order it happened (call-card.tsx). */
 @keyframes call-turn {
   from { opacity: 0; transform: scaleY(0.2); }
@@ -693,6 +698,8 @@ html[data-brand="bossmaker-wsp"] [data-nav-item] {
   background-color: transparent;
   transition: background-color 150ms var(--bm-out);
 }
+/* This brand paints its own active row. */
+html[data-brand="bossmaker-wsp"] [data-nav-pill] { display: none; }
 html[data-brand="bossmaker-wsp"] [data-nav-item]:hover {
   background-color: var(--bm-fill);
 }

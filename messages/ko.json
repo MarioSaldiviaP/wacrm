@@ -3818,5 +3818,22 @@
     "weekText": "최근 7일:\n받은 메시지: {received}\n응답: {answered}\n후속 연락: {followUp}\n통화: {call}\n진행된 거래: {deal}",
     "openPanel": "대시보드 열기",
     "failed": "완료하지 못했습니다. 다시 시도하세요."
+  },
+  "CommandMenu": {
+    "title": "검색 또는 이동",
+    "open": "검색 또는 이동…",
+    "placeholder": "고객을 검색하거나 이동할 곳을 입력하세요…",
+    "control": "컨트롤 열기",
+    "empty": "“{query}” 결과 없음",
+    "move": "이동",
+    "select": "열기",
+    "jump": "Alt + 숫자로 바로 이동",
+    "unread": "읽지 않음",
+    "groups": {
+      "recent": "최근 대화",
+      "people": "고객",
+      "go": "이동",
+      "create": "만들기"
+    }
   }
 }

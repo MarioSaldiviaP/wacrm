@@ -82,7 +82,10 @@
       "settings": "Cuenta, equipo y canal",
       "calls": "Voz y acuerdos"
     },
-    "calls": "Llamadas"
+    "calls": "Llamadas",
+    "demo": "Modo demo",
+    "demoOn": "Activar el modo demo: llamadas de ejemplo",
+    "demoOff": "Salir del modo demo"
   },
   "Header": {
     "control": "Control",
@@ -3723,7 +3726,9 @@
       "pending": "Por seguir",
       "failed": "No contestaron"
     },
-    "writes": "Siguen por WhatsApp"
+    "writes": "Siguen por WhatsApp",
+    "demo": "Modo demo",
+    "demoSubtitle": "Llamadas de ejemplo: nada se guarda ni se llama a nadie."
   },
   "Engine": {
     "title": "El sistema en marcha",

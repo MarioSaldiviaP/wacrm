@@ -25,9 +25,11 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useCan } from '@/hooks/use-can';
+import { useDemoMode } from '@/hooks/use-demo-mode';
 import { useVoiceConfig } from '@/hooks/use-voice-config';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
+import { demoCalls } from '@/lib/voice/demo-calls';
 import { needsFollowUp } from '@/lib/voice/stats';
 
 type Row = VoiceCall & {
@@ -59,12 +61,15 @@ function Calls() {
   const asked = useSearchParams().get('id');
   const { config } = useVoiceConfig();
   const isAdmin = useCan('edit-settings');
-  const [calls, setCalls] = useState<Row[] | null>(null);
+  const [real, setCalls] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<string | null>(asked);
   const [launching, setLaunching] = useState(false);
+  const [demo] = useDemoMode();
+  // Demo mode: sample calls; nothing is saved and no call goes out.
+  const [sample] = useState(() => demoCalls());
 
   const load = useCallback(async () => {
     // ponytail: the latest 200; page it when an account outgrows that.
@@ -82,7 +87,8 @@ function Calls() {
     void load();
   }, [load]);
 
-  const live = !!calls?.some((c) => c.status === 'started');
+  const calls: Row[] | null = demo ? sample : real;
+  const live = !demo && !!calls?.some((c) => c.status === 'started');
   useEffect(() => {
     if (!live) return;
     const timer = window.setInterval(() => void load(), 4000);
@@ -116,7 +122,8 @@ function Calls() {
         .toLowerCase()
         .includes(words),
   );
-  const current = shown.find((c) => c.id === picked) ?? shown[0];
+  const current =
+    shown.find((c) => c.id === (picked ?? (demo ? 'demo-1' : null))) ?? shown[0];
   const chat = current?.contact?.conversations?.[0]?.id;
 
   return (
@@ -125,14 +132,18 @@ function Calls() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
             {t('title')}
-            {config?.sample && <Badge variant="secondary">{t('sample')}</Badge>}
+            {demo ? (
+              <Badge>{t('demo')}</Badge>
+            ) : (
+              config?.sample && <Badge variant="secondary">{t('sample')}</Badge>
+            )}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
-          {config && !config.outbound_enabled && (
+          <p className="mt-1 text-sm text-muted-foreground">{t(demo ? 'demoSubtitle' : 'subtitle')}</p>
+          {!demo && config && !config.outbound_enabled && (
             <p className="mt-1 text-sm text-muted-foreground">{t('off')}</p>
           )}
         </div>
-        {isAdmin && config?.outbound_enabled && (
+        {!demo && isAdmin && config?.outbound_enabled && (
           <Button onClick={() => setLaunching(true)}>
             <Phone className="size-4" />
             {t('new')}
@@ -243,6 +254,7 @@ function Calls() {
             <CallCard
               call={current}
               onSaved={load}
+              demo={demo}
               header={
                 <div className="flex flex-wrap items-center gap-3">
                   <Avatar size="lg">

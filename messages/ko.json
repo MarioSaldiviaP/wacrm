@@ -82,7 +82,10 @@
       "settings": "계정, 팀, 채널",
       "calls": "음성, 요약 및 합의"
     },
-    "calls": "통화"
+    "calls": "통화",
+    "demo": "데모 모드",
+    "demoOn": "데모 모드 켜기: 예시 통화",
+    "demoOff": "데모 모드 끄기"
   },
   "Header": {
     "control": "제어",
@@ -3723,7 +3726,9 @@
       "pending": "후속 조치",
       "failed": "응답 없음"
     },
-    "writes": "WhatsApp으로 계속"
+    "writes": "WhatsApp으로 계속",
+    "demo": "데모 모드",
+    "demoSubtitle": "예시 통화입니다. 아무것도 저장되지 않고 아무에게도 전화하지 않습니다."
   },
   "Engine": {
     "title": "작동 중인 시스템",

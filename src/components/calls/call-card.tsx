@@ -122,11 +122,14 @@ export function CallCard({
   call,
   header,
   onSaved,
+  demo = false,
 }: {
   call: VoiceCall;
   /** Who it was with, where that isn't already on the page. */
   header?: ReactNode;
   onSaved: () => void;
+  /** Sample call: shows its scenario, saves nothing. */
+  demo?: boolean;
 }) {
   const t = useTranslations('Contacts.detailView.callsTab');
   const tCalls = useTranslations('Calls');
@@ -170,6 +173,13 @@ export function CallCard({
             <Badge variant="outline">{tDemo(call.case_public ? 'casePublic' : 'caseInternal')}</Badge>
           )}
         </div>
+
+        {demo && call.scenario && (
+          <p className="text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">{call.scenario}</span>
+            {call.objective && ` · ${call.objective}`}
+          </p>
+        )}
 
         {call.status === 'started' && (
           <p className="flex items-center gap-2.5 text-sm">
@@ -298,6 +308,7 @@ export function CallCard({
         </Fold>
       )}
 
+      {!demo && (
       <Fold title={tDemo('title')}>
         {(call.cost_usd !== null || call.agent_version) && (
           <p className="mb-2 text-xs break-all text-muted-foreground">
@@ -314,6 +325,7 @@ export function CallCard({
           onSaved={onSaved}
         />
       </Fold>
+      )}
     </Card>
   );
 }

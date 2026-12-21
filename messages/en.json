@@ -82,7 +82,10 @@
       "settings": "Account, team, channel",
       "calls": "Voice and agreements"
     },
-    "calls": "Calls"
+    "calls": "Calls",
+    "demo": "Demo mode",
+    "demoOn": "Turn on demo mode: sample calls",
+    "demoOff": "Leave demo mode"
   },
   "Header": {
     "control": "Control",
@@ -3723,7 +3726,9 @@
       "pending": "To follow up",
       "failed": "No answer"
     },
-    "writes": "Continue on WhatsApp"
+    "writes": "Continue on WhatsApp",
+    "demo": "Demo mode",
+    "demoSubtitle": "Sample calls: nothing is saved and nobody is called."
   },
   "Engine": {
     "title": "The system at work",

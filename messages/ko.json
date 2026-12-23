@@ -3687,6 +3687,13 @@
       "authorizationAdmin": "관리자만 고객 승인을 기록할 수 있습니다.",
       "recordFailed": "기록을 저장하지 못했습니다.",
       "callNotFound": "통화를 찾을 수 없습니다."
+    },
+    "demoAccess": {
+      "invalid": "이름을 입력하고 기간을 선택하세요",
+      "realAccount": "이 계정에는 WhatsApp이 연결되어 있습니다. 데모 접근은 샘플 계정에서만 만들 수 있습니다.",
+      "wrongPin": "PIN이 올바르지 않습니다",
+      "expired": "데모가 종료되었습니다. 새 접근을 요청하세요.",
+      "failed": "데모를 활성화할 수 없습니다. 다시 시도하세요."
     }
   },
   "Brand": {
@@ -3840,5 +3847,27 @@
       "go": "이동",
       "create": "만들기"
     }
+  },
+  "DemoAccess": {
+    "greeting": "{name}님, 안녕하세요",
+    "desc": "데모가 준비되었습니다. 받으신 PIN을 입력해 활성화하세요.",
+    "pinLabel": "PIN",
+    "enter": "데모 열기",
+    "entering": "여는 중...",
+    "networkError": "연결할 수 없습니다. 다시 시도하세요.",
+    "openButton": "데모 접근",
+    "createTitle": "데모 접근 만들기",
+    "createDesc": "사용자를 미리 만듭니다. 링크를 열고 PIN을 입력하면 들어갈 수 있습니다.",
+    "nameLabel": "이름",
+    "daysLabel": "활성화 후 기간",
+    "daysOption": "{days, plural, other {#일}}",
+    "create": "만들기",
+    "creating": "만드는 중...",
+    "readyTitle": "접근 준비 완료",
+    "readyDesc": "PIN 입력 시점부터 {days, plural, other {#일}} 동안 유효합니다. PIN은 한 번만 표시되니 저장하세요.",
+    "linkLabel": "링크",
+    "copy": "복사",
+    "copied": "복사됨",
+    "copyBlocked": "클립보드가 차단되었습니다. 직접 복사하세요"
   }
 }

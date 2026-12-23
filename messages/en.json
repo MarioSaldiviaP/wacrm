@@ -3687,6 +3687,13 @@
       "authorizationAdmin": "Only an admin can record the customer's authorization.",
       "recordFailed": "Couldn't save the record.",
       "callNotFound": "Call not found."
+    },
+    "demoAccess": {
+      "invalid": "Enter a name and choose a duration",
+      "realAccount": "This account has WhatsApp connected. Demo access is only for sample accounts.",
+      "wrongPin": "Wrong PIN",
+      "expired": "This demo has ended. Ask for a new access.",
+      "failed": "Could not activate the demo. Try again."
     }
   },
   "Brand": {
@@ -3840,5 +3847,27 @@
       "go": "Go to",
       "create": "Create"
     }
+  },
+  "DemoAccess": {
+    "greeting": "Hello, {name}",
+    "desc": "Your demo is ready. Enter the PIN we sent you to activate it.",
+    "pinLabel": "PIN",
+    "enter": "Open the demo",
+    "entering": "Opening...",
+    "networkError": "Could not connect. Try again.",
+    "openButton": "Demo access",
+    "createTitle": "Create demo access",
+    "createDesc": "Creates the user for them. They open the link, enter the PIN and they are in.",
+    "nameLabel": "Person's name",
+    "daysLabel": "Duration once activated",
+    "daysOption": "{days, plural, one {# day} other {# days}}",
+    "create": "Create access",
+    "creating": "Creating...",
+    "readyTitle": "Access ready",
+    "readyDesc": "Lasts {days, plural, one {# day} other {# days}} from the moment the PIN is entered. Save the PIN: it is shown once.",
+    "linkLabel": "Link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyBlocked": "Clipboard blocked: copy it manually"
   }
 }

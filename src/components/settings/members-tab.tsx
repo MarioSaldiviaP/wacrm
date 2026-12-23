@@ -72,6 +72,7 @@ import {
   PRESENCE_DOT_CLASS,
   PresenceDot,
 } from '@/components/presence/presence-dot';
+import { DemoAccessDialog } from './demo-access-dialog';
 import { InviteMemberDialog } from './invite-member-dialog';
 import { LeaveAccountCard } from './leave-account-card';
 import { SettingsPanelHead } from './settings-panel-head';
@@ -128,6 +129,7 @@ function fmtExpiresIn(iso: string, t: (key: string, values?: Record<string, stri
 export function MembersTab() {
   const t = useTranslations('Settings.members');
   const tRoles = useTranslations('Settings.roles');
+  const tDemo = useTranslations('DemoAccess');
   const { user, canManageMembers } = useAuth();
   const { getPresence, getRow, now } = usePresence();
 
@@ -136,6 +138,7 @@ export function MembersTab() {
   const [loading, setLoading] = useState(true);
 
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const [removingMember, setRemovingMember] = useState<Member | null>(null);
   const [pendingMemberAction, setPendingMemberAction] = useState<string | null>(
     null,
@@ -287,12 +290,19 @@ export function MembersTab() {
         title={t('title')}
         description={t('description')}
         action={
-          <RequireRole min="admin">
-            <Button onClick={() => setInviteOpen(true)}>
-              <Plus className="size-4" />
-              {t('inviteMember')}
-            </Button>
-          </RequireRole>
+          <div className="flex flex-wrap gap-2">
+            <RequireRole min="owner">
+              <Button variant="outline" onClick={() => setDemoOpen(true)}>
+                {tDemo('openButton')}
+              </Button>
+            </RequireRole>
+            <RequireRole min="admin">
+              <Button onClick={() => setInviteOpen(true)}>
+                <Plus className="size-4" />
+                {t('inviteMember')}
+              </Button>
+            </RequireRole>
+          </div>
         }
       />
 
@@ -562,6 +572,12 @@ export function MembersTab() {
       </RequireRole>
 
       <LeaveAccountCard memberCount={members.length} />
+
+      <DemoAccessDialog
+        open={demoOpen}
+        onOpenChange={setDemoOpen}
+        onCreated={() => void loadEverything()}
+      />
 
       <InviteMemberDialog
         open={inviteOpen}

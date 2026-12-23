@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { demoSlugFromEmail, demoStatus } from '@/lib/auth/demo-status'
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -40,6 +41,25 @@ export async function middleware(request: NextRequest) {
       response.cookies.set(cookie)
     })
     return response
+  }
+
+  // Demo users (see lib/auth/demo-access.ts) only get in while their
+  // clock runs, and never out of the demo account into one of their own.
+  const demo = demoStatus(user)
+  const path = request.nextUrl.pathname
+  if (demo && !path.startsWith('/demo/') && path !== '/api/demo/activate') {
+    const leaving = path === '/api/account/leave' || path.startsWith('/join/')
+    if (demo !== 'active' || leaving) {
+      if (path.startsWith('/api/')) {
+        return withRefreshedCookies(
+          NextResponse.json({ error: 'Demo access only' }, { status: 403 })
+        )
+      }
+      const url = request.nextUrl.clone()
+      url.pathname = demo === 'active' ? '/dashboard' : `/demo/${demoSlugFromEmail(user?.email) ?? ''}`
+      url.search = ''
+      return withRefreshedCookies(NextResponse.redirect(url))
+    }
   }
 
   // Auth pages - redirect to dashboard if already logged in.

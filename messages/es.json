@@ -3687,6 +3687,13 @@
       "authorizationAdmin": "Solo un administrador puede registrar la autorización del cliente.",
       "recordFailed": "No se pudo guardar el registro.",
       "callNotFound": "No se encontró la llamada."
+    },
+    "demoAccess": {
+      "invalid": "Escribe un nombre y elige una duración",
+      "realAccount": "Esta cuenta tiene WhatsApp conectado. El acceso demo solo se crea en cuentas de ejemplo.",
+      "wrongPin": "PIN incorrecto",
+      "expired": "Esta demo ya terminó. Pide un nuevo acceso.",
+      "failed": "No se pudo activar la demo. Intenta de nuevo."
     }
   },
   "Brand": {
@@ -3840,5 +3847,27 @@
       "go": "Ir a",
       "create": "Crear"
     }
+  },
+  "DemoAccess": {
+    "greeting": "Hola, {name}",
+    "desc": "Tu demo está lista. Escribe el PIN que te enviamos para activarla.",
+    "pinLabel": "PIN",
+    "enter": "Entrar a la demo",
+    "entering": "Entrando...",
+    "networkError": "No se pudo conectar. Intenta de nuevo.",
+    "openButton": "Acceso demo",
+    "createTitle": "Crear acceso demo",
+    "createDesc": "Deja el usuario creado. La persona abre el enlace, escribe el PIN y entra.",
+    "nameLabel": "Nombre de la persona",
+    "daysLabel": "Duración desde que lo activa",
+    "daysOption": "{days, plural, one {# día} other {# días}}",
+    "create": "Crear acceso",
+    "creating": "Creando...",
+    "readyTitle": "Acceso listo",
+    "readyDesc": "Dura {days, plural, one {# día} other {# días}} desde que escribe el PIN. Guarda el PIN: se muestra una sola vez.",
+    "linkLabel": "Enlace",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyBlocked": "Portapapeles bloqueado: cópialo a mano"
   }
 }

@@ -80,12 +80,14 @@
       "flows": "Guided chats",
       "aiAgents": "Your 24/7 salesperson",
       "settings": "Account, team, channel",
-      "calls": "Voice and agreements"
+      "calls": "Voice and agreements",
+      "customers": "Who already bought"
     },
     "calls": "Calls",
     "demo": "Demo mode",
     "demoOn": "Turn on demo mode: sample calls",
-    "demoOff": "Leave demo mode"
+    "demoOff": "Leave demo mode",
+    "customers": "Customers"
   },
   "Header": {
     "control": "Control",
@@ -106,7 +108,8 @@
     "menuProfile": "Profile",
     "menuSettings": "Settings",
     "menuSignOut": "Sign out",
-    "calls": "Calls"
+    "calls": "Calls",
+    "customers": "Customers"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"
@@ -998,7 +1001,8 @@
         "proposalSent": "Proposal Sent",
         "negotiation": "Negotiation",
         "won": "Won"
-      }
+      },
+      "showing": "Showing: {what}"
     },
     "board": {
       "dropDealHere": "Drop a deal here",
@@ -3869,5 +3873,44 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyBlocked": "Clipboard blocked: copy it manually"
+  },
+  "Clients": {
+    "title": "Customers",
+    "subtitle": "People who already bought, what each one needs and what comes next.",
+    "search": "Search customer",
+    "empty": "No customers yet",
+    "emptyHint": "They show up here when a deal reaches the last stage or you mark it as won.",
+    "goPipeline": "Go to the pipeline",
+    "loadFailed": "Could not load.",
+    "retry": "Retry",
+    "nobody": "Nobody here.",
+    "newest": "Showing {shown} of {total}.",
+    "next": "What comes next",
+    "noMessages": "No messages yet",
+    "story": "Their story",
+    "previous": "Previous",
+    "following": "Next",
+    "edit": "Details and notes",
+    "openChat": "Open chat",
+    "back": "Back to the dashboard",
+    "steps": "Steps",
+    "reached": "{count, plural, =1 {1 person} other {# people}} got this far in the last {days} days.",
+    "tiles": {
+      "all": "Customers",
+      "value": "Value sold",
+      "waiting": "Waiting for a reply",
+      "quiet": "30 days without contact"
+    },
+    "state": {
+      "waiting": "Waiting for a reply",
+      "quiet": "No contact"
+    },
+    "moments": {
+      "first": "First contact",
+      "message": "Last message",
+      "call": "Call",
+      "missed": "Missed call",
+      "customer": "Became a customer"
+    }
   }
 }

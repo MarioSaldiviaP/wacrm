@@ -28,6 +28,8 @@ interface PipelineBoardProps {
   onDealMoved: (dealId: string, newStageId: string) => void;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
+  /** The column just asked for, lit for a moment. */
+  litStageId?: string | null;
 }
 
 export function PipelineBoard({
@@ -36,6 +38,7 @@ export function PipelineBoard({
   onDealMoved,
   onAddDeal,
   onEditDeal,
+  litStageId,
 }: PipelineBoardProps) {
   const { defaultCurrency } = useAuth();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
@@ -114,6 +117,7 @@ export function PipelineBoard({
             <StageColumn
               key={stage.id}
               index={i}
+              lit={stage.id === litStageId}
               stage={stage}
               deals={stageDeals}
               totalValue={totalValue}
@@ -189,6 +193,7 @@ export function PipelineBoard({
 
 function StageColumn({
   index,
+  lit,
   stage,
   deals,
   totalValue,
@@ -197,6 +202,7 @@ function StageColumn({
   onEditDeal,
 }: {
   index: number;
+  lit: boolean;
   stage: PipelineStage;
   deals: Deal[];
   totalValue: number;
@@ -215,8 +221,9 @@ function StageColumn({
     // on the inner messages region below — intentionally NOT here, so
     // a drag over the column header doesn't highlight the whole column.
     <div
+      id={`stage-${stage.id}`}
       style={{ animationDelay: `${index * 50}ms` }}
-      className="rise flex w-[85vw] min-w-[260px] max-w-[320px] shrink-0 snap-start flex-col overflow-hidden rounded-xl bg-card p-4 ring-1 ring-foreground/10 lg:w-auto lg:max-w-none lg:flex-1 lg:basis-[260px] lg:shrink lg:snap-none"
+      className={`${lit ? "stage-lit" : ""} rise flex w-[85vw] min-w-[260px] max-w-[320px] shrink-0 snap-start flex-col overflow-hidden rounded-xl bg-card p-4 ring-1 ring-foreground/10 lg:w-auto lg:max-w-none lg:flex-1 lg:basis-[260px] lg:shrink lg:snap-none`}
     >
       {/* 3px colored top border — sits above the column's padding */}
       <div

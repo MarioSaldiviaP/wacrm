@@ -80,12 +80,14 @@
       "flows": "안내형 대화",
       "aiAgents": "24시간 영업 담당",
       "settings": "계정, 팀, 채널",
-      "calls": "음성, 요약 및 합의"
+      "calls": "음성, 요약 및 합의",
+      "customers": "이미 구매한 고객"
     },
     "calls": "통화",
     "demo": "데모 모드",
     "demoOn": "데모 모드 켜기: 예시 통화",
-    "demoOff": "데모 모드 끄기"
+    "demoOff": "데모 모드 끄기",
+    "customers": "고객"
   },
   "Header": {
     "control": "제어",
@@ -106,7 +108,8 @@
     "menuProfile": "프로필",
     "menuSettings": "설정",
     "menuSignOut": "로그아웃",
-    "calls": "통화"
+    "calls": "통화",
+    "customers": "고객"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"
@@ -998,7 +1001,8 @@
         "proposalSent": "제안서 발송",
         "negotiation": "협상",
         "won": "성사"
-      }
+      },
+      "showing": "표시 중: {what}"
     },
     "board": {
       "dropDealHere": "여기에 딜을 놓으세요",
@@ -3869,5 +3873,44 @@
     "copy": "복사",
     "copied": "복사됨",
     "copyBlocked": "클립보드가 차단되었습니다. 직접 복사하세요"
+  },
+  "Clients": {
+    "title": "고객",
+    "subtitle": "이미 구매한 고객과 필요한 사항, 다음 단계를 확인하세요.",
+    "search": "고객 검색",
+    "empty": "아직 고객이 없습니다",
+    "emptyHint": "거래가 마지막 단계에 도달하거나 성사로 표시되면 여기에 나타납니다.",
+    "goPipeline": "파이프라인으로 이동",
+    "loadFailed": "불러오지 못했습니다.",
+    "retry": "다시 시도",
+    "nobody": "해당하는 사람이 없습니다.",
+    "newest": "{total}명 중 {shown}명 표시.",
+    "next": "다음 단계",
+    "noMessages": "아직 메시지가 없습니다",
+    "story": "이력",
+    "previous": "이전",
+    "following": "다음",
+    "edit": "정보 및 메모",
+    "openChat": "채팅 열기",
+    "back": "대시보드로 돌아가기",
+    "steps": "단계",
+    "reached": "최근 {days}일 동안 {count}명이 이 단계에 도달했습니다.",
+    "tiles": {
+      "all": "고객",
+      "value": "판매 금액",
+      "waiting": "답변 대기",
+      "quiet": "30일간 연락 없음"
+    },
+    "state": {
+      "waiting": "답변 대기",
+      "quiet": "연락 없음"
+    },
+    "moments": {
+      "first": "첫 접촉",
+      "message": "마지막 메시지",
+      "call": "통화",
+      "missed": "부재중 통화",
+      "customer": "고객 전환"
+    }
   }
 }

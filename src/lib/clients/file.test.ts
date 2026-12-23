@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { clientState, customerValue, isCustomerDeal, story, type ClientFile, type Stage } from './file'
+
+const stages: Stage[] = ['Nuevo', 'Demo', 'Cliente', 'Frío'].map((name, position) => ({ id: name, name, position, pipeline_id: 'p' }))
+const NOW = Date.parse('2026-12-23T12:00:00Z')
+const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString()
+const deal = (stage_id: string, status = 'open', value = 10) => ({
+  id: `d-${stage_id}-${status}`, title: 'Venta', value, currency: 'USD', status, stage_id, pipeline_id: 'p', created_at: ago(5), updated_at: ago(2), closed_at: null,
+})
+const file = (patch: Partial<ClientFile> = {}): ClientFile => ({
+  id: 'c', name: 'Ana', phone: null, company: null, created_at: ago(9), conversations: [], deals: [], voice_calls: [], ...patch,
+})
+const chat = (inbound: number, reply: number | null) => ({
+  id: 'k', status: 'open', created_at: ago(9), last_message_text: 'Hola', last_message_at: ago(Math.min(inbound, reply ?? inbound)), last_inbound_at: ago(inbound), last_reply_at: reply == null ? null : ago(reply),
+})
+
+describe('who is a customer', () => {
+  it('is a won deal or one in the last stage that leads to a sale', () => {
+    expect(['Nuevo', 'Demo', 'Cliente', 'Frío'].map((s) => isCustomerDeal(deal(s), stages))).toEqual([false, false, true, false])
+    expect(isCustomerDeal(deal('Nuevo', 'won'), stages)).toBe(true)
+    expect(isCustomerDeal(deal('Cliente', 'lost'), stages)).toBe(false)
+  })
+  it('never takes a pipeline of one stage as all customers', () => {
+    expect(isCustomerDeal(deal('Nuevo'), stages.slice(0, 1))).toBe(false)
+  })
+  it('adds up only what was sold', () => {
+    expect(customerValue(file({ deals: [deal('Cliente', 'open', 30), deal('Demo', 'open', 99)] }), stages)).toBe(30)
+  })
+})
+
+it('says what each person needs now', () => {
+  expect(clientState(file({ conversations: [chat(1, 2)] }), NOW)).toBe('waiting')
+  expect(clientState(file({ conversations: [chat(1, null)] }), NOW)).toBe('waiting')
+  expect(clientState(file({ conversations: [chat(3, 2)] }), NOW)).toBe('ok')
+  expect(clientState(file({ conversations: [chat(50, 45)] }), NOW)).toBe('quiet')
+})
+
+it('tells the story newest first', () => {
+  expect(story(file({ conversations: [chat(3, 1)], deals: [deal('Cliente')] }), stages).map((m) => m.kind)).toEqual(['message', 'customer', 'first'])
+})

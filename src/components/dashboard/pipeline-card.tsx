@@ -76,7 +76,8 @@ export function PipelineCard({
         ) : (
           <ul className="space-y-2.5">
             {stages.map((s) => (
-              <li key={s.id} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+              <li key={s.id}>
+                <Link href={`/pipelines?stage=${s.id}`} className="-mx-2 grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 <div className="min-w-0">
                   <p className="truncate text-foreground">{s.name}</p>
                   <p className="text-xs text-muted-foreground">{t('deals', { count: s.dealCount })}</p>
@@ -90,6 +91,7 @@ export function PipelineCard({
                 <span className="text-right font-medium text-foreground tabular-nums">
                   {formatCurrency(s.totalValue, currency)}
                 </span>
+                </Link>
               </li>
             ))}
           </ul>

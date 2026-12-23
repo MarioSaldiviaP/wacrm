@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { Suspense, useState, useEffect, useRef, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Pipeline, PipelineStage, Deal } from "@/types";
 import { busiestPipelineId } from "@/lib/pipelines/busiest";
 import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
-import { PipelineAnalytics } from "@/components/pipelines/pipeline-analytics";
+import { PipelineAnalytics, inView, type DealView } from "@/components/pipelines/pipeline-analytics";
 import { Skeleton } from "@/components/dashboard/skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GitBranch, Plus, ChevronDown, Settings } from "lucide-react";
+import { GitBranch, Plus, ChevronDown, Settings, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
@@ -50,6 +51,20 @@ const SPEC_DEFAULT_STAGES = [
 ] as const;
 
 export default function PipelinesPage() {
+  return (
+    <Suspense fallback={null}>
+      <Pipelines />
+    </Suspense>
+  );
+}
+
+function Pipelines() {
+  // `?stage=` lands on a column and `?deal=` opens a deal, whichever pipeline they are in.
+  const params = useSearchParams();
+  const asked = useRef({ stage: params.get("stage"), deal: params.get("deal") });
+  const tAnalytics = useTranslations("Pipelines.analytics");
+  const [view, setView] = useState<DealView | null>(null);
+  const [litStageId, setLitStageId] = useState<string | null>(null);
   const t = useTranslations("Pipelines.page");
   const tGate = useTranslations("GatedButton");
   const supabase = createClient();
@@ -170,6 +185,16 @@ export default function PipelinesPage() {
         initial = busiestPipelineId(list, (open ?? []) as { pipeline_id: string | null }[]) ?? initial;
       }
 
+      const { stage, deal } = asked.current;
+      if (stage || deal) {
+        const { data: home } = await createClient()
+          .from(stage ? "pipeline_stages" : "deals")
+          .select("pipeline_id")
+          .eq("id", (stage ?? deal)!)
+          .maybeSingle();
+        if (list.some((p) => p.id === home?.pipeline_id)) initial = home!.pipeline_id;
+      }
+
       if (cancelled) return;
       setPipelines(list);
       if (list.length > 0) {
@@ -194,7 +219,6 @@ export default function PipelinesPage() {
     if (!selectedPipelineId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setStages([]);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDeals([]);
       return;
     }
@@ -212,6 +236,28 @@ export default function PipelinesPage() {
       cancelled = true;
     };
   }, [selectedPipelineId, loadStages, loadDeals]);
+
+  const goToStage = useCallback((stageId: string) => {
+    document
+      .getElementById(`stage-${stageId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    // Off and on again, so asking twice lights it twice.
+    setLitStageId(null);
+    requestAnimationFrame(() => setLitStageId(stageId));
+  }, []);
+
+  // What the link asked for, once its pipeline is on screen.
+  useEffect(() => {
+    const { stage, deal } = asked.current;
+    if (loading || stages.length === 0 || (!stage && !deal)) return;
+    asked.current = { stage: null, deal: null };
+    const found = deals.find((d) => d.id === deal);
+    if (found) {
+      setEditingDeal(found);
+      setDefaultStageId(found.stage_id);
+      setDealFormOpen(true);
+    } else if (stage) goToStage(stage);
+  }, [loading, stages, deals, goToStage]);
 
   const refreshPipelines = useCallback(async () => {
     const list = await loadPipelines();
@@ -432,14 +478,35 @@ export default function PipelinesPage() {
         </div>
       ) : (
         <>
-          <PipelineAnalytics stages={stages} deals={deals} />
-          <PipelineBoard
+          <PipelineAnalytics
             stages={stages}
             deals={deals}
+            view={view}
+            onView={(next) => {
+              setView(next === view ? null : next);
+              document.getElementById("board")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }}
+            onStage={(id) => {
+              setView(null);
+              goToStage(id);
+            }}
+          />
+          {view && (
+            <Button variant="secondary" size="sm" onClick={() => setView(null)}>
+              {t("showing", { what: tAnalytics(view) })}
+              <X aria-hidden />
+            </Button>
+          )}
+          <div id="board">
+          <PipelineBoard
+            stages={stages}
+            deals={view ? deals.filter((d) => inView(view, d)) : deals}
+            litStageId={litStageId}
             onDealMoved={handleDealMoved}
             onAddDeal={handleAddDeal}
             onEditDeal={handleEditDeal}
           />
+          </div>
         </>
       )}
 

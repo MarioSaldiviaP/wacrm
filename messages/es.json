@@ -80,12 +80,14 @@
       "flows": "Chats guiados",
       "aiAgents": "Tu vendedor 24/7",
       "settings": "Cuenta, equipo y canal",
-      "calls": "Voz y acuerdos"
+      "calls": "Voz y acuerdos",
+      "customers": "Quienes ya te compraron"
     },
     "calls": "Llamadas",
     "demo": "Modo demo",
     "demoOn": "Activar el modo demo: llamadas de ejemplo",
-    "demoOff": "Salir del modo demo"
+    "demoOff": "Salir del modo demo",
+    "customers": "Clientes"
   },
   "Header": {
     "control": "Control",
@@ -106,7 +108,8 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
     "menuSignOut": "Cerrar sesión",
-    "calls": "Llamadas"
+    "calls": "Llamadas",
+    "customers": "Clientes"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"
@@ -998,7 +1001,8 @@
         "proposalSent": "Propuesta enviada",
         "negotiation": "Negociación",
         "won": "Ganado"
-      }
+      },
+      "showing": "Mostrando: {what}"
     },
     "board": {
       "dropDealHere": "Suelta un negocio aquí",
@@ -3869,5 +3873,44 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "copyBlocked": "Portapapeles bloqueado: cópialo a mano"
+  },
+  "Clients": {
+    "title": "Clientes",
+    "subtitle": "Quienes ya te compraron, qué necesita cada uno y qué sigue.",
+    "search": "Buscar cliente",
+    "empty": "Todavía no hay clientes",
+    "emptyHint": "Aparecen aquí cuando un negocio llega a la última etapa o lo marcas como ganado.",
+    "goPipeline": "Ir al pipeline",
+    "loadFailed": "No se pudo cargar.",
+    "retry": "Reintentar",
+    "nobody": "No hay nadie aquí.",
+    "newest": "Se muestran {shown} de {total}.",
+    "next": "Lo que sigue",
+    "noMessages": "Sin mensajes todavía",
+    "story": "Su historia",
+    "previous": "Anterior",
+    "following": "Siguiente",
+    "edit": "Datos y notas",
+    "openChat": "Abrir chat",
+    "back": "Volver al panel",
+    "steps": "Etapas",
+    "reached": "{count, plural, =1 {1 persona llegó} other {# personas llegaron}} hasta aquí en los últimos {days} días.",
+    "tiles": {
+      "all": "Clientes",
+      "value": "Valor vendido",
+      "waiting": "Esperan respuesta",
+      "quiet": "30 días sin contacto"
+    },
+    "state": {
+      "waiting": "Espera respuesta",
+      "quiet": "Sin contacto"
+    },
+    "moments": {
+      "first": "Primer contacto",
+      "message": "Último mensaje",
+      "call": "Llamada",
+      "missed": "Llamada sin contestar",
+      "customer": "Se hizo cliente"
+    }
   }
 }

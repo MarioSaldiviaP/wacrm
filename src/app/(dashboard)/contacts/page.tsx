@@ -2,7 +2,8 @@
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { initialsOf } from '@/components/dashboard/initials';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag } from '@/types';
@@ -77,6 +78,16 @@ interface ContactWithTags extends Contact {
 }
 
 export default function ContactsPage() {
+  return (
+    <Suspense fallback={null}>
+      <Contacts />
+    </Suspense>
+  );
+}
+
+function Contacts() {
+  // `?id=<contact>` opens straight on that person.
+  const asked = useSearchParams().get('id');
   const t = useTranslations('Contacts.page');
   const locale = useLocale();
   const tGate = useTranslations('GatedButton');
@@ -99,8 +110,8 @@ export default function ContactsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editContact, setEditContact] = useState<Contact | null>(null);
   const [editContactTags, setEditContactTags] = useState<ContactTag[]>([]);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [detailContactId, setDetailContactId] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(!!asked);
+  const [detailContactId, setDetailContactId] = useState<string | null>(asked);
   const [importOpen, setImportOpen] = useState(false);
   const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);

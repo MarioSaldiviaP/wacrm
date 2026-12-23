@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import { ArrowDown, ArrowUp, Info, Minus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
@@ -42,6 +43,7 @@ export function DeltaBadge({ change }: { change: Change }) {
 }
 
 export function KpiTile({
+  href,
   title,
   info,
   value,
@@ -50,6 +52,8 @@ export function KpiTile({
   comparisonLabel,
   footer,
 }: {
+  /** What is behind the figure. */
+  href: string
   title: string
   info: string
   value: ReactNode
@@ -59,12 +63,14 @@ export function KpiTile({
   footer: ReactNode
 }) {
   return (
-    <Card size="sm" className="gap-2 px-4">
+    <Card size="sm" className="relative gap-2 px-4 transition-[translate,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <span className="truncate">{title}</span>
+        <Link href={href} className="truncate after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
+          {title}
+        </Link>
         <Tooltip>
           <TooltipTrigger
-            className="inline-flex shrink-0 rounded-full text-muted-foreground/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="relative z-10 inline-flex shrink-0 rounded-full text-muted-foreground/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             aria-label={info}
           >
             <Info className="size-3.5" />

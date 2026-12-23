@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FunnelBands } from '@/components/ui/flow-funnel'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { biggestLeak, type FunnelStep } from '@/lib/engine/funnel'
+import { biggestLeak, stepHref, type FunnelStep } from '@/lib/engine/funnel'
 import type { EngineData, PieceKey } from '@/lib/engine/flow'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
@@ -98,10 +98,11 @@ export function EngineCard({ range }: { range: number }) {
         ) : steps[0]?.count ? (
           <FunnelBands
             flow={paused ? 'paused' : 'running'}
-            stages={steps.map((s) => ({
+            stages={steps.map((s, i) => ({
               key: s.key,
               label: label(s),
               value: s.count,
+              href: stepHref(steps, i, range),
               foot: (
                 <div className="mt-2 flex flex-wrap justify-center gap-1">
                   {s.here.map((p) => (
@@ -115,7 +116,7 @@ export function EngineCard({ range }: { range: number }) {
                       </TooltipContent>
                     </Tooltip>
                   ))}
-                  {s.waiting > s.here.length && <span className="px-1 py-0.5 text-xs text-muted-foreground">+{s.waiting - s.here.length}</span>}
+                  {s.waiting > s.here.length && <Link href={stepHref(steps, i, range)} className="rounded-full px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:underline">+{s.waiting - s.here.length}</Link>}
                 </div>
               ),
             }))}

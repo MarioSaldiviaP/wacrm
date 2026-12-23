@@ -11,7 +11,9 @@ const PAGE = 1000
 const PAGES = 10
 
 /**
- * GET /api/engine/funnel?range=7
+ * GET /api/engine/funnel?range=7[&people=1]
+ *
+ * `people`: also the contact ids behind each step.
  *
  * Any member: who wrote in the period and how far each one got, from the
  * first message to the last stage of the busiest pipeline. Demo chats
@@ -20,7 +22,9 @@ const PAGES = 10
 export async function GET(request: Request) {
   try {
     const { supabase: db, accountId } = await getCurrentAccount()
-    const range = parseOverviewRange(new URL(request.url).searchParams.get('range'))
+    const params = new URL(request.url).searchParams
+    const range = parseOverviewRange(params.get('range'))
+    const withPeople = params.get('people') === '1'
     const since = new Date(Date.now() - range * 86_400_000).toISOString()
 
     type Row = {
@@ -80,7 +84,7 @@ export async function GET(request: Request) {
             .filter((d) => d.pipeline_id === board?.id)
             .map((d): FunnelDeal => ({ contactId: d.contact_id, stageId: d.stage_id, won: d.status === 'won' })),
           [...(board?.stages ?? [])].sort((a, b) => a.position - b.position),
-        ).map((s) => ({ ...s, here: s.here.slice(0, 3), waiting: s.here.length })),
+        ).map((s) => ({ ...s, here: s.here.slice(0, 3), waiting: s.here.length, reached: withPeople ? s.reached : [] })),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     )

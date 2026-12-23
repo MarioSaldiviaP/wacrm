@@ -472,6 +472,14 @@ html[data-theme="rose"] {
   to { clip-path: inset(0); transform: none; }
 }
 .funnel-band { transform-origin: center; animation: funnel-band 560ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* The stage just asked for (pipeline-board.tsx). */
+@keyframes stage-lit { 0%, 60% { box-shadow: 0 0 0 2px var(--primary), 0 0 32px -4px var(--primary); } }
+.stage-lit { animation: stage-lit 1.8s ease-out; }
+/* A card grows into its file, and a list reorders itself (morph.ts). */
+.client-morph { view-transition-class: client; }
+::view-transition-group(*) { animation-duration: 340ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+::view-transition-old(.client), ::view-transition-new(.client) { height: 100%; object-fit: cover; object-position: top; overflow: clip; border-radius: 0.75rem; }
 /* A rate closes its ring (orbit-rings.tsx). */
 @keyframes ring-draw { from { stroke-dasharray: 0 100; } }
 .ring-draw { animation: ring-draw 800ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }

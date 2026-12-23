@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import Link from 'next/link'
+import { ArrowUpRight } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
@@ -10,7 +12,12 @@ export interface FunnelStage {
   note?: string
   /** Shown under the band, e.g. who is waiting there. */
   foot?: ReactNode
+  /** Where the stage leads: a page, or something to do on this one. */
+  href?: string
+  onSelect?: () => void
 }
+
+const HIT = 'peer absolute inset-0 z-10 cursor-pointer rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset'
 
 const W = 100
 /** Half the height a band takes when everyone got there; the halos need the rest. */
@@ -49,14 +56,22 @@ export function FunnelBands({ stages, flow }: { stages: FunnelStage[]; flow?: 'r
           <li key={s.key} className="min-w-24 flex-1 transition-opacity duration-200 group-hover/funnel:opacity-55 hover:opacity-100!">
             <div
               className={cn(
-                'relative flex h-64 flex-col items-center justify-between overflow-hidden rounded-lg px-2 py-3 text-center transition-colors duration-200 hover:bg-muted',
+                'group/stage relative flex h-64 flex-col items-center justify-between overflow-hidden rounded-lg px-2 py-3 text-center transition-colors duration-200 hover:bg-muted',
                 i % 2 === 0 && 'bg-muted/50',
               )}
             >
+              {s.href ? (
+                <Link href={s.href} className={HIT} aria-label={`${s.label}: ${s.value}`} />
+              ) : s.onSelect ? (
+                <button type="button" onClick={s.onSelect} className={HIT} aria-label={`${s.label}: ${s.value}`} />
+              ) : null}
+              {(s.href || s.onSelect) && (
+                <ArrowUpRight aria-hidden className="absolute top-2 right-2 size-4 translate-y-1 text-foreground opacity-0 transition duration-200 group-hover/stage:translate-y-0 group-hover/stage:opacity-100 peer-focus-visible:opacity-100" />
+              )}
               <svg
                 viewBox={`0 0 ${W} 100`}
                 preserveAspectRatio="none"
-                className={cn('absolute inset-0 size-full text-primary', s.value === 0 && 'opacity-35')}
+                className={cn('absolute inset-0 size-full text-primary transition-transform duration-300 ease-out', (s.href || s.onSelect) && 'group-hover/stage:scale-y-110', s.value === 0 && 'opacity-35')}
                 aria-hidden
               >
                 {[1.24, 1.12, 1].map((grow, layer) => (

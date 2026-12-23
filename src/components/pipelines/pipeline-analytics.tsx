@@ -21,6 +21,26 @@ import { useTranslations } from "next-intl";
 interface PipelineAnalyticsProps {
   stages: PipelineStage[];
   deals: Deal[];
+  /** The figure whose deals the board shows, if one was picked. */
+  view: DealView | null;
+  onView: (view: DealView) => void;
+  /** Takes the reader to a stage's column. */
+  onStage: (stageId: string) => void;
+}
+
+export type DealView = "totalDeals" | "pipelineValue" | "avgDealSize" | "weightedValue" | "wonThisMonth" | "lostThisMonth";
+
+function changedThisMonth(d: Deal) {
+  const now = new Date();
+  const ts = d.updated_at ?? d.created_at;
+  return !!ts && new Date(ts) >= new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+/** Which deals a figure counts. */
+export function inView(view: DealView, d: Deal) {
+  if (view === "wonThisMonth") return d.status === "won" && changedThisMonth(d);
+  if (view === "lostThisMonth") return d.status === "lost" && changedThisMonth(d);
+  return d.status !== "lost" && (view !== "weightedValue" || d.status !== "won");
 }
 
 /**
@@ -44,7 +64,7 @@ function computeStageProbability(
   return 0.1 + t * (0.9 - 0.1);
 }
 
-export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
+export function PipelineAnalytics({ stages, deals, view, onView, onStage }: PipelineAnalyticsProps) {
   const t = useTranslations("Pipelines.analytics");
   const { defaultCurrency } = useAuth();
   const sortedStages = useMemo(
@@ -69,18 +89,8 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
       return sum + Number(d.value || 0) * prob;
     }, 0);
 
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thisMonth = (d: Deal) => {
-      const ts = d.updated_at ?? d.created_at;
-      return ts ? new Date(ts) >= monthStart : false;
-    };
-    const wonThisMonth = deals.filter(
-      (d) => d.status === "won" && thisMonth(d),
-    ).length;
-    const lostThisMonth = deals.filter(
-      (d) => d.status === "lost" && thisMonth(d),
-    ).length;
+    const wonThisMonth = deals.filter((d) => inView("wonThisMonth", d)).length;
+    const lostThisMonth = deals.filter((d) => inView("lostThisMonth", d)).length;
 
     return {
       totalCount,
@@ -129,14 +139,21 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
     <TooltipProvider>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {tiles.map(({ key, ...tile }, i) => (
-          <StatTile key={key} index={i} title={t(key)} info={t(`${key}Tooltip`)} {...tile} />
+          <StatTile key={key} index={i} title={t(key)} info={t(`${key}Tooltip`)} pressed={view === key} onSelect={() => onView(key)} {...tile} />
         ))}
       </div>
       {stats.totalCount > 0 && funnel.length > 1 && (
         <FlowFunnel
           title={t("funnel")}
           hint={t("funnelHint")}
-          stages={funnel.map((s) => ({ key: s.id, label: s.name, value: s.count, note: money(s.value) }))}
+          stages={funnel.map((s, i) => ({
+            key: s.id,
+            label: s.name,
+            value: s.count,
+            note: money(s.value),
+            // The last one is where people are customers: they have their own page.
+            ...(i === funnel.length - 1 ? { href: "/customers" } : { onSelect: () => onStage(s.id) }),
+          }))}
         />
       )}
     </TooltipProvider>

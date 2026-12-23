@@ -1,0 +1,173 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+import { isAsideStage } from '@/lib/pipeline-path'
+
+// A person's file: who they are, how far they got and what happened with
+// them. Built from what the account already stores.
+
+export interface Stage {
+  id: string
+  name: string
+  position: number
+  pipeline_id: string
+}
+export interface FileDeal {
+  id: string
+  title: string
+  value: number | string | null
+  currency: string | null
+  status: string | null
+  stage_id: string
+  pipeline_id: string
+  created_at: string
+  updated_at: string | null
+  closed_at: string | null
+}
+export interface FileChat {
+  id: string
+  status: string
+  created_at: string
+  last_message_text: string | null
+  last_message_at: string | null
+  last_inbound_at: string | null
+  last_reply_at: string | null
+}
+export interface FileCall {
+  id: string
+  started_at: string
+  answered: boolean | null
+  summary: string | null
+  pain: string | null
+  agreement: string | null
+  next_step: string | null
+  interest: 'none' | 'low' | 'medium' | 'high' | null
+}
+export interface ClientFile {
+  id: string
+  name: string | null
+  phone: string | null
+  company: string | null
+  created_at: string
+  conversations: FileChat[]
+  deals: FileDeal[]
+  voice_calls: FileCall[]
+}
+
+const time = (iso: string | null | undefined) => (iso ? Date.parse(iso) : 0)
+const newest = <T>(list: T[], at: (item: T) => string | null | undefined) =>
+  [...list].sort((a, b) => time(at(b)) - time(at(a)))
+
+/** The stages that lead to a sale in one pipeline, in order. */
+export const pathOf = (stages: Stage[], pipelineId: string) =>
+  stages
+    .filter((s) => s.pipeline_id === pipelineId && !isAsideStage(s.name))
+    .sort((a, b) => a.position - b.position)
+
+/** Won, or sitting in the last stage of its pipeline: a customer already. */
+export function isCustomerDeal(deal: Pick<FileDeal, 'status' | 'stage_id' | 'pipeline_id'>, stages: Stage[]) {
+  if (deal.status === 'won') return true
+  if (deal.status === 'lost') return false
+  const path = pathOf(stages, deal.pipeline_id)
+  return path.length > 1 && path[path.length - 1].id === deal.stage_id
+}
+
+export const latestChat = (f: ClientFile) => newest(f.conversations, (c) => c.last_message_at)[0]
+export const latestCall = (f: ClientFile) => newest(f.voice_calls, (c) => c.started_at)[0]
+/** The deal that says where the person is: the newest one not lost. */
+export const mainDeal = (f: ClientFile) =>
+  newest(f.deals.filter((d) => d.status !== 'lost'), (d) => d.updated_at ?? d.created_at)[0]
+
+/** Last time anybody spoke, by chat or by phone. */
+export const lastContact = (f: ClientFile) =>
+  Math.max(time(latestChat(f)?.last_message_at), time(latestCall(f)?.started_at))
+
+export const QUIET_DAYS = 30
+export type ClientState = 'waiting' | 'quiet' | 'ok'
+
+/** What a person needs from us now. */
+export function clientState(f: ClientFile, now: number): ClientState {
+  const waits = f.conversations.some(
+    (c) => c.status !== 'closed' && c.last_inbound_at && time(c.last_reply_at) < time(c.last_inbound_at),
+  )
+  if (waits) return 'waiting'
+  return now - lastContact(f) > QUIET_DAYS * 86_400_000 ? 'quiet' : 'ok'
+}
+
+export const customerValue = (f: ClientFile, stages: Stage[]) =>
+  f.deals.filter((d) => isCustomerDeal(d, stages)).reduce((sum, d) => sum + Number(d.value || 0), 0)
+
+export interface Moment {
+  id: string
+  kind: 'first' | 'call' | 'missed' | 'customer' | 'message'
+  at: string
+  text?: string | null
+  href?: string
+}
+
+/** What happened with a person, newest first. */
+export function story(f: ClientFile, stages: Stage[]): Moment[] {
+  const chat = latestChat(f)
+  const moments: Moment[] = [
+    ...f.voice_calls.map((c): Moment => ({
+      id: c.id,
+      kind: c.answered === false ? 'missed' : 'call',
+      at: c.started_at,
+      text: c.agreement ?? c.summary,
+      href: `/calls?id=${c.id}`,
+    })),
+    ...f.deals
+      .filter((d) => isCustomerDeal(d, stages))
+      .map((d): Moment => ({ id: d.id, kind: 'customer', at: d.closed_at ?? d.updated_at ?? d.created_at, text: d.title, href: `/pipelines?deal=${d.id}` })),
+  ]
+  // A chat can be loaded after the person arrived: the earliest date wins.
+  moments.push({ id: 'first', kind: 'first', at: newest([f, ...f.conversations], (x) => x.created_at).at(-1)!.created_at, href: chat && `/inbox?c=${chat.id}` })
+  if (chat?.last_message_at) {
+    moments.push({ id: `m-${chat.id}`, kind: 'message', at: chat.last_message_at, text: chat.last_message_text, href: `/inbox?c=${chat.id}` })
+  }
+  return newest(moments, (m) => m.at)
+}
+
+const COLUMNS = `id, name, phone, company, created_at,
+  conversations(id, status, created_at, last_message_text, last_message_at, last_inbound_at, last_reply_at),
+  deals(id, title, value, currency, status, stage_id, pipeline_id, created_at, updated_at, closed_at),
+  voice_calls(id, started_at, answered, summary, pain, agreement, next_step, interest)`
+
+/** How many files one screen loads. */
+// ponytail: the newest 100; page it when an account outgrows that.
+export const FILES_MAX = 100
+
+export async function loadStages(db: SupabaseClient): Promise<Stage[]> {
+  const { data, error } = await db.from('pipeline_stages').select('id, name, position, pipeline_id')
+  if (error) throw new Error(`stages: ${error.message}`)
+  return data as Stage[]
+}
+
+/** The files asked for, in the order asked. */
+export async function loadFiles(db: SupabaseClient, ids: string[]): Promise<ClientFile[]> {
+  const wanted = ids.slice(0, FILES_MAX)
+  if (wanted.length === 0) return []
+  const { data, error } = await db.from('contacts').select(COLUMNS).in('id', wanted)
+  if (error) throw new Error(`files: ${error.message}`)
+  const byId = new Map((data as unknown as ClientFile[]).map((f) => [f.id, f]))
+  return wanted.flatMap((id) => byId.get(id) ?? [])
+}
+
+/** Everybody who already bought, the most recent first. */
+export async function loadCustomers(db: SupabaseClient) {
+  const stages = await loadStages(db)
+  const last = stages.filter((s) => isCustomerDeal({ status: 'open', stage_id: s.id, pipeline_id: s.pipeline_id }, stages))
+  let query = db
+    .from('deals')
+    .select('contact_id')
+    .not('contact_id', 'is', null)
+    .neq('status', 'lost')
+    .order('updated_at', { ascending: false })
+    .limit(1000)
+  query = last.length
+    ? query.or(`status.eq.won,stage_id.in.(${last.map((s) => s.id).join(',')})`)
+    : query.eq('status', 'won')
+  const { data, error } = await query
+  if (error) throw new Error(`customers: ${error.message}`)
+  const ids = [...new Set((data ?? []).map((d) => d.contact_id as string))]
+  return { stages, total: ids.length, files: await loadFiles(db, ids) }
+}

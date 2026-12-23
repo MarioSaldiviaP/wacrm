@@ -32,7 +32,16 @@ export interface FunnelStep {
   count: number
   /** Who got this far and no further, newest first. People set aside are left out. */
   here: FunnelPerson[]
+  /** Contact ids of everybody counted in this step, newest first. */
+  reached: string[]
 }
+
+/** The last stage of the pipeline is where people are customers; the conversation steps never are. */
+export const isCustomerStep = (steps: { name?: string }[], i: number) => i === steps.length - 1 && !!steps[i].name
+
+/** Where a step leads: its people, or the customers' own page. */
+export const stepHref = (steps: { key: string; name?: string }[], i: number, range: number) =>
+  isCustomerStep(steps, i) ? '/customers' : `/dashboard/people?step=${steps[i].key}&range=${range}`
 
 /** `stages`: the pipeline's, in order. Its first one is where everybody enters, so it isn't a step. */
 export function clientFunnel(
@@ -72,6 +81,7 @@ export function clientFunnel(
   return steps.map((s, i) => ({
     ...s,
     count: all.filter((p) => p.step >= i).length,
+    reached: all.filter((p) => p.step >= i).map((p) => p.person.id),
     here: all.filter((p) => p.step === i && !parked.has(p.person.id)).map((p) => p.person),
   }))
 }

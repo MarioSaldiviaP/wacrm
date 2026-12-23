@@ -79,7 +79,7 @@ export async function loadActivity(db: DB, limit = 20): Promise<ActivityItem[]> 
       kind: 'contact',
       text: t('newContact', { name: c.name || c.phone }),
       at: c.created_at,
-      href: '/contacts',
+      href: `/contacts?id=${c.id}`,
     })
   }
 
@@ -97,7 +97,7 @@ export async function loadActivity(db: DB, limit = 20): Promise<ActivityItem[]> 
         ? t('dealInStage', { title: d.title, stage: stage.name })
         : t('dealUpdated', { title: d.title }),
       at: d.updated_at,
-      href: '/pipelines',
+      href: `/pipelines?deal=${d.id}`,
     })
   }
 

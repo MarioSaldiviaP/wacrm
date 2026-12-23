@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { biggestLeak, clientFunnel, type FunnelMessage } from './funnel'
+import { biggestLeak, clientFunnel, stepHref, type FunnelMessage } from './funnel'
 
 const stages = ['Nuevo', 'Por reactivar', 'Tibio', 'Demo', 'Cliente', 'Frío'].map((name) => ({ id: name, name }))
 let minute = 0
@@ -29,6 +29,10 @@ describe('the client funnel', () => {
     ])
     expect(steps[2].here.map((p) => p.name)).toEqual(['talks'])
     expect(biggestLeak(steps)).toEqual({ step: 2, lost: 2 })
+    expect(steps.every((s) => s.reached.length === s.count)).toBe(true)
+    expect(stepHref(steps, 0, 7)).toBe('/dashboard/people?step=wrote&range=7')
+    expect(stepHref(steps, 5, 7)).toBe('/customers')
+    expect(stepHref(clientFunnel([], [], []), 2, 7)).toBe('/dashboard/people?step=talking&range=7')
   })
 
   it('works without a pipeline and without clients', () => {

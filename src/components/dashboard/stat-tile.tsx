@@ -15,6 +15,8 @@ export function StatTile({
   warn = false,
   flat = false,
   index = 0,
+  onSelect,
+  pressed = false,
 }: {
   icon: LucideIcon
   title: string
@@ -28,15 +30,23 @@ export function StatTile({
   flat?: boolean
   /** Its place in the row, so tiles arrive one after the other. */
   index?: number
+  /** Makes the tile a switch for what the page lists. */
+  onSelect?: () => void
+  pressed?: boolean
 }) {
   return (
     <div
       style={{ animationDelay: `${index * 40}ms` }}
       className={cn(
-        'rise flex min-w-0 flex-col gap-2 rounded-xl p-4 ring-1 ring-foreground/10 last:odd:max-lg:col-span-2',
+        'rise relative flex min-w-0 flex-col gap-2 rounded-xl p-4 ring-1 ring-foreground/10 last:odd:max-lg:col-span-2',
         flat ? 'bg-card-2' : 'bg-card',
+        onSelect && 'transition-[translate,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md',
+        pressed && 'ring-2 ring-primary',
       )}
     >
+      {onSelect && (
+        <button type="button" onClick={onSelect} aria-pressed={pressed} aria-label={title} className="absolute inset-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" />
+      )}
       <div className="flex items-start justify-between gap-2">
         <p className="flex min-h-7 flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <span className="flex items-center gap-1.5">
@@ -44,7 +54,7 @@ export function StatTile({
             {info && (
               <Tooltip>
                 <TooltipTrigger
-                  className="inline-flex shrink-0 rounded-full text-muted-foreground/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="relative z-10 inline-flex shrink-0 rounded-full text-muted-foreground/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   aria-label={info}
                 >
                   <Info className="size-3.5" />

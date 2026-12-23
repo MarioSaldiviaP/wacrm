@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useDemoClient, useDemoView } from "@/hooks/use-demo-mode";
+import { DemoScreens } from "@/components/demo/demo-screens";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { BrandAccountSync } from "@/hooks/use-brand";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -21,6 +23,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { user, loading, accountId } = useAuth();
   const router = useRouter();
   const t = useTranslations("DashboardShell");
+  const [view] = useDemoView();
+  const demo = view !== "real";
+  const client = useDemoClient();
+  const company = (view === "cliente" && client) || undefined;
 
   // Sidebar drawer state — only used on mobile. On lg+ the sidebar is
   // always visible and this stays at `false` (ignored by the component).
@@ -59,11 +65,12 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <BrandAccountSync accountId={accountId} />
       {/* Desktop alerts for new customer messages (opt-in via Settings →
           Your profile). Headless — renders nothing. */}
-      <BrowserNotificationsListener />
+      {!demo && <BrowserNotificationsListener />}
       <Sidebar open={sidebarOpen} onClose={closeSidebar} />
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header
           onOpenSidebar={() => setSidebarOpen(true)}
+          demo={demo}
           onToggleControl={() => setControlOpen((open) => !open)}
           controlOpen={controlOpen}
           onOpenSearch={() => setSearchOpen(true)}
@@ -72,12 +79,17 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         <main className="page-enter relative flex-1 overflow-y-auto p-4 sm:p-6">
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
-          <AccountAccessAlert />
-          {children}
+          {!demo && <AccountAccessAlert />}
+          {/* In a demo view no real page is mounted, so none reads the account. */}
+          {demo ? <DemoScreens key={`${view}:${company}`} view={view} company={company} /> : children}
         </main>
       </div>
-      <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} onOpenControl={openControl} />
-      <ControlChat key={accountId} open={controlOpen} onClose={() => setControlOpen(false)} />
+      {!demo && (
+        <>
+          <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} onOpenControl={openControl} />
+          <ControlChat key={accountId} open={controlOpen} onClose={() => setControlOpen(false)} />
+        </>
+      )}
     </div>
   );
 }

@@ -84,12 +84,19 @@
       "customers": "이미 구매한 고객"
     },
     "calls": "통화",
-    "demo": "데모 모드",
-    "demoOn": "데모 모드 켜기: 예시 통화",
-    "demoOff": "데모 모드 끄기",
+    "views": {
+      "title": "보기",
+      "real": "내 관리",
+      "realHint": "실제 계정",
+      "completa": "전체 데모",
+      "completaHint": "ERP와 모두 연동",
+      "cliente": "고객사",
+      "clienteHint": "고객 사례 데모"
+    },
     "customers": "고객"
   },
   "Header": {
+    "sampleData": "예시 데이터",
     "control": "제어",
     "dashboard": "대시보드",
     "inbox": "인박스",

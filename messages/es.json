@@ -5,7 +5,7 @@
     "descAccept": "Inicia sesión y te llevaremos a la invitación.",
     "descWelcome": "Inicia sesión en tu cuenta",
     "emailLabel": "Correo electrónico",
-    "emailPlaceholder": "you@example.com",
+    "emailPlaceholder": "tu@empresa.com",
     "passwordLabel": "Contraseña",
     "forgotPassword": "¿Olvidaste tu contraseña?",
     "passwordPlaceholder": "Ingresa tu contraseña",
@@ -84,17 +84,22 @@
       "customers": "Quienes ya te compraron",
       "service": "Lo que debes a cada uno"
     },
+    "waiting": {
+      "pipelines": "{count} sin avanzar",
+      "calls": "{count} por seguir",
+      "customers": "{count, plural, one {# dejó de comprar} other {# dejaron de comprar}}",
+      "service": "{count, plural, one {# para hoy o atrasado} other {# para hoy o atrasados}}",
+      "automations": "{count} con error"
+    },
     "calls": "Llamadas",
-    "demo": "Modo demo",
-    "demoOn": "Activar el modo demo: llamadas de ejemplo",
-    "demoOff": "Salir del modo demo",
     "customers": "Clientes",
     "service": "Servicio",
     "groups": {
       "sell": "Vender",
       "care": "Atender",
       "tools": "Herramientas"
-    }
+    },
+    "openMenu": "Abrir menú"
   },
   "Header": {
     "control": "Control",
@@ -170,16 +175,6 @@
       "loadFailed": "No se pudo cargar el panel.",
       "retry": "Reintentar",
       "header": {
-        "greeting": {
-          "morning": "Buenos días, {name}",
-          "afternoon": "Buenas tardes, {name}",
-          "evening": "Buenas noches, {name}"
-        },
-        "greetingNoName": {
-          "morning": "Buenos días",
-          "afternoon": "Buenas tardes",
-          "evening": "Buenas noches"
-        },
         "contextWaiting": "{count, plural, =1 {1 cliente espera respuesta,} other {# clientes esperan respuesta,}} el más antiguo desde hace {wait}.",
         "contextClear": "Ahora mismo nadie espera respuesta.",
         "contextSetup": "Termina la configuración para empezar a recibir mensajes de WhatsApp aquí.",
@@ -384,7 +379,7 @@
       },
       "duration": {
         "seconds": "{value} s",
-        "minutes": "{value} min",
+        "minutes": "{value, number} min",
         "hours": "{value} h {remainder} min",
         "hoursOnly": "{value} h",
         "days": "{value} d {remainder} h",
@@ -768,12 +763,6 @@
       "contactInfo": "Información del contacto",
       "unnamed": "Desconocido",
       "contactDetailsDesc": "Datos del contacto",
-      "referral": {
-        "cameFrom": "Llegó desde:",
-        "ad": "Anuncio",
-        "post": "Publicación",
-        "other": "Referencia"
-      },
       "name": "Nombre",
       "phone": "Teléfono",
       "email": "Correo electrónico",
@@ -838,7 +827,7 @@
     },
     "importModal": {
       "title": "Importar contactos",
-      "desc": "Sube un CSV con una columna <phoneCode>phone</phoneCode> obligatoria. Opcionales: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <tagsCode>tags</tagsCode> (separadas por comas; pon entre comillas las celdas con varias etiquetas).",
+      "desc": "Sube un CSV con una columna <phoneCode>phone</phoneCode> obligatoria. Opcionales: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <sourceCode>source</sourceCode> (Instagram, LinkedIn, Google…), <tagsCode>tags</tagsCode> (separadas por comas; pon entre comillas las celdas con varias etiquetas).",
       "uploadDropzone": "Haz clic para elegir un archivo CSV",
       "uploadHint": ".csv hasta el límite de tu navegador",
       "rowsReady": "{count} fila lista",
@@ -984,7 +973,6 @@
     "page": {
       "title": "Pipelines",
       "subtitle": "Cada negocio, en la etapa en que va. Arrástralo para avanzarlo.",
-      "selectPipeline": "Seleccionar pipeline",
       "noPipelinesYet": "Aún no hay pipelines",
       "managePipelines": "Administrar pipelines",
       "addPipeline": "Agregar pipeline",
@@ -1011,16 +999,26 @@
         "negotiation": "Negociación",
         "won": "Ganado"
       },
-      "showing": "Mostrando: {what}"
+      "moving": "{moving, plural, =0 {Ninguno avanza} =1 {1 avanza} other {# avanzan}}. Nada está detenido.",
+      "movingHeld": "{moving, plural, =0 {Ninguno avanza} =1 {1 avanza} other {# avanzan}} y {stopped, plural, =1 {1 está detenido} other {# están detenidos}}. Donde más se detienen: <go>{stage}</go>.",
+      "whyNot": "Por qué no compran",
+      "views": "Vista",
+      "live": "En vivo",
+      "report": "Reporte",
+      "period": "Negocios creados en",
+      "always": "Todo"
     },
     "board": {
-      "dropDealHere": "Suelta un negocio aquí",
-      "addDeal": "Agregar negocio"
+      "addDeal": "Agregar",
+      "aside": "Fuera del camino",
+      "stopped": "{count, plural, =1 {1 detenido} other {# detenidos}}"
     },
     "card": {
       "noContact": "Sin contacto",
       "won": "Ganado",
-      "lost": "Perdido"
+      "lost": "Perdido",
+      "why": "No compró:",
+      "holdsBack": "Freno:"
     },
     "form": {
       "editDeal": "Editar negocio",
@@ -1063,7 +1061,11 @@
       "toastMarkedLost": "Marcado como perdido",
       "toastReopened": "Negocio reabierto",
       "toastFailedDelete": "Error al eliminar el negocio",
-      "toastDeleted": "Negocio eliminado"
+      "toastDeleted": "Negocio eliminado",
+      "whyLost": "¿Por qué no compró?",
+      "whyLostPlaceholder": "Otro motivo",
+      "whyLostSave": "Guardar",
+      "lostReasons": "Precio · Ya tiene proveedor · Plazo de entrega · No es para ahora · No lo dijo"
     },
     "settings": {
       "managePipeline": "Administrar pipeline",
@@ -1080,34 +1082,32 @@
       "saving": "Guardando...",
       "saveChanges": "Guardar cambios",
       "dragToReorder": "Arrastra para reordenar",
-      "changeColor": "Cambiar color",
       "toastFailedSave": "Error al guardar el pipeline",
       "toastSaved": "Pipeline guardado",
       "toastFailedAddStage": "Error al agregar la etapa",
       "toastMoveOrDeleteDeals": "Primero mueve o elimina los negocios de esta etapa",
       "toastFailedDeleteStage": "Error al eliminar la etapa",
       "toastFailedDeletePipeline": "Error al eliminar el pipeline",
-      "toastDeleted": "Pipeline eliminado",
-      "pickColor": "Elegir el color {color}"
+      "toastDeleted": "Pipeline eliminado"
     },
     "analytics": {
-      "totalDeals": "Total de negocios",
+      "totalDeals": "En proceso",
       "totalDealsTooltip": "Cantidad de negocios de este pipeline que no están marcados como perdidos. Los negocios ganados siguen incluidos.",
-      "pipelineValue": "Valor del pipeline",
+      "pipelineValue": "En juego",
       "pipelineValueTooltip": "Suma de los valores de todos los negocios de este pipeline, excluyendo los marcados como perdidos.",
-      "avgDealSize": "Ticket promedio",
+      "avgDealSize": "Promedio",
       "avgDealSizeTooltip": "Valor del pipeline dividido por el total de negocios: el valor promedio de un solo negocio no perdido.",
-      "weightedValue": "Valor ponderado",
+      "weightedValue": "Probable",
       "weightedValueTooltip": "Ingresos esperados: el valor de cada negocio abierto × la probabilidad de su etapa. Primera etapa ≈ 10%, las etapas avanzan hasta 90%, Ganado = 100%. Los negocios perdidos se excluyen.",
       "wonThisMonth": "Ganados este mes",
       "wonThisMonthTooltip": "Negocios marcados como ganados desde el primer día del mes actual.",
       "lostThisMonth": "Perdidos este mes",
       "lostThisMonthTooltip": "Negocios marcados como perdidos desde el primer día del mes actual.",
-      "howCalculated": "Cómo se calcula {label}",
+      "idle": "Detenidos",
+      "idleTooltip": "Negocios abiertos que nadie ha movido ni editado en más de 7 días.",
       "funnel": "Embudo",
       "funnelHint": "Cuántos negocios llegaron a cada etapa. No cuenta los perdidos.",
-      "idle": "Sin movimiento",
-      "idleTooltip": "Negocios abiertos que nadie ha movido ni editado en más de 7 días."
+      "funnelEmpty": "Ningún negocio nuevo en este período."
     },
     "people": {
       "summary": "{reached, plural, =1 {1 persona llegó} other {# personas llegaron}} hasta aquí · {still, plural, =0 {ninguna sigue} =1 {1 sigue} other {# siguen}} en esta etapa",
@@ -2316,6 +2316,7 @@
       "security": "Acceso y seguridad",
       "appearance": "Apariencia",
       "whatsapp": "WhatsApp",
+      "sources": "Fuentes",
       "templates": "Plantillas",
       "quick-replies": "Respuestas rápidas",
       "fields": "Campos y etiquetas",
@@ -2862,6 +2863,31 @@
         "create": "Activar control por voz",
         "on": "Activado. Ábrelo con el botón «Control»."
       }
+    },
+    "sources": {
+      "title": "Fuentes",
+      "description": "De dónde llega cada persona, en los últimos 90 días. El enlace de cada medio va donde dice su nombre.",
+      "tools": "Conectar otra herramienta",
+      "toolsHint": "Formularios, HubSpot, Make y otras herramientas mandan a cada persona con su medio y su campaña.",
+      "copy": "Copiar el enlace de {medium}",
+      "copyFailed": "No se pudo copiar el enlace.",
+      "people": "{count, plural, one {# persona} other {# personas}}",
+      "how": {
+        "instagram": "Biografía, historias y anuncios",
+        "facebook": "Botón de la página y anuncios",
+        "linkedin": "Página, perfil y mensajes",
+        "youtube": "Descripción de cada video",
+        "google": "Perfil de empresa y anuncios",
+        "ad": "Anuncio de Meta: se reconoce solo",
+        "social": "Publicación de Meta: se reconoce sola",
+        "web": "Botón de WhatsApp del sitio",
+        "direct": "Escriben por su cuenta",
+        "broadcast": "Responden a una campaña",
+        "email": "Firma y cada correo",
+        "call": "Los llaman por teléfono",
+        "team": "Les escribe el equipo",
+        "automation": "Les escribe una automatización"
+      }
     }
   },
   "SignupPage": {
@@ -2877,7 +2903,7 @@
     "fullNameLabel": "Nombre completo",
     "fullNamePlaceholder": "Juan Pérez",
     "emailLabel": "Correo electrónico",
-    "emailPlaceholder": "you@example.com",
+    "emailPlaceholder": "tu@empresa.com",
     "passwordLabel": "Contraseña",
     "passwordPlaceholder": "Al menos 6 caracteres",
     "confirmPasswordLabel": "Confirmar contraseña",
@@ -2894,7 +2920,7 @@
     "title": "Restablecer contraseña",
     "desc": "Ingresa tu correo y te enviaremos un enlace para restablecerla",
     "emailLabel": "Correo electrónico",
-    "emailPlaceholder": "you@example.com",
+    "emailPlaceholder": "tu@empresa.com",
     "sending": "Enviando...",
     "sendLink": "Enviar enlace de restablecimiento"
   },
@@ -3308,7 +3334,8 @@
         "no_open_question": "secuencia detenida: no quedó una pregunta nuestra sin responder",
         "window_closed": "secuencia detenida: la ventana de 24 h ya cerró",
         "demo_chat": "secuencia detenida: es un chat de demo de prueba"
-      }
+      },
+      "demoAccount": "send_webhook: una cuenta demo no envía nada"
     }
   },
   "Validation": {
@@ -3757,6 +3784,10 @@
       "wrongPin": "PIN incorrecto",
       "expired": "Esta demo ya terminó. Pide un nuevo acceso.",
       "failed": "No se pudo activar la demo. Intenta de nuevo."
+    },
+    "demo": {
+      "unknown": "Esa industria no tiene demo.",
+      "nothingToAnswer": "No hay nada por responder en este chat."
     }
   },
   "Brand": {
@@ -3797,12 +3828,12 @@
       "failed": "No contestaron"
     },
     "writes": "Siguen por WhatsApp",
-    "demo": "Modo demo",
-    "demoSubtitle": "Llamadas de ejemplo: nada se guarda ni se llama a nadie."
+    "made": "Se llamó",
+    "agreed": "Hay algo acordado",
+    "ended": "Terminó ahí"
   },
   "Engine": {
     "title": "El sistema en marcha",
-    "subtitle": "Cada persona que te escribió en el período y hasta dónde llegó.",
     "pause": "Pausar el movimiento",
     "play": "Reanudar el movimiento",
     "steps": {
@@ -3836,7 +3867,10 @@
       "broadcasts": "Difusiones",
       "quickReplies": "Respuestas rápidas",
       "teamAlert": "Avisos al equipo"
-    }
+    },
+    "reached": "{count} llegaron · {percent} %",
+    "all": "{count} en total",
+    "report": "Ver reporte"
   },
   "Control": {
     "title": "Control",
@@ -3921,7 +3955,8 @@
       "firstLapsed": "Yo partiría por escribirles a los que dejaron de comprar. ¿Con qué seguimos?",
       "firstNone": "No hay nada urgente. ¿Con qué seguimos?"
     },
-    "homeTeam": "Hola{name}. {waiting, plural, =0 {Nadie espera respuesta} one {Un cliente espera respuesta} other {# clientes esperan respuesta}}. ¿Con qué partimos?"
+    "homeTeam": "Hola{name}. {waiting, plural, =0 {Nadie espera respuesta} one {Un cliente espera respuesta} other {# clientes esperan respuesta}}. ¿Con qué partimos?",
+    "ask": "Busca a alguien o pide el briefing"
   },
   "CommandMenu": {
     "title": "Buscar o ir a",
@@ -4085,5 +4120,252 @@
       "save": "Cargar",
       "done": "{count, plural, =1 {1 cliente cargado} other {# clientes cargados}}."
     }
+  },
+  "Sheet": {
+    "title": "Hoja de ruta",
+    "play": "Escuchar la llamada",
+    "pause": "Pausar",
+    "point": "Punto de la llamada",
+    "listenFrom": "Escuchar desde {time}: {quote}",
+    "audioFailed": "No se pudo reproducir el audio.",
+    "pain": "lo que más cuesta",
+    "ready": "Funciona hoy",
+    "setup": "Se configura contigo",
+    "compare": "Comparar",
+    "today": "Hoy",
+    "then": "Con tu proceso andando",
+    "sample": "Personas de ejemplo",
+    "read": "Leer la conversación",
+    "hide": "Ocultar la conversación",
+    "calendar": "Agregar a mi calendario",
+    "questions": "{count, plural, one {Una respuesta} other {# respuestas}} y llegamos con tu proceso armado",
+    "answered": "Listo: llegamos con tu proceso armado",
+    "mail": "Correo",
+    "moments": {
+      "title": "Momentos de la llamada",
+      "open": {
+        "name": "Abrir",
+        "why": "Decir quién llama y por qué, y esperar un sí."
+      },
+      "understand": {
+        "name": "Entender",
+        "why": "Preguntar por lo que pasa hoy, no por lo que opina."
+      },
+      "pain": {
+        "name": "Encontrar lo difícil",
+        "why": "Una pregunta por vez, desde lo último que dijo."
+      },
+      "confirm": {
+        "name": "Confirmar",
+        "why": "Devolver lo entendido hasta escuchar un sí."
+      },
+      "widen": {
+        "name": "Ampliar",
+        "why": "Buscar a quién más le serviría la misma llamada."
+      },
+      "agree": {
+        "name": "Acordar",
+        "why": "Cerrar con un paso y una persona a cargo."
+      }
+    },
+    "locked": "Se activa con tu proyecto.",
+    "demo": {
+      "name": "Demo",
+      "hint": "Ver el sistema con datos de ejemplo",
+      "here": "Ver un ejemplo",
+      "process": "Verlo en el sistema",
+      "busy": "Preparando…",
+      "failed": "No se pudo abrir. Intenta de nuevo."
+    },
+    "nobody": "Entra con tu correo",
+    "preview": "Lo que conversamos, lo que significa para el proceso y lo que sigue. Se abre con tu correo y un PIN.",
+    "entry": {
+      "ready": "Tu hoja de ruta está lista",
+      "sharedBy": "{name} te compartió una hoja de ruta",
+      "emailHint": "Escribe tu correo y te llega un PIN de 4 dígitos.",
+      "email": "Tu correo",
+      "send": "Enviar PIN",
+      "sending": "Enviando…",
+      "why": "Tiene información de una empresa, por eso pedimos saber quién entra. Usamos tu correo para darte acceso y escribirte sobre esto.",
+      "pinTitle": "Escribe tu PIN",
+      "pinHint": "Lo enviamos a {email}. Vale 15 minutos.",
+      "pin": "PIN de 4 dígitos",
+      "again": "Enviar otro PIN",
+      "againIn": "Enviar otro en {seconds} s",
+      "change": "Cambiar el correo",
+      "nameTitle": "¿Cómo te llamas?",
+      "nameHint": "Es la única vez que lo pedimos.",
+      "name": "Nombre y apellido",
+      "company": "Empresa (opcional)",
+      "enter": "Ver la hoja de ruta",
+      "help": "¿No te llega? Pídelo por WhatsApp",
+      "helpText": "Hola, necesito mi PIN para abrir la hoja de ruta. Mi correo es {email}",
+      "errors": {
+        "email": "Revisa el correo: algo falta.",
+        "pin": "Ese PIN no es el último que te enviamos.",
+        "wait": "Ya te enviamos varios. Espera un rato y pide otro.",
+        "mail": "El correo no salió. Pide tu PIN por WhatsApp.",
+        "network": "No se pudo conectar. Intenta de nuevo."
+      },
+      "pinAsk": "Pídenos el PIN por WhatsApp y escríbelo aquí.",
+      "askPin": "Pedir mi PIN"
+    },
+    "share": {
+      "button": "Compartir",
+      "title": "Compartir esta hoja de ruta",
+      "hint": "Quien la abra deja su correo y recibe su propio PIN.",
+      "audio": "Incluir el audio de la llamada",
+      "mail": "Correo",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado",
+      "copyFailed": "El navegador no dejó copiar.",
+      "text": "Mira la hoja de ruta de {company}:",
+      "subject": "Hoja de ruta de {company}"
+    },
+    "own": {
+      "title": "¿Y en tu negocio?",
+      "hint": "Una llamada corta con {agent} y ves tu propia hoja de ruta.",
+      "phone": "Tu WhatsApp",
+      "ask": "Quiero la mía",
+      "done": "Listo. {host} te escribe para coordinarla."
+    },
+    "letter": {
+      "subject": "{pin} es tu PIN de acceso",
+      "line": "Escríbelo donde lo estás pidiendo. Vale {minutes} minutos.",
+      "open": "Abrir la hoja de ruta",
+      "ignore": "Si no lo pediste, no tienes que hacer nada."
+    },
+    "crm": {
+      "note": "Abrió la hoja de ruta de {company}.",
+      "noteShared": "Abrió la hoja de ruta de {company}. Se la compartió {name}.",
+      "opened": "{who} abrió su hoja de ruta",
+      "arrived": "{who} entró a la hoja de ruta de {company}",
+      "from": "La compartió {name}",
+      "wants": "{who} quiere una hoja de ruta para su negocio",
+      "answered": "{who} respondió las preguntas de su hoja de ruta",
+      "waits": "{who} espera su PIN",
+      "demo": "{who} está probando la demo"
+    },
+    "steps": {
+      "call": "Llamada",
+      "with": "Con {name}",
+      "here": "Estás aquí",
+      "meeting": "Reunión con {name}",
+      "open": "Por fijar",
+      "start": "Puesta en marcha",
+      "startNote": "La fecha la dejan lista en la reunión"
+    },
+    "admin": {
+      "write": "Crear hoja de ruta",
+      "rewrite": "Volver a escribir",
+      "writing": "Leyendo la llamada",
+      "writeHint": "Sus palabras, la etapa de su proceso que toca cada una y lo que sigue. La revisas antes de encender el enlace.",
+      "nobodyTalked": "En esta llamada la persona no alcanzó a hablar.",
+      "needsAi": "Falta conectar la llave de Claude en Agentes de IA.",
+      "writeFailed": "No se pudo escribir. Intenta de nuevo.",
+      "on": "Enlace encendido",
+      "off": "Enlace apagado",
+      "offHint": "Nadie puede abrirlo todavía",
+      "open": "Abrir como cliente",
+      "message": "Hola {name}, aquí está tu hoja de ruta de la llamada: {url}",
+      "failed": "No se pudo guardar. Intenta de nuevo.",
+      "badEmail": "Revisa el correo: algo falta.",
+      "owner": "Tomó la llamada",
+      "invitedBy": "Se la compartió {name}",
+      "byLink": "Llegó por el enlace",
+      "ownerEmail": "Correo de {name}",
+      "client": "cliente",
+      "save": "Guardar",
+      "meeting": "Próxima reunión",
+      "pin": "Dar PIN",
+      "pinHint": "Un PIN para dictarle si el correo no le llega. Vale 15 minutos.",
+      "pinCopied": "PIN copiado. Vale 15 minutos.",
+      "reach": {
+        "link": "Con enlace",
+        "entered": "Entró",
+        "listened": "Escuchó",
+        "demo": "Probó la demo",
+        "shared": "Compartió",
+        "wants": "Quiere avanzar"
+      },
+      "did": {
+        "link": "No ha entrado",
+        "pin": "Pidió su PIN",
+        "entered": "Entró",
+        "listened": "Escuchó la llamada",
+        "demo": "Probó la demo",
+        "shared": "La compartió",
+        "answered": "Respondió las preguntas",
+        "wants": "Quiere la suya"
+      },
+      "again": {
+        "title": "¿Escribirla de nuevo?",
+        "text": "Se reemplaza lo que está escrito. El enlace y quienes entraron siguen igual.",
+        "go": "Escribir de nuevo",
+        "cancel": "Dejar esta"
+      }
+    }
+  },
+  "Demo": {
+    "name": "Demo",
+    "hint": "Ver el sistema con datos de una industria",
+    "again": "Volver a cargarla desde cero",
+    "noErp": "Sin ERP",
+    "withErp": "Mostrar datos del ERP",
+    "back": "Volver a mi cuenta",
+    "exit": "Salir",
+    "toSheet": "Volver a la hoja de ruta",
+    "failed": "No se pudo cambiar. Intenta de nuevo.",
+    "industries": {
+      "alimentos": "Distribuidora de alimentos",
+      "ferreteria": "Ferretería industrial",
+      "clinicos": "Insumos clínicos",
+      "corredora": "Corredora de propiedades"
+    },
+    "erp": {
+      "sample": "Datos de ejemplo",
+      "code": "Código",
+      "priceList": "Lista de precios",
+      "last": "Último documento",
+      "total": "Total con IVA",
+      "credit": "Crédito usado: {used} de {limit}",
+      "usual": "Lo habitual",
+      "stock": "{count, number} en stock"
+    }
+  },
+  "Stream": {
+    "moving": "Avanza",
+    "still": "7 días sin movimiento",
+    "each": "Cada línea, {count} personas",
+    "reached": "{percent} % llegó"
+  },
+  "Origins": {
+    "title": "Llegan por",
+    "share": "{count} de {total} · {percent} %",
+    "inbound": "Inbound",
+    "outbound": "Outbound",
+    "system": "Sistema",
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "linkedin": "LinkedIn",
+    "youtube": "YouTube",
+    "google": "Google",
+    "ad": "Campaña de pago",
+    "social": "Redes sociales",
+    "web": "Sitio web",
+    "direct": "Directo",
+    "broadcast": "Difusión",
+    "email": "Correo",
+    "call": "Llamada",
+    "team": "Equipo",
+    "automation": "Automático",
+    "star": "Destacar {medium}",
+    "unstar": "Dejar de destacar {medium}",
+    "journeys": "Cada sistema hasta la venta",
+    "hello": "{medium, select, web {Hola, los vi en su sitio web} email {Hola, recibí su correo} other {Hola, los vi en {name}}}",
+    "cameFrom": "Llegó por",
+    "auto": "Según lo registrado",
+    "open": "Ver el anuncio",
+    "notSaved": "No se pudo guardar el medio."
   }
 }

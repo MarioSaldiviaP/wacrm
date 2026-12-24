@@ -48,6 +48,7 @@ import { AUTOMATION_TEMPLATES, type TemplateSlug } from "@/lib/automations/templ
 import { triggerMeta, formatRelative, isKnownTrigger } from "@/lib/automations/trigger-meta"
 import { countSequenceRules, readSequenceRules } from "@/lib/automations/sequence-rules"
 import { cn } from "@/lib/utils"
+import { Title } from "@/components/layout/title"
 
 const TEMPLATE_ORDER: TemplateSlug[] = [
   "welcome_message",
@@ -171,7 +172,7 @@ export default function AutomationsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
+          <Title>{t("title")}</Title>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("subtitle")}
           </p>

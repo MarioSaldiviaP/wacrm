@@ -12,12 +12,10 @@ import {
   isDemoConversation,
   type InboxFilter,
 } from "@/lib/inbox/inbox-filters";
-import { cn } from "@/lib/utils";
+import { cn, shortAge } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
 import { Search, ChevronDown, X, SquarePen } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
-import { useLocale, useTranslations } from "next-intl";
-import { getDateLocale } from "@/i18n/date-locale";
+import { useFormatter, useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -47,9 +45,9 @@ interface ConversationListProps {
 }
 
 const STATUS_COLORS: Record<ConversationStatus, string> = {
-  open: "bg-primary",
+  open: "bg-muted-foreground/40",
   pending: "bg-amber-500",
-  closed: "bg-muted-foreground",
+  closed: "ring-1 ring-muted-foreground/40 ring-inset",
 };
 
 
@@ -279,7 +277,8 @@ export function ConversationList({
 
         <div className="flex flex-wrap items-center gap-1">
           <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center justify-center h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground rounded-md hover:bg-muted">
+            <DropdownMenuTrigger data-on={filter === FILTER_OPTIONS[0].value ? undefined : ""}
+              className="pill h-7 gap-1 px-2.5 text-xs">
                 {activeFilter?.label ?? t("filterAll")}
                 <ChevronDown className="h-3 w-3" />
             </DropdownMenuTrigger>
@@ -307,18 +306,12 @@ export function ConversationList({
           {tags.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger
-                className={cn(
-                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
-                  selectedTagIds.length > 0
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
+                data-on={selectedTagIds.length > 0 ? "" : undefined}
+                className="pill h-7 gap-1 px-2.5 text-xs"
               >
                 {t("tags")}
                 {selectedTagIds.length > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                    {selectedTagIds.length}
-                  </span>
+                  <b>{selectedTagIds.length}</b>
                 )}
                 <ChevronDown className="h-3 w-3" />
               </DropdownMenuTrigger>
@@ -454,6 +447,7 @@ export function ConversationList({
                 conversation={conv}
                 isActive={conv.id === activeConversationId}
                 onSelect={handleSelect}
+                now={now}
                 t={t}
               />
             ))}
@@ -468,6 +462,7 @@ interface ConversationItemProps {
   conversation: Conversation;
   isActive: boolean;
   onSelect: (conversation: Conversation) => void;
+  now: number;
   t: ReturnType<typeof useTranslations>;
 }
 
@@ -475,9 +470,10 @@ function ConversationItem({
   conversation,
   isActive,
   onSelect,
+  now,
   t,
 }: ConversationItemProps) {
-  const dateLocale = getDateLocale(useLocale());
+  const format = useFormatter();
   const contact = conversation.contact;
   const displayName = contact?.name || contact?.phone || t("unknown");
   const initials = displayName.charAt(0).toUpperCase();
@@ -486,19 +482,15 @@ function ConversationItem({
     onSelect(conversation);
   }, [onSelect, conversation]);
 
-  const timeAgo = conversation.last_message_at
-    ? formatDistanceToNow(new Date(conversation.last_message_at), {
-        locale: dateLocale,
-        addSuffix: false,
-      })
-    : "";
+  const last = conversation.last_message_at && new Date(conversation.last_message_at);
 
   return (
     <button
       onClick={handleClick}
+      data-here={isActive || undefined}
       className={cn(
-        "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50",
-        isActive && "border-l-2 border-primary bg-muted/70"
+        "mx-2 flex w-[calc(100%-1rem)] items-start gap-3 rounded-[13px] px-3 py-3 text-left transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        isActive && "bg-(--fill)"
       )}
     >
       {/* Avatar */}
@@ -520,7 +512,11 @@ function ConversationItem({
           <span className="truncate text-sm font-medium text-foreground">
             {displayName}
           </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
+          {last && (
+            <time dateTime={last.toISOString()} title={format.relativeTime(last, new Date(now))} className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+              {shortAge(last, now)}
+            </time>
+          )}
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p className="truncate text-xs text-muted-foreground">

@@ -1,6 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+import { isMedium } from './media'
+
 export interface ContactReferralSource {
+  /** The medium, when a link, an integration or somebody here said it (media.ts). */
+  medium?: string
   source_type?: string
   source_id?: string
   source_url?: string
@@ -16,6 +20,7 @@ export interface ContactReferralSource {
 type ReferralField = keyof ContactReferralSource
 
 const TEXT_FIELD_LIMITS: Partial<Record<ReferralField, number>> = {
+  medium: 32,
   source_type: 32,
   source_id: 128,
   headline: 500,
@@ -64,6 +69,7 @@ export function parseReferral(raw: unknown): ContactReferralSource | null {
   }
   if (referral.source_type) referral.source_type = referral.source_type.toLowerCase()
   if (referral.media_type) referral.media_type = referral.media_type.toLowerCase()
+  if (!isMedium(referral.medium)) delete referral.medium
 
   for (const field of URL_FIELDS) {
     const url = safeReferralUrl(input[field])

@@ -29,7 +29,7 @@ import { isTeamAlertPhone } from './team-alert'
 import { isDemoContact } from '@/lib/contacts/demo-chat'
 import { SERVICE_WINDOW_MS } from '@/lib/automations/sequence-rules'
 import { loadClientBrief } from './client-brief'
-import { reviewReply, sentTexts, transcriptText, withReview } from './review'
+import { reviewReply, sentTexts, withReview } from './review'
 import { createAgentImageLoader } from './media'
 import { createAudioTranscriber } from './transcribe'
 import { buildAgentSystem, runAgentTurn, type AgentTurnResult } from './run'
@@ -387,7 +387,7 @@ export async function dispatchInboundToSalesAgent(
   // A second look before the client gets it. What fails is written once
   // more; tools stay out of reach, their work is already done.
   const sent = sentTexts(messages)
-  const sources = [...system.map((b) => b.text), transcriptText(messages)].join('\n')
+  const sources = [...system.map((b) => b.text), ...sent].join('\n')
   let reply = result.reply
   let review = reviewReply(reply, sent, sources)
   if (review.fix.length > 0 && Date.now() - startedAt < REVIEW_DEADLINE_MS) {

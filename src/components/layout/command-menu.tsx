@@ -9,7 +9,7 @@ import { Briefcase, MessageSquare, MessageSquareCode, Radio, Search, UserPlus, Z
 import { digitIndex, likeTerm, matches } from '@/lib/command/match'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
-import { bottomNavItems, innerNavItems, navItems } from './sidebar'
+import { bottomNavItems, innerNavItems, navItems } from './nav'
 
 // One place to search a client or go anywhere, without the mouse:
 // Ctrl+K or "/" opens it, Alt+number goes straight to a section.

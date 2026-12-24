@@ -23,6 +23,7 @@ vi.mock('@/lib/api/v1/contacts', async (importOriginal) => ({
   getContactById: mocks.getContactById,
 }));
 
+import { referralInput } from '@/lib/api/v1/contacts';
 import { POST } from './route';
 
 function createRequest(body: unknown) {
@@ -77,5 +78,33 @@ describe('POST /api/v1/contacts tags', () => {
 
     expect(mocks.addContactTags).not.toHaveBeenCalled();
     expect(mocks.setContactTags).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/v1/contacts medium', () => {
+  it('keeps where a form or another tool got them', async () => {
+    mocks.findOrCreateContact.mockResolvedValue({ id: 'c1', created: true });
+
+    await POST(createRequest({ phone: '+14155550123', medium: 'LinkedIn', campaign: 'Spring sale' }));
+
+    expect(mocks.findOrCreateContact.mock.calls[0][3]).toMatchObject({
+      referral_source: { medium: 'linkedin', headline: 'Spring sale' },
+    });
+  });
+
+  it('refuses a medium it does not know, before creating anybody', async () => {
+    const res = await POST(createRequest({ phone: '+14155550123', medium: 'a friend' }));
+
+    expect(res.status).toBe(400);
+    expect(mocks.findOrCreateContact).not.toHaveBeenCalled();
+  });
+});
+
+describe('referralInput', () => {
+  it('changes only what is sent, over what is stored', () => {
+    const stored = { source_type: 'ad', headline: 'Spring sale' };
+    expect(referralInput({ name: 'Ada' }, stored)).toBeUndefined();
+    expect(referralInput({ medium: 'instagram' }, stored)).toEqual({ ...stored, medium: 'instagram' });
+    expect(referralInput({ medium: null, campaign: null }, { medium: 'google', headline: 'x' })).toBeNull();
   });
 });

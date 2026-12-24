@@ -21,6 +21,7 @@ import { Bar, StatTile } from '@/components/dashboard/stat-tile';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { broadcastTotals, getBroadcastStatus } from '@/lib/broadcast-status';
+import { Title } from '@/components/layout/title';
 import { useTranslations } from 'next-intl';
 
 /**
@@ -189,7 +190,7 @@ export default function BroadcastsPage() {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+          <Title>{t('title')}</Title>
           <p className="mt-1 text-sm text-muted-foreground">
             {t('subtitle')}
           </p>
@@ -227,12 +228,11 @@ export default function BroadcastsPage() {
       ) : (
         <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile icon={Users} title={t('table.recipients')} value={totals.recipients} />
+          <StatTile title={t('table.recipients')} value={totals.recipients} />
           {rates.map(({ key, icon }, i) => (
             <StatTile
               key={key}
               index={i + 1}
-              icon={icon}
               title={tStats(key)}
               value={totals.recipients ? `${percent(totals[key], totals.recipients)}%` : '—'}
               chart={<Bar total={totals.recipients} parts={[[totals[key], 'bg-primary']]} />}

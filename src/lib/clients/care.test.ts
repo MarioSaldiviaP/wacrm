@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayOf, isLapsed, isOverdue, kindOf, readAmount, readDay, readPortfolio, rhythm, type Care } from './care'
+import { cleanReason, countReasons, dayOf, isLapsed, isOverdue, kindOf, readAmount, readDay, readPortfolio, rhythm, type Care } from './care'
 
 const NOW = new Date(2026, 11, 23, 22, 30).getTime()
 const care = (last: string | null, every: number | null = 7): Care => ({ seller: null, zone: null, last_order_at: last, order_every_days: every, monthly_value: null, no_buy_reason: null })
@@ -22,6 +22,12 @@ it('is overdue from the day after, by the local calendar', () => {
 
 it('files what the assistant reports', () => {
   expect(['Reclamo por producto vencido', 'Quiere que pase el vendedor', 'Pedido fuera de lista', 'Pregunta por crédito'].map(kindOf)).toEqual(['claim', 'visit', 'order', 'task'])
+})
+
+it('counts the reasons not to buy as the same one however they are written', () => {
+  const said = ['precio.', '  Precio ', 'ya tiene   proveedor', '', '...', 'x'.repeat(90)].map(cleanReason)
+  expect(said).toEqual(['Precio', 'Precio', 'Ya tiene proveedor', null, null, `X${'x'.repeat(59)}`])
+  expect(countReasons(said).slice(0, 2)).toEqual([['Precio', 2], ['Ya tiene proveedor', 1]])
 })
 
 describe('the portfolio sheet', () => {

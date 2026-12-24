@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useLocale, useTranslations } from 'next-intl';
-import { formatDistanceToNow } from 'date-fns';
-import { getDateLocale } from '@/i18n/date-locale';
+import { useFormatter, useNow, useTranslations } from 'next-intl';
 import {
   Activity,
   BadgeCheck,
@@ -78,7 +76,8 @@ const FILTER_ORDER: AgentToolName[] = [
  */
 export function AiAgentActivity() {
   const t = useTranslations('Agents.activity');
-  const dateLocale = getDateLocale(useLocale());
+  const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
   const { accountId } = useAuth();
   const [filter, setFilter] = useState<AgentToolName | null>(null);
   const [data, setData] = useState<ActionsResponse | null>(null);
@@ -224,10 +223,7 @@ export function AiAgentActivity() {
                       dateTime={a.created_at}
                       className="whitespace-nowrap text-xs text-muted-foreground"
                     >
-                      {formatDistanceToNow(new Date(a.created_at), {
-                        addSuffix: true,
-                        locale: dateLocale,
-                      })}
+                      {format.relativeTime(new Date(a.created_at), now)}
                     </time>
                     {a.conversation_id && (
                       <Link
@@ -267,25 +263,11 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-        active
-          ? 'border-primary bg-primary/10 text-foreground'
-          : 'border-border bg-card text-muted-foreground hover:bg-muted',
-      )}
+      className="pill text-xs"
     >
       {Icon && <Icon className="h-3.5 w-3.5" />}
       {label}
-      {count !== null && (
-        <span
-          className={cn(
-            'rounded-full px-1.5 tabular-nums',
-            active ? 'bg-primary/20' : 'bg-muted',
-          )}
-        >
-          {count}
-        </span>
-      )}
+      {count !== null && <b>{count}</b>}
     </button>
   );
 }

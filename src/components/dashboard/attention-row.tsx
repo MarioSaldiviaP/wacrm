@@ -10,17 +10,16 @@ import { cn } from '@/lib/utils'
 import { FailedMessagesDialog } from './failed-messages-dialog'
 import { Skeleton } from './skeleton'
 
-type Tone = 'critical' | 'warning' | 'serious' | 'calm'
+type Tone = 'critical' | 'waiting' | 'calm'
 
 const TONE_CLASS: Record<Tone, string> = {
-  critical: 'bg-status-critical/12 text-status-critical',
-  warning: 'bg-status-warning/14 text-status-warning',
-  serious: 'bg-status-serious/12 text-status-serious',
-  calm: 'bg-muted text-muted-foreground',
+  critical: 'text-status-critical',
+  waiting: 'text-primary',
+  calm: 'text-muted-foreground',
 }
 
 const TILE_CLASS =
-  'group flex w-full items-center gap-3 rounded-xl bg-card px-4 py-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+  'group flex w-full items-center gap-3 rounded-xl bg-card px-3 py-2.5 text-left'
 
 function TileBody({
   icon: Icon,
@@ -37,12 +36,12 @@ function TileBody({
 }) {
   return (
     <>
-      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', TONE_CLASS[tone])}>
-        <Icon className="size-4" />
+      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-[13px] bg-(--fill-2)', TONE_CLASS[tone])}>
+        <Icon className="size-4.5" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
-          <span className="text-xl leading-none font-semibold text-foreground tabular-nums">{value}</span>
+          <span className={cn('text-2xl leading-none font-light tabular-nums', TONE_CLASS[tone])}>{value}</span>
           <span className="truncate text-sm text-foreground/90">{label}</span>
         </span>
         <span className="mt-1 block truncate text-xs text-muted-foreground">{meta}</span>
@@ -79,7 +78,7 @@ export function AttentionRow({
       <Link href="/inbox?filter=unassigned" className={TILE_CLASS}>
         <TileBody
           icon={UserPlus}
-          tone={a.unassigned > 0 ? 'warning' : 'calm'}
+          tone={a.unassigned > 0 ? 'waiting' : 'calm'}
           value={a.unassigned}
           label={t('unassigned')}
           meta={t('onlineNow', { count: onlineCount })}
@@ -88,7 +87,7 @@ export function AttentionRow({
       <Link href="/inbox?filter=expiring" className={TILE_CLASS}>
         <TileBody
           icon={Clock}
-          tone={a.windowsClosing > 0 ? 'serious' : 'calm'}
+          tone={a.windowsClosing > 0 ? 'waiting' : 'calm'}
           value={a.windowsClosing}
           label={t('closing')}
           meta={t('closingMeta')}

@@ -70,6 +70,9 @@ import {
   contactSearchPattern,
 } from '@/lib/contacts/search-filter';
 import { pageAfterRangeError, pageAfterShrink } from '@/lib/contacts/page-bounds';
+import { Title } from '@/components/layout/title';
+import { CameFrom } from '@/components/stream/origins';
+import { loadOrigins, type Origin } from '@/lib/engine/origin';
 
 const PAGE_SIZE = 25;
 
@@ -91,6 +94,7 @@ function Contacts() {
   const t = useTranslations('Contacts.page');
   const locale = useLocale();
   const tGate = useTranslations('GatedButton');
+  const tOrigins = useTranslations('Origins');
   const supabase = createClient();
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
@@ -98,6 +102,7 @@ function Contacts() {
   const [callOpen, setCallOpen] = useState(false);
 
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
+  const [origins, setOrigins] = useState<Map<string, Origin>>(new Map());
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -251,6 +256,11 @@ function Contacts() {
 
     setContacts(enriched);
     setLoading(false);
+    loadOrigins(supabase, contactIds)
+      .then((all) => {
+        if (seq === fetchSeq.current) setOrigins(all);
+      })
+      .catch((error) => console.error('[contacts] origins', error));
   }, [supabase, page, search, selectedTagIds, countryCode, tagsMap, t]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
@@ -389,7 +399,7 @@ function Contacts() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+          <Title>{t('title')}</Title>
           <p className="text-sm text-muted-foreground mt-1">
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
@@ -606,6 +616,7 @@ function Contacts() {
                 />
               </TableHead>
               <TableHead className="text-muted-foreground">{t('tableColumns.name')}</TableHead>
+              <TableHead className="text-muted-foreground hidden md:table-cell">{tOrigins('cameFrom')}</TableHead>
               <TableHead className="text-muted-foreground">{t('tableColumns.phone')}</TableHead>
               <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.email')}</TableHead>
               <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.company')}</TableHead>
@@ -617,7 +628,7 @@ function Contacts() {
           <TableBody>
             {loading ? (
               <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
+                <TableCell colSpan={9} className="text-center py-12">
                   <div className="flex flex-col items-center gap-2">
                     <Loader2 className="size-6 animate-spin text-primary" />
                     <p className="text-sm text-muted-foreground">{t('loading')}</p>
@@ -626,7 +637,7 @@ function Contacts() {
               </TableRow>
             ) : contacts.length === 0 ? (
               <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
+                <TableCell colSpan={9} className="text-center py-12">
                   <div className="flex flex-col items-center gap-2">
                     <Users className="size-8 text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">
@@ -671,6 +682,9 @@ function Contacts() {
                       </Avatar>
                       {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
                     </span>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
+                    {origins.has(contact.id) && <CameFrom origin={origins.get(contact.id)!} className="max-w-44" />}
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {contact.phone}

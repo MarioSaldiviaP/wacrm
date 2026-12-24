@@ -23,6 +23,7 @@ import { getDateLocale } from "@/i18n/date-locale";
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { Title } from "@/components/layout/title";
 
 /**
  * Run history viewer.
@@ -185,7 +186,7 @@ export default function FlowRunsPage() {
         <ArrowLeft className="h-3 w-3" />
         {flow.name}
       </button>
-      <h1 className="text-xl font-semibold text-foreground">{t("title")}</h1>
+      <Title>{t("title")}</Title>
       <p className="mt-1 text-sm text-muted-foreground">
         {t("description")}
       </p>

@@ -2,20 +2,22 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Bot, Sparkles, Settings2, BarChart3, Activity } from 'lucide-react';
+import { Sparkles, Settings2, BarChart3, Activity } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { AiPlayground } from '@/components/agents/ai-playground';
 import { AiUsageCard } from '@/components/agents/ai-usage';
 import { AiAgentActivity } from '@/components/agents/ai-agent-activity';
 import { AiConfig } from '@/components/settings/ai-config';
+import { DemoKnowledge } from '@/components/demo/demo-knowledge';
 import { useAuth } from '@/hooks/use-auth';
 import { canEditSettings } from '@/lib/auth/roles';
+import { Title } from '@/components/layout/title';
 
 type Tab = 'playground' | 'activity' | 'setup' | 'usage';
 
 export default function AgentsPage() {
   const t = useTranslations('Agents');
-  const { accountRole } = useAuth();
+  const { account, accountRole } = useAuth();
   const canViewUsage = accountRole ? canEditSettings(accountRole) : false;
   const [tab, setTab] = useState<Tab>('playground');
   const [decided, setDecided] = useState(false);
@@ -46,14 +48,19 @@ export default function AgentsPage() {
     };
   }, []);
 
+  const heading = <Title>{t('title')}</Title>;
+
+  if (account?.demo_world)
+    return (
+      <div className="space-y-6">
+        {heading}
+        <DemoKnowledge accountId={account.id} />
+      </div>
+    );
+
   return (
     <div>
-      <div className="flex items-center gap-2">
-        <Bot className="h-6 w-6 text-primary" />
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {t('title')}
-        </h1>
-      </div>
+      {heading}
       <p className="mt-1 text-sm text-muted-foreground">
         {t('description')}
       </p>

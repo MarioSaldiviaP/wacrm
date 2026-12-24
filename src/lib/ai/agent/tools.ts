@@ -46,6 +46,13 @@ export interface AgentToolDefinition {
   input_schema: Record<string, unknown>
 }
 
+/** Few words and always the same ones, so the reasons can be counted. */
+const WHY_NOT = {
+  type: 'string',
+  description:
+    'Solo si dijo por qué no compra, qué lo frena o qué no le gustó de lo que vio. En una a tres palabras, siempre las mismas: «Precio», «Ya tiene proveedor», «Plazo de entrega», «No es para ahora». Si es otra cosa, di cuál igual de corto, como «Falta de stock». Si no lo dijo, no lo incluyas.',
+}
+
 export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'guardar_lead',
@@ -116,6 +123,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
           description:
             'Rubro, problema, volumen, sistema y objeción principal, en dos líneas',
         },
+        motivo_no_compra: WHY_NOT,
       },
       required: [
         'vende_a_empresas',
@@ -201,6 +209,7 @@ export function agentToolsFor(profile: Profile): AgentToolDefinition[] {
                 type: 'string',
                 description: 'Qué necesita, su situación y su objeción principal, en dos líneas',
               },
+              motivo_no_compra: WHY_NOT,
             },
             required: [...profile.signals.map((s) => s.key), 'resumen'],
           },

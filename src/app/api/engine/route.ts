@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { parseOverviewRange } from '@/lib/dashboard/overview'
+import { demoWorldOf } from '@/lib/demo/account'
 import { messageStation, type EngineData, type FlowEvent, type Piece } from '@/lib/engine/flow'
 import { loadVoiceConfig } from '@/lib/voice/config'
 
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
         .gte('created_at', since)
     const mine = (table: string, columns: string) => db.from(table).select(columns).eq('account_id', accountId)
 
-    const [msgs, received, followUps, sent, calls, deals, wa, ai, docs, seqs, templates, pipelines, flows, broadcasts, quick, people, voice] =
+    const [msgs, received, followUps, sent, calls, deals, wa, ai, docs, seqs, templates, pipelines, flows, broadcasts, quick, people, voice, demo] =
       await Promise.all([
         messages('id, sender_type, ai_generated, created_at').order('created_at', { ascending: false }).limit(150),
         messages('id', true).eq('sender_type', 'customer'),
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
         mine('quick_replies', 'updated_at, user_id').order('updated_at', { ascending: false }),
         mine('profiles', 'user_id, full_name'),
         loadVoiceConfig(supabaseAdmin(), accountId),
+        demoWorldOf(db, accountId),
       ])
     const broken = [msgs, received, followUps, sent, calls, deals, wa, ai, docs, seqs, templates, pipelines, flows, broadcasts, quick].find((r) => r.error)
     if (broken?.error) throw new Error(`engine: ${broken.error.message}`)
@@ -95,7 +97,8 @@ export async function GET(request: Request) {
         list('broadcasts', broadcasts.data),
         list('quickReplies', quick.data),
         { key: 'teamAlert', configured: !!a?.agent_alert_phone, ...(a?.agent_alert_phone ? byAi : {}) },
-      ],
+        // A demo shows the whole system on; it can't hold the credentials.
+      ].map((piece) => (demo ? { ...piece, configured: true } : piece)) as Piece[],
     }
     return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {

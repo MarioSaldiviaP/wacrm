@@ -3,22 +3,24 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
-import { Clock, Handshake, DollarSign, MoonStar, Search, TrendingDown } from 'lucide-react'
+import { Handshake, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { ClientGrid } from '@/components/clients/client-grid'
 import { PortfolioImport } from '@/components/clients/portfolio-import'
+import { ReasonChips } from '@/components/clients/reason-chips'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { Skeleton } from '@/components/dashboard/skeleton'
 import { StatTile } from '@/components/dashboard/stat-tile'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/use-auth'
+import { countReasons } from '@/lib/clients/care'
 import { clientState, customerValue, loadCustomers, type ClientFile } from '@/lib/clients/file'
 import { formatCurrency } from '@/lib/currency'
 import { morph } from '@/lib/morph'
-import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import { Title } from '@/components/layout/title'
 
 const VIEWS = ['all', 'value', 'waiting', 'lapsed', 'quiet'] as const
 type View = (typeof VIEWS)[number]
@@ -80,12 +82,7 @@ function Customers() {
   // A loaded portfolio is read by how each one buys; without one, by when we last spoke.
   const portfolio = data.files.some((f) => f.customer_care?.last_order_at)
   const away = portfolio ? 'lapsed' : 'quiet'
-  const reasons = Object.entries(
-    files.reduce<Record<string, number>>((all, f) => {
-      const why = f.customer_care?.no_buy_reason
-      return why ? { ...all, [why]: (all[why] ?? 0) + 1 } : all
-    }, {}),
-  ).sort((a, b) => b[1] - a[1])
+  const reasons = countReasons(files.map((f) => f.customer_care?.no_buy_reason))
   const valueOf = (f: ClientFile) => customerValue(f, stages)
   const inState = (state: 'waiting' | 'lapsed' | 'quiet') => files.filter((f) => clientState(f, now) === state)
   const words = search.trim().toLowerCase()
@@ -94,17 +91,17 @@ function Customers() {
     : files
   const shown = picked.filter((f) => (!reason || f.customer_care?.no_buy_reason === reason) && `${f.name ?? ''} ${f.company ?? ''} ${f.phone ?? ''}`.toLowerCase().includes(words))
   const tiles = [
-    { key: 'all', icon: Handshake, value: seller ? files.length : total },
-    { key: 'value', icon: DollarSign, value: formatCurrency(files.reduce((sum, f) => sum + valueOf(f), 0), defaultCurrency) },
-    { key: 'waiting', icon: Clock, value: inState('waiting').length, warn: inState('waiting').length > 0 },
-    { key: away, icon: portfolio ? TrendingDown : MoonStar, value: inState(away).length, warn: portfolio && inState(away).length > 0 },
+    { key: 'all', value: seller ? files.length : total },
+    { key: 'value', value: formatCurrency(files.reduce((sum, f) => sum + valueOf(f), 0), defaultCurrency) },
+    { key: 'waiting', value: inState('waiting').length },
+    { key: away, value: inState(away).length },
   ] as const
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+          <Title>{t('title')}</Title>
           <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -143,16 +140,7 @@ function Customers() {
               <StatTile key={key} index={i} title={t(key === 'value' && portfolio ? 'tiles.monthly' : `tiles.${key}`)} pressed={view === key} onSelect={() => morph(() => setView(key))} {...tile} />
             ))}
           </div>
-          {reasons.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">{t('whyNot')}</span>
-              {reasons.map(([why, count]) => (
-                <button key={why} type="button" aria-pressed={reason === why} onClick={() => morph(() => setReason(reason === why ? null : why))} className={cn('rounded-full px-3 py-1 ring-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none', reason === why ? 'bg-primary text-primary-foreground ring-primary' : 'bg-card text-foreground ring-foreground/10 hover:bg-muted')}>
-                  {why} <span className="font-semibold tabular-nums">{count}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <ReasonChips label={t('whyNot')} reasons={reasons} picked={reason} onPick={(why) => morph(() => setReason(why))} />
           {shown.length ? (
             <ClientGrid
               files={shown}

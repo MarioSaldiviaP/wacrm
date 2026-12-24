@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
-import { ArrowRight, Clock, HeartHandshake } from 'lucide-react'
+import { ArrowRight, HeartHandshake } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
@@ -18,6 +18,7 @@ import { loadService, type ClientFile } from '@/lib/clients/file'
 import { morph } from '@/lib/morph'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import { Title } from '@/components/layout/title'
 
 const TILES = ['order', 'visit', 'claim', 'delivery'] as const
 type View = CareKind | 'late'
@@ -100,7 +101,7 @@ function Service() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+        <Title>{t('title')}</Title>
         <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
       {all.length === 0 ? (
@@ -109,9 +110,9 @@ function Service() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             {TILES.map((k, i) => (
-              <StatTile key={k} index={i} icon={KIND_ICON[k]} title={t(`tiles.${k}`)} value={open.filter(({ item }) => item.kind === k).length} warn={k === 'claim' && open.some(({ item }) => item.kind === 'claim')} pressed={view === k} onSelect={() => pick(k)} />
+              <StatTile key={k} index={i} title={t(`tiles.${k}`)} value={open.filter(({ item }) => item.kind === k).length} pressed={view === k} onSelect={() => pick(k)} />
             ))}
-            <StatTile index={4} icon={Clock} title={t('tiles.late')} value={late.length} warn={late.length > 0} pressed={view === 'late'} onSelect={() => pick('late')} />
+            <StatTile index={4} title={t('tiles.late')} value={late.length} pressed={view === 'late'} onSelect={() => pick('late')} />
           </div>
           <div className="grid items-start gap-3 lg:grid-cols-3">
             {CARE_STATUS.map((status) => {
@@ -147,7 +148,7 @@ function ItemCard({ file, item, now, onOpen, onMove }: { file: ClientFile; item:
       className={cn('relative rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md', item.status === 'done' && 'opacity-70')}
     >
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-md text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
-        <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', item.kind === 'claim' && item.status !== 'done' ? 'bg-status-warning/14 text-status-warning' : 'bg-primary-soft text-primary')} title={t(`kinds.${item.kind}`)}>
+        <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', item.kind === 'claim' && item.status !== 'done' ? 'bg-status-warning/14 text-status-warning' : item.status === 'doing' ? 'bg-primary-soft text-primary' : 'bg-muted text-muted-foreground')} title={t(`kinds.${item.kind}`)}>
           <Icon className="size-4" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">

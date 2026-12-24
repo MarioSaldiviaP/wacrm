@@ -10,6 +10,9 @@ import { latestUserMessage } from '@/lib/ai/query'
 import { logAiUsage } from '@/lib/ai/usage'
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { AiError } from '@/lib/ai/types'
+import { demoWorldOf } from '@/lib/demo/account'
+import { isIndustry } from '@/lib/demo/industries'
+import { WORLDS, demoReply } from '@/lib/demo/worlds'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -50,7 +53,7 @@ export async function POST(request: Request) {
     // row means "not yours / not found" either way.
     const { data: conversation, error: convErr } = await supabase
       .from('conversations')
-      .select('id')
+      .select('id, contact:contacts(phone)')
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr) {
@@ -59,6 +62,16 @@ export async function POST(request: Request) {
     }
     if (!conversation) {
       return NextResponse.json({ error: t('common.conversationNotFound') }, { status: 404 })
+    }
+
+    // A demo has no AI key: it shows the answer written for this person.
+    const world = await demoWorldOf(supabase, accountId)
+    if (world) {
+      const { phone } = conversation.contact as unknown as { phone: string | null }
+      const draft = isIndustry(world) && demoReply(WORLDS[world], phone)
+      return draft
+        ? NextResponse.json({ draft })
+        : NextResponse.json({ error: t('demo.nothingToAnswer'), code: 'demo' }, { status: 400 })
     }
 
     const config = await loadAiConfig(supabase, accountId).catch((err) => {

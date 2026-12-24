@@ -53,6 +53,15 @@ describe('parseContactCsv', () => {
     });
   });
 
+  it('reads the medium of the optional source column', () => {
+    const { rows } = parseContactCsv(`phone,source
++15551234567,LinkedIn
++15559876543,Google Ads
++15550001111,a friend`);
+
+    expect(rows.map((r) => r.source)).toEqual(['linkedin', 'google', undefined]);
+  });
+
   it('keeps a row with an empty phone cell instead of dropping it silently', () => {
     const csv = `phone,name
 +15551234567,Alice

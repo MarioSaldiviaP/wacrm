@@ -93,68 +93,57 @@ export const NODE_META: Record<
      *  the UI locale. */
     slugSeed: string;
     icon: typeof Workflow;
-    color: string;
     category: NodeCategory;
   }
 > = {
   start: {
     slugSeed: 'Start',
     icon: PlayCircle,
-    color: 'text-emerald-400',
     category: 'flow',
   },
   send_message: {
     slugSeed: 'Send message',
     icon: MessageCircle,
-    color: 'text-sky-400',
     category: 'messaging',
   },
   send_buttons: {
     slugSeed: 'Send buttons',
     icon: ListChecks,
-    color: 'text-primary',
     category: 'messaging',
   },
   send_list: {
     slugSeed: 'Send list',
     icon: ListPlus,
-    color: 'text-indigo-400',
     category: 'messaging',
   },
   send_media: {
     slugSeed: 'Send media',
     icon: Paperclip,
-    color: 'text-cyan-400',
     category: 'messaging',
   },
   collect_input: {
     slugSeed: 'Collect input',
     icon: Inbox,
-    color: 'text-teal-400',
     category: 'logic',
   },
   condition: {
     slugSeed: 'If / else',
     icon: GitFork,
-    color: 'text-fuchsia-400',
     category: 'logic',
   },
   set_tag: {
     slugSeed: 'Tag contact',
     icon: Tag,
-    color: 'text-pink-400',
     category: 'logic',
   },
   handoff: {
     slugSeed: 'Handoff to agent',
     icon: UserPlus,
-    color: 'text-amber-400',
     category: 'flow',
   },
   end: {
     slugSeed: 'End',
     icon: Flag,
-    color: 'text-muted-foreground',
     category: 'flow',
   },
 };
@@ -175,54 +164,29 @@ export function groupNodeTypesByCategory(
 }
 
 // ============================================================
-// Per-node-type color system.
-//
-// Each node type gets its own hue so the canvas reads at a glance —
-// what KIND of step is this. Kept as raw oklch (not Tailwind classes)
-// so a node card can tint its icon chip, type label, selection ring,
-// and edge ports from one source, the way the Flow Builder design
-// handoff does. Hues sit in the same oklch family as the app tokens
-// in globals.css; they don't replace --primary (the accent), they
-// complement it. `nodeColors()` derives the soft/ring/text variants.
+// Node colours. One palette: green is where somebody comes in, every
+// other step is graphite. What kind of step it is, its icon and its
+// name say. Everything that paints a node reads it from here.
 // ============================================================
 
-const NODE_HUE: Record<NodeType, { l: number; c: number; h: number }> = {
-  start: { l: 0.62, c: 0.13, h: 162 }, // emerald — the start, echoes WhatsApp green
-  send_message: { l: 0.6, c: 0.18, h: 293 }, // violet — the workhorse
-  send_buttons: { l: 0.62, c: 0.16, h: 254 }, // cobalt
-  send_list: { l: 0.62, c: 0.15, h: 277 }, // indigo
-  send_media: { l: 0.65, c: 0.12, h: 210 }, // sky
-  collect_input: { l: 0.65, c: 0.1, h: 185 }, // teal — capture
-  condition: { l: 0.72, c: 0.15, h: 65 }, // amber — a fork in the road
-  set_tag: { l: 0.65, c: 0.15, h: 350 }, // pink
-  handoff: { l: 0.65, c: 0.17, h: 16 }, // rose — hands off
-  end: { l: 0.55, c: 0.01, h: 260 }, // neutral grey — terminal
-};
-
 export interface NodeColors {
-  /** Full-strength hue — icon glyph, selection ring, port fill. */
+  /** Icon glyph, selection ring, port fill. */
   solid: string;
   /** ~14% tint — icon chip background, soft fills. */
   soft: string;
   /** ~45% tint — hover border / focus ring. */
   ring: string;
-  /** Hue for the uppercase type label, kept readable in BOTH modes. */
+  /** The uppercase type label. */
   text: string;
 }
 
 export function nodeColors(type: NodeType): NodeColors {
-  const t = NODE_HUE[type];
-  const solid = `oklch(${t.l} ${t.c} ${t.h})`;
+  const solid = type === 'start' ? 'var(--primary)' : 'var(--muted-foreground)';
   return {
     solid,
-    soft: `oklch(${t.l} ${t.c} ${t.h} / 0.14)`,
-    ring: `oklch(${t.l} ${t.c} ${t.h} / 0.45)`,
-    // Blend the hue toward the live --foreground token so the label
-    // holds contrast in BOTH modes: in dark mode --foreground is
-    // near-white (the label lightens to read on the dark card), in
-    // light mode it's near-black (the label darkens to read on the
-    // white card). The old fixed-light value only worked on dark.
-    text: `color-mix(in oklch, ${solid}, var(--foreground) 38%)`,
+    soft: `color-mix(in oklch, ${solid} 14%, transparent)`,
+    ring: `color-mix(in oklch, ${solid} 45%, transparent)`,
+    text: solid,
   };
 }
 

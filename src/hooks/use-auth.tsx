@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
+import { demoDoor } from "@/lib/auth/demo-status";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 import {
   canEditSettings as canEditSettingsFor,
@@ -43,6 +44,10 @@ interface AccountSummary {
   /** Default deal currency (ISO-4217). NOT NULL DEFAULT 'USD' in the
    *  DB (migration 021); narrowed to DEFAULT_CURRENCY when absent. */
   default_currency: string;
+  /** The industry a demo account shows (migration 085); null in a real one. */
+  demo_world: string | null;
+  /** The medium it puts forward (migration 088). */
+  own_medium: string | null;
 }
 
 /**
@@ -239,7 +244,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .from("accounts")
             // default_currency added in migration 021; narrowed to the
             // USD fallback below for older schemas where it reads null.
-            .select("id, name, default_currency")
+            .select("id, name, default_currency, demo_world, own_medium")
             .eq("id", data.account_id)
             .maybeSingle();
           if (accountErr) {
@@ -254,6 +259,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               id: account.id,
               name: account.name,
               default_currency: account.default_currency ?? DEFAULT_CURRENCY,
+              demo_world: account.demo_world,
+              own_medium: account.own_medium,
             };
           }
         }
@@ -386,8 +393,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setProfile(null);
     setAccount(null);
-    window.location.href = "/login";
-  }, []);
+    // Somebody who only came to look has nothing to sign in with there.
+    window.location.href = demoDoor(user) ?? "/login";
+  }, [user]);
 
   const refreshProfile = useCallback(async () => {
     if (!user?.id) return;

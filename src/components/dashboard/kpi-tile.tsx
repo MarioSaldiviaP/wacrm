@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
 
 const TONE_CLASS = {
-  good: 'bg-status-good/12 text-status-good',
+  good: 'bg-(--veil) text-primary',
   bad: 'bg-status-critical/12 text-status-critical',
   neutral: 'bg-muted text-muted-foreground',
 } as const
@@ -31,7 +31,7 @@ export function DeltaBadge({ change }: { change: Change }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums',
+        'inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums',
         TONE_CLASS[change.tone],
       )}
     >
@@ -63,7 +63,7 @@ export function KpiTile({
   footer: ReactNode
 }) {
   return (
-    <Card size="sm" className="relative gap-2 px-4 transition-[translate,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md">
+    <Card size="sm" className="relative gap-2 px-4">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Link href={href} className="truncate after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
           {title}
@@ -78,7 +78,7 @@ export function KpiTile({
           <TooltipContent>{info}</TooltipContent>
         </Tooltip>
       </div>
-      <p className="text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums">
+      <p className="text-[28px] leading-none font-light tracking-tight text-foreground tabular-nums">
         {value}
         {unit ? <span className="ml-1 text-sm font-medium text-muted-foreground">{unit}</span> : null}
       </p>
@@ -111,7 +111,7 @@ export function TargetBar({ value, target }: { value: number | null; target: num
     <div className="pt-1.5" role="img" aria-label={t('target', { minutes: target })}>
       <div className="relative h-2 rounded-full bg-muted">
         <div
-          className={cn('absolute inset-y-0 left-0 rounded-full', onTarget ? 'bg-status-good' : 'bg-status-serious')}
+          className={cn('absolute inset-y-0 left-0 rounded-full', onTarget ? 'bg-primary' : 'bg-foreground/45')}
           style={{ width: `${fill}%` }}
         />
         <div className="absolute -inset-y-1 left-1/2 w-0.5 rounded-full bg-foreground/70" />

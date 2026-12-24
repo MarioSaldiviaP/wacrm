@@ -138,3 +138,10 @@ describe("middleware — every dashboard route requires a session", () => {
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
 });
+
+it("says whose sheet it is, and nobody else can", async () => {
+  const told = async (url: string) =>
+    (await middleware(new NextRequest(url, { headers: { "x-sheet": "de-otro" } }))).headers.get("x-middleware-request-x-sheet");
+  expect(await told("https://app.test/r/caso-abc123")).toBe("caso-abc123");
+  expect(await told("https://app.test/login")).toBeNull();
+});

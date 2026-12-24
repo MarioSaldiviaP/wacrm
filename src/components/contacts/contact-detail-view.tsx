@@ -46,7 +46,7 @@ import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
 import { ContactCallsTab } from '@/components/contacts/contact-calls-tab';
-import { ContactReferralSourceLine } from '@/components/contacts/contact-referral-source';
+import { ContactOrigin } from '@/components/contacts/contact-referral-source';
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -427,10 +427,7 @@ export function ContactDetailView({
                       </span>
                     )}
                   </div>
-                  <ContactReferralSourceLine
-                    referralSource={contact.referral_source}
-                    receivedAt={contact.referral_received_at}
-                  />
+                  <ContactOrigin contact={contact} className="mt-1.5" />
                 </div>
               </div>
               <div className="mt-3">
@@ -452,41 +449,23 @@ export function ContactDetailView({
 
             {/* Tabs */}
             <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
-              <TabsList className="bg-muted/50 border-b border-border mx-4 mt-3">
-                <TabsTrigger
-                  value="details"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
-                >
+              <TabsList className="mx-4 mt-3 max-w-[calc(100%-2rem)] justify-start overflow-x-auto">
+                <TabsTrigger value="details">
                   {t('tabs.details')}
                 </TabsTrigger>
-                <TabsTrigger
-                  value="calls"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
-                >
+                <TabsTrigger value="calls">
                   {t('tabs.calls')}
                 </TabsTrigger>
-                <TabsTrigger
-                  value="tags"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
-                >
+                <TabsTrigger value="tags">
                   {t('tabs.tags')}
                 </TabsTrigger>
-                <TabsTrigger
-                  value="notes"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
-                >
+                <TabsTrigger value="notes">
                   {t('tabs.notes')}
                 </TabsTrigger>
-                <TabsTrigger
-                  value="custom"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
-                >
+                <TabsTrigger value="custom">
                   {t('tabs.custom')}
                 </TabsTrigger>
-                <TabsTrigger
-                  value="deals"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
-                >
+                <TabsTrigger value="deals">
                   {t('tabs.deals')}
                 </TabsTrigger>
               </TabsList>
@@ -721,11 +700,7 @@ export function ContactDetailView({
                           </p>
                           {deal.stage && (
                             <span
-                              className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-                              style={{
-                                backgroundColor: `${deal.stage.color}20`,
-                                color: deal.stage.color,
-                              }}
+                              className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium bg-primary-soft text-primary"
                             >
                               {deal.stage.name}
                             </span>

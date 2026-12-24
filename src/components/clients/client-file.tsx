@@ -6,6 +6,7 @@ import { Check, ChevronLeft, ChevronRight, CircleCheck, Handshake, MessageSquare
 import { useFormatter, useTranslations } from 'next-intl'
 
 import { InterestMeter } from '@/components/calls/call-card'
+import { ContactOrigin } from '@/components/contacts/contact-referral-source'
 import { initialsOf } from '@/components/dashboard/initials'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -16,6 +17,7 @@ import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/lib/utils'
 import { CarePanel } from './care-panel'
 import { StateChip } from './client-card'
+import { ErpPanel } from './erp-panel'
 
 const ICONS: Record<Moment['kind'], LucideIcon> = {
   first: Sparkles,
@@ -44,10 +46,10 @@ function Path({ file, stages }: { file: ClientFile; stages: Stage[] }) {
           )}
           <span
             style={{ animationDelay: `${240 + i * 160}ms` }}
+            data-on={i === at || undefined}
             className={cn(
-              'rail-stop relative z-10 flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
-              i <= at ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
-              i === at && 'ring-4 ring-primary/20',
+              'rail-stop choice relative z-10 flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums',
+              i <= at ? 'text-primary' : 'text-muted-foreground',
             )}
           >
             {i < at ? <Check className="size-3.5" aria-hidden /> : i + 1}
@@ -115,6 +117,7 @@ export function ClientFileDialog({
           <div className="min-w-40 flex-1">
             <DialogTitle className="truncate text-xl font-semibold">{file.name || file.phone}</DialogTitle>
             <DialogDescription className="truncate">{file.company || file.phone}</DialogDescription>
+            <ContactOrigin contact={file} className="mt-1" />
           </div>
           <StateChip file={file} now={now} />
           {deal && (
@@ -139,6 +142,7 @@ export function ClientFileDialog({
           )}
 
           <CarePanel file={file} now={now} onChanged={onChanged} />
+          <ErpPanel phone={file.phone} />
 
           <section>
             <h3 className="mb-3 text-sm font-medium">{t('story')}</h3>
@@ -148,7 +152,7 @@ export function ClientFileDialog({
                 return (
                   <li key={m.id} className="rise" style={{ animationDelay: `${220 + Math.min(i, 8) * 55}ms` }}>
                     <Link href={m.href ?? `/contacts?id=${file.id}`} className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                      <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', m.kind === 'customer' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
+                      <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-muted', m.kind === 'customer' ? 'text-primary' : 'text-muted-foreground')}>
                         <Icon className="size-4" aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">

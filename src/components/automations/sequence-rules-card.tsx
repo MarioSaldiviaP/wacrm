@@ -90,18 +90,18 @@ export function SequenceRulesCard({
 
   return (
     <div className="z-10 w-full max-w-[320px] sm:w-80" data-sequence-rules>
-      <div className="rounded-lg border border-border border-l-4 border-l-violet-500 bg-card shadow-lg">
+      <div className="rounded-lg border border-border bg-card shadow-lg">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           className="flex w-full items-center gap-3 px-4 py-3 text-left"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-violet-500/10 text-violet-400">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
             <ShieldCheck className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] uppercase tracking-wide text-violet-300">
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
               {t("title")}
             </div>
             <div className="truncate text-sm font-medium text-foreground">
@@ -277,12 +277,7 @@ function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={cn(
-        "rounded-full border px-2.5 py-1 text-xs transition-colors",
-        on
-          ? "border-primary bg-primary/15 text-primary"
-          : "border-border bg-muted text-muted-foreground hover:text-foreground",
-      )}
+      className="pill h-7 px-2.5 text-xs"
     >
       {children}
     </button>

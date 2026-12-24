@@ -80,23 +80,19 @@ export function SettingsRail({
                   type="button"
                   onClick={() => onSelect(s)}
                   aria-current={isActive ? 'page' : undefined}
+                  data-here={isActive || undefined}
                   className={cn(
                     'flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap transition-colors',
                     'lg:w-full',
                     isActive
-                      ? 'bg-primary-soft text-primary'
+                      ? 'bg-muted text-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >
-                  <Icon className="size-4 shrink-0" />
+                  <Icon className={cn('size-4 shrink-0', isActive && 'text-primary')} />
                   <span className="flex-1">{t(`sections.${s}`)}</span>
                   {hints?.[s] != null ? (
-                    <span
-                      className={cn(
-                        'hidden items-center gap-1.5 text-xs lg:inline-flex',
-                        isActive ? 'text-primary' : 'text-muted-foreground',
-                      )}
-                    >
+                    <span className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:inline-flex">
                       {hints[s]}
                     </span>
                   ) : null}

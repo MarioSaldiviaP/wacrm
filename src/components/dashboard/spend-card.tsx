@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { AudioLines, PhoneCall, Server, Sparkles, Wallet } from 'lucide-react'
 
 import { Bar, StatTile } from '@/components/dashboard/stat-tile'
 import { Card } from '@/components/ui/card'
@@ -47,7 +46,6 @@ export function SpendCard() {
   ].filter(Boolean)
   const tiles = [
     {
-      icon: PhoneCall,
       title: t('twilio'),
       value: !tw ? t('notConfigured') : 'error' in tw ? t('failed') : usd(tw.monthCost),
       foot:
@@ -56,7 +54,6 @@ export function SpendCard() {
           : '',
     },
     {
-      icon: AudioLines,
       title: t('voice'),
       value: !el ? t('notConfigured') : 'error' in el ? t('failed') : el.used.toLocaleString(),
       chart:
@@ -73,14 +70,12 @@ export function SpendCard() {
           : '',
     },
     {
-      icon: Sparkles,
       title: t('ai'),
       value: 'error' in ai ? t('failed') : usd(ai.usd),
       foot: 'error' in ai ? '' : t('aiFoot', { calls: ai.calls }),
     },
-    { icon: Server, title: t('infra'), value: usd(data.fixedInfraUsd), foot: t('infraFoot') },
+    { title: t('infra'), value: usd(data.fixedInfraUsd), foot: t('infraFoot') },
     {
-      icon: Wallet,
       title: t('total'),
       value: usd(total),
       foot: missing.length ? t('totalPartial', { missing: missing.join(', ') }) : t('totalFoot'),
@@ -92,7 +87,7 @@ export function SpendCard() {
       <h2 className="text-base font-medium">{t('title')}</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {tiles.map((tile, i) => (
-          <StatTile key={tile.title} index={i} flat {...tile} />
+          <StatTile key={tile.title} index={i} {...tile} />
         ))}
       </div>
     </Card>

@@ -1,19 +1,24 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useFormatter, useTranslations } from 'next-intl'
 import {
   BookOpen, Bot, GitBranch, ListChecks, MessageSquareReply, MessageSquareText, Pause, Phone,
   Play, Radio, Siren, Smartphone, Workflow, Zap, type LucideIcon,
 } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { FunnelBands } from '@/components/ui/flow-funnel'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { biggestLeak, stepHref, type FunnelStep } from '@/lib/engine/funnel'
+import { CameFrom, useWaysIn } from '@/components/stream/origins'
+import { ProcessMap } from '@/components/stream/process-map'
+import { StreamLegend } from '@/components/stream/stream-legend'
+import { usePolled } from '@/hooks/use-polled'
+import { biggestLeak, isCustomerStep, stepHref, type FunnelStep } from '@/lib/engine/funnel'
 import type { EngineData, PieceKey } from '@/lib/engine/flow'
+import type { Source } from '@/lib/engine/origin'
+import { paceOf, perLine, type Traveler } from '@/lib/stream'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
 
@@ -34,30 +39,6 @@ export const PARTS: Record<PieceKey, { icon: LucideIcon; href: string }> = {
 /** A step, with its first names and how many are waiting there in all. */
 type Step = FunnelStep & { waiting: number }
 
-/** Loads a URL now and every so often while the tab is in view. */
-function usePolled<T>(url: string, every: number): { data: T | null; now: Date } {
-  const [state, setState] = useState<{ url: string; data: T | null; now: Date }>(() => ({ url, data: null, now: new Date() }))
-  useEffect(() => {
-    let alive = true
-    const load = async () => {
-      const res = await fetch(url).catch(() => null)
-      if (!alive || !res?.ok) return
-      const data = (await res.json()) as T
-      if (alive) setState({ url, data, now: new Date() })
-    }
-    void load()
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void load()
-    }, every)
-    return () => {
-      alive = false
-      window.clearInterval(timer)
-    }
-  }, [url, every])
-  // Another period's figures are not this one's.
-  return { data: state.url === url ? state.data : null, now: state.now }
-}
-
 /**
  * The system at work: clients passing through one funnel, from their
  * first message to the last stage of the pipeline, and the parts that
@@ -66,15 +47,34 @@ function usePolled<T>(url: string, every: number): { data: T | null; now: Date }
  */
 export function EngineCard({ range }: { range: number }) {
   const t = useTranslations('Engine')
+  const tStream = useTranslations('Stream')
   const format = useFormatter()
   const { data, now } = usePolled<EngineData>(`/api/engine?range=${range}`, 15_000)
-  const { data: funnel } = usePolled<{ steps: Step[] }>(`/api/engine/funnel?range=${range}`, 60_000)
+  const { data: funnel } = usePolled<{ steps: Step[]; sources: Source[] }>(`/api/engine/funnel?range=${range}`, 60_000)
   const [paused, setPaused] = useState(false)
+  const [lit, setLit] = useState<ReadonlySet<string> | null>(null)
+  // Who came in the way being looked at.
+  const [group, setGroup] = useState<ReadonlySet<string> | null>(null)
+  const router = useRouter()
+  const ways = useWaysIn(funnel?.sources ?? [])
+  const people = useMemo<Traveler[]>(
+    () =>
+      (funnel?.steps ?? []).flatMap((s, at, all) =>
+        s.here.map((p) => {
+          const pace = paceOf(p.at, now.getTime())
+          const from = funnel!.sources.findIndex((s) => p.origin && s.media.includes(p.origin.key))
+          // Customers arrived: they never count as stopped.
+          return { id: p.id, name: p.name, at, moving: pace > 0 || isCustomerStep(all, at), pace, from: from < 0 ? undefined : from, medium: p.origin?.key }
+        }),
+      ),
+    [funnel, now],
+  )
 
   if (!data) return <Skeleton className="h-96 w-full rounded-xl" />
   const steps = funnel?.steps ?? []
   const label = (s: Step) => s.name ?? t(`steps.${s.key as 'wrote'}`)
   const leak = biggestLeak(steps)
+  const personOf = (id: string) => steps.flatMap((s) => s.here).find((p) => p.id === id)
   const latest = data.events.slice(0, 14)
   const ready = data.pieces.filter((p) => p.configured).length
   const ago = (iso: string) => format.relativeTime(new Date(iso), now)
@@ -85,42 +85,77 @@ export function EngineCard({ range }: { range: number }) {
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <div>
           <h2 className="text-sm font-medium">{t('title')}</h2>
-          <p className="text-xs text-muted-foreground">{t('subtitle')}</p>
+          <StreamLegend className="mt-1.5" each={perLine(people.length)} />
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={() => setPaused(!paused)} aria-label={t(paused ? 'play' : 'pause')} title={t(paused ? 'play' : 'pause')}>
-          {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Link href="/pipelines?view=report" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>{t('report')}</Link>
+          <Button variant="ghost" size="icon-sm" onClick={() => setPaused(!paused)} aria-label={t(paused ? 'play' : 'pause')} title={t(paused ? 'play' : 'pause')}>
+            {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
+          </Button>
+        </div>
       </div>
 
       <div className="px-4 pt-4 pb-3">
         {!funnel ? (
-          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-72 w-full" />
         ) : steps[0]?.count ? (
-          <FunnelBands
-            flow={paused ? 'paused' : 'running'}
-            stages={steps.map((s, i) => ({
-              key: s.key,
-              label: label(s),
-              value: s.count,
-              href: stepHref(steps, i, range),
-              foot: (
-                <div className="mt-2 flex flex-wrap justify-center gap-1">
-                  {s.here.map((p) => (
-                    <Tooltip key={p.id}>
-                      <TooltipTrigger render={<Link href={p.href} className="max-w-full truncate rounded-full bg-muted px-2 py-0.5 text-xs transition-transform hover:-translate-y-0.5 hover:bg-accent" />}>
-                        {p.name.split(' ')[0]}
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom" className="block max-w-64 text-left">
-                        <span className="block font-medium">{p.name}</span>
-                        {p.last && <span className="line-clamp-3 opacity-80">{p.last}</span>}
-                      </TooltipContent>
-                    </Tooltip>
+          <div className="-mx-4 border-t border-border/60">
+            <ProcessMap
+              min="6.75rem"
+              ways={ways}
+              rest={leak?.step}
+              stages={steps.map((s, i) => ({
+                key: s.key,
+                name: label(s),
+                here: s.waiting,
+                share: s.count / steps[0].count,
+                note: (from) => {
+                  const [count, all] = from ? [from.reached[i], from.count] : [s.count, steps[0].count]
+                  return i ? tStream('reached', { percent: Math.round((count / all) * 100) }) : t('all', { count })
+                },
+                href: stepHref(steps, i, range),
+              }))}
+              people={people}
+              lit={lit}
+              onLit={setLit}
+              onFrom={setGroup}
+              paused={paused}
+              tell={(id) => {
+                const person = personOf(id)
+                return person && (
+                  <>
+                    {person.origin && <CameFrom origin={person.origin} className="flex text-foreground/85" />}
+                    {person.last && <span className="line-clamp-2">{person.last}</span>}
+                  </>
+                )
+              }}
+              onPick={(id) => {
+                const person = personOf(id)
+                if (person) router.push(person.href)
+              }}
+            >
+              {steps.map((s, i) => (
+                <div key={s.key} className="flex min-w-0 flex-col items-start gap-0.5 px-1 pb-3">
+                  {s.here.slice(0, 3).map((p) => (
+                    <Link
+                      key={p.id}
+                      href={p.href}
+                      title={p.last}
+                      onPointerEnter={() => setLit(new Set([p.id]))}
+                      onPointerLeave={() => setLit(null)}
+                      className={cn(
+                        'max-w-full truncate rounded-md px-2 py-0.5 text-xs transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                        (lit ?? group)?.has(p.id) === false && 'opacity-45',
+                      )}
+                    >
+                      {p.name}
+                    </Link>
                   ))}
-                  {s.waiting > s.here.length && <Link href={stepHref(steps, i, range)} className="rounded-full px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:underline">+{s.waiting - s.here.length}</Link>}
+                  {s.waiting > 3 && <Link href={stepHref(steps, i, range)} className={cn('rounded-md px-2 py-0.5 text-xs text-muted-foreground transition hover:text-foreground hover:underline', (lit ?? group) && 'opacity-45')}>+{s.waiting - 3}</Link>}
                 </div>
-              ),
-            }))}
-          />
+              ))}
+            </ProcessMap>
+          </div>
         ) : (
           <p className="py-10 text-center text-sm text-muted-foreground">{t('quiet')}</p>
         )}
@@ -162,7 +197,7 @@ export function EngineCard({ range }: { range: number }) {
           {data.pieces.filter((p) => !p.configured).map((p) => {
             const { icon: Icon, href } = PARTS[p.key]
             return (
-              <Link key={p.key} href={href} className="flex items-center gap-1.5 rounded-full border border-dashed border-primary px-2.5 py-1 font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <Link key={p.key} href={href} className="flex items-center gap-1.5 rounded-full border border-dashed border-(--ink-3) px-2.5 py-1 font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 <Icon className="size-3.5 text-muted-foreground" aria-hidden />
                 {t(`pieces.${p.key}`)}
               </Link>

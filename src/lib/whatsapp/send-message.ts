@@ -35,6 +35,7 @@ import {
   type InteractiveMessagePayload,
 } from '@/lib/whatsapp/interactive';
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
+import { demoWorldOf, saveDemoMessage } from '@/lib/demo/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import {
   phoneVariants,
@@ -266,6 +267,8 @@ export async function sendMessageToConversation(
     .single();
 
   if (configError || !config) {
+    // A demo has no number, nor can it have one (migration 085).
+    if (await demoWorldOf(db, accountId)) return saveDemoMessage(db, params);
     throw new SendMessageError(
       'whatsapp_not_configured',
       'WhatsApp not configured. Please set up your WhatsApp integration first.',

@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   if (status === 'active') return NextResponse.json({ ok: true });
 
   if (status === 'pending') {
-    const { days } = data.user.app_metadata.demo as DemoMeta;
+    const { days = 1 } = data.user.app_metadata.demo as DemoMeta;
     const expires_at = new Date(Date.now() + days * 86_400_000).toISOString();
     const { error: startError } = await supabaseAdmin().auth.admin.updateUserById(
       data.user.id,

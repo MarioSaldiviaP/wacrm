@@ -32,9 +32,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { NAV_ROW } from "@/components/layout/nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 // ============================================================
 // Account switcher — one person, several business accounts.
@@ -213,29 +215,22 @@ export function AccountSwitcher() {
       >
         <DropdownMenuTrigger
           aria-label={t("trigger")}
-          className="mb-2 flex w-full items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-left transition-colors hover:bg-muted focus:bg-muted focus:outline-none data-popup-open:bg-muted"
+          title={account?.name}
+          data-nav-item
+          className={cn(NAV_ROW, "w-full text-left")}
         >
-          <Building2 className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              {t("label")}
-            </span>
-            <span
-              className="block truncate text-sm font-medium text-foreground"
-              title={account?.name ?? ""}
-            >
-              {account?.name ?? "…"}
-            </span>
-          </span>
+          <Building2 data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
+          <span className="min-w-0 flex-1 truncate rail:sr-only">{account?.name ?? "…"}</span>
           {waitingElsewhere > 0 ? (
             <span
-              className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
+              data-nav-count
+              className="shrink-0 font-mono text-[11px] font-normal tabular-nums rail:hidden"
               title={t("waitingElsewhere", { count: waitingElsewhere })}
             >
               {waitingElsewhere > 99 ? "99+" : waitingElsewhere}
             </span>
           ) : null}
-          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronsUpDown className="size-3.5 shrink-0 opacity-60 rail:hidden" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"

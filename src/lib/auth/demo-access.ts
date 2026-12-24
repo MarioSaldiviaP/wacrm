@@ -13,6 +13,7 @@
 // ============================================================
 
 import { randomBytes, randomInt } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export { demoSlugFromEmail, demoStatus, type DemoMeta } from './demo-status';
 
@@ -31,3 +32,34 @@ export const newDemoPin = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
 
 // `.invalid` is reserved: no mail can ever reach it.
 export const demoEmail = (slug: string) => `demo-${slug}@demo.invalid`;
+
+/**
+ * Puts a demo user inside an account, as an agent. The sign-up trigger
+ * gave them one of their own that nobody has seen: it goes.
+ */
+export async function seatDemoUser(
+  admin: SupabaseClient,
+  userId: string,
+  accountId: string,
+  shown: { email?: string } = {},
+) {
+  const { data: own } = await admin
+    .from('profiles')
+    .select('account_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+  const { data: moved, error } = await admin
+    .from('profiles')
+    .update({ account_id: accountId, account_role: 'agent', ...shown })
+    .eq('user_id', userId)
+    .select('user_id');
+  if (error || !moved?.length) throw error ?? new Error('demo user has no profile');
+  if (own?.account_id && own.account_id !== accountId) {
+    await admin
+      .from('accounts')
+      .delete()
+      .eq('id', own.account_id)
+      .eq('owner_user_id', userId)
+      .is('demo_world', null);
+  }
+}

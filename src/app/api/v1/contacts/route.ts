@@ -23,6 +23,7 @@ import {
   setContactTags,
   addContactTags,
   getContactById,
+  referralInput,
   resolveAuditUserId,
   ContactError,
   contactSearchFilter,
@@ -109,6 +110,7 @@ export async function POST(request: Request) {
       return fail('bad_request', "'phone' is required", 400);
     }
 
+    const referral = referralInput(body);
     const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);
 
     const { id, created } = await findOrCreateContact(
@@ -120,6 +122,7 @@ export async function POST(request: Request) {
         name: typeof body.name === 'string' ? body.name : undefined,
         email: typeof body.email === 'string' ? body.email : undefined,
         company: typeof body.company === 'string' ? body.company : undefined,
+        referral_source: referral,
       }
     );
 

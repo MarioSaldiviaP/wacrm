@@ -5,11 +5,17 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Pipeline, PipelineStage, Deal } from "@/types";
 import { busiestPipelineId } from "@/lib/pipelines/busiest";
-import { PipelineBoard } from "@/components/pipelines/pipeline-board";
+import { PipelineBoard, isStopped } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
-import { PipelineAnalytics, inView, type DealView } from "@/components/pipelines/pipeline-analytics";
+import { ReasonChips } from "@/components/clients/reason-chips";
+import { countReasons } from "@/lib/clients/care";
+import { PipelineFigures, PipelineFunnel, inView, type DealView } from "@/components/pipelines/pipeline-analytics";
 import { StagePeople } from "@/components/pipelines/stage-people";
+import { loadFiles, type ClientFile } from "@/lib/clients/file";
+import { formatCurrencyShort } from "@/lib/currency";
+import { biggestLeak } from "@/lib/engine/funnel";
+import { loadOrigins, type Origin } from "@/lib/engine/origin";
 import { isAsideStage, pathFunnel } from "@/lib/pipeline-path";
 import { Skeleton } from "@/components/dashboard/skeleton";
 import { Button } from "@/components/ui/button";
@@ -29,11 +35,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GitBranch, Plus, ChevronDown, Settings, X } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Check, ChevronDown, GitBranch, Plus, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
 import { GatedButton } from "@/components/ui/gated-button";
+import { Title } from "@/components/layout/title";
 import { useTranslations } from "next-intl";
 
 // Pipeline creation is admin-class (settings-tier write under
@@ -41,16 +49,11 @@ import { useTranslations } from "next-intl";
 // agent+. The two CTAs gate on different `useCan` capabilities,
 // not on different copy.
 
-// Spec-defined seed — name and color per the product spec. Names are
-// message keys under `Pipelines.page.defaultStages` so the seeded
-// stages come out in the UI language.
-const SPEC_DEFAULT_STAGES = [
-  { nameKey: "newLead", color: "#3b82f6", position: 0 }, // blue
-  { nameKey: "qualified", color: "#eab308", position: 1 }, // yellow
-  { nameKey: "proposalSent", color: "#f97316", position: 2 }, // orange
-  { nameKey: "negotiation", color: "#8b5cf6", position: 3 }, // purple
-  { nameKey: "won", color: "#22c55e", position: 4 }, // green
-] as const;
+// Spec-defined seed. Names are message keys under
+// `Pipelines.page.defaultStages` so the seeded stages come out in the UI
+// language. The database asks for a colour; no screen shows it.
+const STAGE_COLOR = "#00a844";
+const SPEC_DEFAULT_STAGES = ["newLead", "qualified", "proposalSent", "negotiation", "won"] as const;
 
 export default function PipelinesPage() {
   return (
@@ -64,22 +67,31 @@ function Pipelines() {
   // `?stage=` lands on a column and `?deal=` opens a deal, whichever pipeline they are in.
   const params = useSearchParams();
   const asked = useRef({ stage: params.get("stage"), deal: params.get("deal") });
-  const tAnalytics = useTranslations("Pipelines.analytics");
   const [view, setView] = useState<DealView | null>(null);
+  // The lines say who is where now; the report, how many made it. `days`: back to when, 0 = always.
+  const report = params.get("view") === "report";
+  const [days, setDays] = useState(0);
+  const [reason, setReason] = useState<string | null>(null);
   const [openStageId, setOpenStageId] = useState<string | null>(null);
   const [litStageId, setLitStageId] = useState<string | null>(null);
   const t = useTranslations("Pipelines.page");
   const tGate = useTranslations("GatedButton");
+  const tEngine = useTranslations("Engine");
+  const tRange = useTranslations("Dashboard.overview.header.range");
   const supabase = createClient();
   const canEditSettings = useCan("edit-settings");
   const canCreateDeals = useCan("send-messages");
-  const { accountId } = useAuth();
+  const { accountId, defaultCurrency } = useAuth();
 
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
   const [stages, setStages] = useState<PipelineStage[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
+  // What is known about each contact: what they said, what was agreed.
+  const [files, setFiles] = useState<ReadonlyMap<string, ClientFile>>(new Map());
+  const [origins, setOrigins] = useState<ReadonlyMap<string, Origin>>(new Map());
+  const [now, setNow] = useState(() => Date.now());
 
   // Dialog / sheet state
   const [newPipelineOpen, setNewPipelineOpen] = useState(false);
@@ -152,11 +164,11 @@ function Pipelines() {
       return null;
     }
 
-    const stagesPayload = SPEC_DEFAULT_STAGES.map((s) => ({
+    const stagesPayload = SPEC_DEFAULT_STAGES.map((key, position) => ({
       pipeline_id: pipeline.id,
-      name: t(`defaultStages.${s.nameKey}`),
-      color: s.color,
-      position: s.position,
+      name: t(`defaultStages.${key}`),
+      color: STAGE_COLOR,
+      position,
     }));
     await supabase.from("pipeline_stages").insert(stagesPayload);
 
@@ -240,6 +252,26 @@ function Pipelines() {
     };
   }, [selectedPipelineId, loadStages, loadDeals]);
 
+  const contactIds = useMemo(() => [...new Set(deals.flatMap((d) => d.contact_id ?? []))].sort().join(","), [deals]);
+  useEffect(() => {
+    if (!contactIds) return;
+    let cancelled = false;
+    loadFiles(createClient(), contactIds.split(","))
+      .then((list) => {
+        if (cancelled) return;
+        setFiles(new Map(list.map((f) => [f.id, f])));
+        setNow(Date.now());
+      })
+      // The board works without them: the cards only lose their last line.
+      .catch((err) => console.error("[pipelines] files", err));
+    loadOrigins(createClient(), contactIds.split(","))
+      .then((known) => !cancelled && setOrigins(known))
+      .catch((err) => console.error("[pipelines] origins", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [contactIds]);
+
   const goToStage = useCallback((stageId: string) => {
     document
       .getElementById(`stage-${stageId}`)
@@ -252,7 +284,7 @@ function Pipelines() {
   // What the link asked for, once its pipeline is on screen.
   useEffect(() => {
     const { stage, deal } = asked.current;
-    if (loading || stages.length === 0 || (!stage && !deal)) return;
+    if (loading || report || stages.length === 0 || (!stage && !deal)) return;
     asked.current = { stage: null, deal: null };
     const found = deals.find((d) => d.id === deal);
     if (found) {
@@ -260,7 +292,7 @@ function Pipelines() {
       setDefaultStageId(found.stage_id);
       setDealFormOpen(true);
     } else if (stage) goToStage(stage);
-  }, [loading, stages, deals, goToStage]);
+  }, [loading, report, stages, deals, goToStage]);
 
   const refreshPipelines = useCallback(async () => {
     const list = await loadPipelines();
@@ -284,7 +316,7 @@ function Pipelines() {
     async (dealId: string, newStageId: string) => {
       // Optimistic update — board already animated; just persist.
       setDeals((prev) =>
-        prev.map((d) => (d.id === dealId ? { ...d, stage_id: newStageId } : d)),
+        prev.map((d) => (d.id === dealId ? { ...d, stage_id: newStageId, updated_at: new Date().toISOString() } : d)),
       );
       const { error } = await supabase
         .from("deals")
@@ -345,11 +377,11 @@ function Pipelines() {
       return;
     }
 
-    const stagesPayload = SPEC_DEFAULT_STAGES.map((s) => ({
+    const stagesPayload = SPEC_DEFAULT_STAGES.map((key, position) => ({
       pipeline_id: pipeline.id,
-      name: t(`defaultStages.${s.nameKey}`),
-      color: s.color,
-      position: s.position,
+      name: t(`defaultStages.${key}`),
+      color: STAGE_COLOR,
+      position,
     }));
     await supabase.from("pipeline_stages").insert(stagesPayload);
 
@@ -361,10 +393,14 @@ function Pipelines() {
     toast.success(t("toastPipelineCreated"));
   }
 
-  const openStage = useMemo(
-    () => pathFunnel(stages, deals).find((s) => s.id === openStageId),
-    [stages, deals, openStageId],
+  const counted = useMemo(
+    () => (report && days ? deals.filter((d) => now - Date.parse(d.created_at) < days * 86_400_000) : deals),
+    [report, days, deals, now],
   );
+  const funnel = useMemo(() => pathFunnel(stages, counted), [stages, counted]);
+  const openStage = funnel.find((s) => s.id === openStageId);
+  const leak = biggestLeak(funnel);
+  const showReport = (on: boolean) => window.history.replaceState(null, "", on ? "?view=report" : window.location.pathname);
   // The deal furthest along says where a person is, as in the funnel.
   const stageOf = useMemo(() => {
     const at = new Map<string, PipelineStage>();
@@ -377,6 +413,23 @@ function Pipelines() {
     }
     return at;
   }, [stages, deals]);
+
+  const reasons = countReasons(counted.map((d) => (d.status === "won" ? null : d.lost_reason)));
+  // The last one with that reason may have just left: then nobody stands out.
+  const why = reasons.some(([r]) => r === reason) ? reason : null;
+  const focus = useMemo(
+    () =>
+      view || why
+        ? new Set(deals.filter((d) => (view ? inView(view, d) : d.lost_reason === why && d.status !== "won")).map((d) => d.id))
+        : null,
+    [view, why, deals],
+  );
+  const going = deals.filter((d) => d.status !== "lost");
+  const stopped = going.filter((d) => isStopped(d, now));
+  // Where the needle is: the stage that holds back the most.
+  const holding = stages
+    .map((stage) => ({ stage, count: stopped.filter((d) => d.stage_id === stage.id).length }))
+    .sort((a, b) => b.count - a.count)[0];
 
   const selectedPipeline = pipelines.find((p) => p.id === selectedPipelineId);
 
@@ -400,77 +453,87 @@ function Pipelines() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Pipeline selector dropdown */}
+      {/* The pipeline names the page; the one in use is also how to change it. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
           <DropdownMenu>
-            <DropdownMenuTrigger
-              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted transition-colors data-[popup-open]:bg-muted"
-            >
-              <GitBranch className="h-4 w-4 text-primary" />
-              <span className="font-semibold">
-                {selectedPipeline?.name ?? t("selectPipeline")}
-              </span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+            <DropdownMenuTrigger className="group flex max-w-full items-center gap-1.5 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <Title className="truncate">{selectedPipeline?.name ?? t("title")}</Title>
+              <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground group-data-popup-open:rotate-180" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-64 border-border bg-popover text-popover-foreground"
-            >
-              {pipelines.length === 0 && (
-                <DropdownMenuItem disabled className="text-muted-foreground">
-                  {t("noPipelinesYet")}
-                </DropdownMenuItem>
-              )}
+            <DropdownMenuContent align="start" className="w-64 border-border bg-popover text-popover-foreground">
               {pipelines.map((p) => (
-                <DropdownMenuItem
-                  key={p.id}
-                  onClick={() => setSelectedPipelineId(p.id)}
-                  className={
-                    p.id === selectedPipelineId
-                      ? "text-primary"
-                      : "text-popover-foreground"
-                  }
-                >
-                  <GitBranch className="mr-2 h-3.5 w-3.5" />
+                <DropdownMenuItem key={p.id} onClick={() => setSelectedPipelineId(p.id)}>
+                  <Check aria-hidden className={p.id === selectedPipelineId ? "size-4 text-primary" : "size-4 opacity-0"} />
                   {p.name}
                 </DropdownMenuItem>
               ))}
-              <DropdownMenuSeparator className="bg-border" />
+              {pipelines.length > 0 && <DropdownMenuSeparator className="bg-border" />}
               {selectedPipeline && (
-                <DropdownMenuItem
-                  onClick={() => setSettingsOpen(true)}
-                  className="text-popover-foreground"
-                >
-                  <Settings className="mr-2 h-3.5 w-3.5" />
+                <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+                  <Settings className="size-4" />
                   {t("managePipelines")}
+                </DropdownMenuItem>
+              )}
+              {canEditSettings && (
+                <DropdownMenuItem onClick={() => setNewPipelineOpen(true)}>
+                  <Plus className="size-4" />
+                  {t("addPipeline")}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-          <GatedButton
-            variant="outline"
-            canAct={canEditSettings}
-            gateReason={tGate("reasons.createPipelines")}
-            onClick={() => setNewPipelineOpen(true)}
-            className="border-border bg-card text-foreground hover:bg-muted"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t("addPipeline")}
-          </GatedButton>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {going.length === 0
+              ? t("subtitle")
+              : report
+              ? leak && tEngine("leak", { lost: leak.lost, total: funnel[leak.step].count, step: funnel[leak.step].name })
+              : t.rich(holding?.count ? "movingHeld" : "moving", {
+                  moving: going.length - stopped.length,
+                  stopped: stopped.length,
+                  stage: holding?.stage.name ?? "",
+                  go: (chunks) => (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView(null);
+                        setReason(null);
+                        setOpenStageId(holding.stage.id);
+                      }}
+                      className="rounded font-medium text-foreground underline decoration-muted-foreground/60 underline-offset-4 transition-colors hover:decoration-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      {chunks}
+                    </button>
+                  ),
+                })}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {report && (
+            <Tabs value={String(days)} onValueChange={(v) => setDays(Number(v))}>
+              <TabsList aria-label={t("period")} title={t("period")}>
+                <TabsTrigger value="0" className="px-2.5 text-xs">{t("always")}</TabsTrigger>
+                {([7, 30, 90] as const).map((d) => (
+                  <TabsTrigger key={d} value={String(d)} className="px-2.5 text-xs">{tRange(`${d}`)}</TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          )}
+          {pipelines.length > 0 && (
+            <Tabs value={report ? "report" : "live"} onValueChange={(v) => showReport(v === "report")}>
+              <TabsList aria-label={t("views")}>
+                <TabsTrigger value="live" className="px-2.5 text-xs">{t("live")}</TabsTrigger>
+                <TabsTrigger value="report" className="px-2.5 text-xs">{t("report")}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
           <GatedButton
             canAct={canCreateDeals}
             gateReason={tGate("reasons.createDeals")}
             disabled={!selectedPipelineId || stages.length === 0}
             onClick={() => handleAddDeal()}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
-            <Plus className="mr-1 h-4 w-4" />
+            <Plus className="size-4" />
             {t("addDeal")}
           </GatedButton>
         </div>
@@ -498,45 +561,65 @@ function Pipelines() {
         </div>
       ) : (
         <>
-          <PipelineAnalytics
+          <PipelineFigures
             stages={stages}
-            deals={deals}
+            deals={counted}
             view={view}
             onView={(next) => {
+              showReport(false);
+              setReason(null);
               setView(next === view ? null : next);
-              document.getElementById("board")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            }}
-            stageId={openStageId}
-            onStage={(id) => {
-              setView(null);
-              setOpenStageId(id === openStageId ? null : id);
             }}
           />
+          <ReasonChips
+            label={t("whyNot")}
+            reasons={reasons}
+            picked={why}
+            note={(r) => {
+              const held = counted.reduce((sum, d) => (d.lost_reason === r && d.status !== "won" ? sum + Number(d.value || 0) : sum), 0);
+              return held > 0 ? formatCurrencyShort(held, defaultCurrency) : null;
+            }}
+            onPick={(next) => {
+              showReport(false);
+              setView(null);
+              setReason(next);
+            }}
+          />
+          {report && <PipelineFunnel funnel={funnel} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)} />}
           {openStage && (
             <StagePeople
               stage={openStage}
               stageOf={stageOf}
-              onBoard={() => goToStage(openStage.id)}
+              onBoard={() => {
+                if (!report) return goToStage(openStage.id);
+                // The column is on screen once the lines are.
+                asked.current = { stage: openStage.id, deal: null };
+                showReport(false);
+              }}
               onClose={() => setOpenStageId(null)}
               onChanged={refreshDeals}
             />
           )}
-          {view && (
-            <Button variant="secondary" size="sm" onClick={() => setView(null)}>
-              {t("showing", { what: tAnalytics(view) })}
-              <X aria-hidden />
-            </Button>
+          {!report && (
+            <PipelineBoard
+              stages={stages}
+              deals={deals}
+              focus={focus}
+              files={files}
+              origins={origins}
+              now={now}
+              litStageId={litStageId}
+              openStageId={openStageId}
+              onStage={(id) => {
+                setView(null);
+                setReason(null);
+                setOpenStageId(id === openStageId ? null : id);
+              }}
+              onDealMoved={handleDealMoved}
+              onAddDeal={handleAddDeal}
+              onEditDeal={handleEditDeal}
+            />
           )}
-          <div id="board">
-          <PipelineBoard
-            stages={stages}
-            deals={view ? deals.filter((d) => inView(view, d)) : deals}
-            litStageId={litStageId}
-            onDealMoved={handleDealMoved}
-            onAddDeal={handleAddDeal}
-            onEditDeal={handleEditDeal}
-          />
-          </div>
         </>
       )}
 
@@ -604,6 +687,7 @@ function Pipelines() {
         pipelineId={selectedPipelineId}
         stages={stages}
         defaultStageId={defaultStageId}
+        reasons={reasons.map(([r]) => r)}
         onSaved={refreshDeals}
       />
     </div>

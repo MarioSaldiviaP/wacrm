@@ -12,6 +12,7 @@ import {
   demoEmail,
   newDemoPin,
   newDemoSlug,
+  seatDemoUser,
 } from '@/lib/auth/demo-access';
 import { supabaseAdmin } from '@/lib/automations/admin-client';
 import { getT } from '@/lib/i18n/translate';
@@ -59,28 +60,11 @@ export async function POST(request: Request) {
     if (error) throw error;
     const userId = data.user.id;
 
-    // The sign-up trigger gave the user an account of their own. Move
-    // them into this one and drop the empty one, or undo everything.
-    const { data: own } = await admin
-      .from('profiles')
-      .select('account_id')
-      .eq('user_id', userId)
-      .maybeSingle();
-    const { data: moved, error: moveError } = await admin
-      .from('profiles')
-      .update({ account_id: ctx.accountId, account_role: 'agent' })
-      .eq('user_id', userId)
-      .select('user_id');
-    if (moveError || !moved?.length) {
+    try {
+      await seatDemoUser(admin, userId, ctx.accountId);
+    } catch (err) {
       await admin.auth.admin.deleteUser(userId);
-      throw moveError ?? new Error('demo user has no profile');
-    }
-    if (own?.account_id) {
-      await admin
-        .from('accounts')
-        .delete()
-        .eq('id', own.account_id)
-        .eq('owner_user_id', userId);
+      throw err;
     }
 
     return NextResponse.json({ path: `/demo/${slug}`, pin, days }, { status: 201 });

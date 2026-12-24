@@ -564,6 +564,18 @@ describe('calificar', () => {
     expect(patch.title).toBe('Ferretería Sur')
   })
 
+  it('notes why they don’t buy, and leaves closing the deal to a person', async () => {
+    const f = fakeDb(withPipeline({ id: 'deal-1', stage_id: 's-warm', title: 'Ana', notes: null }))
+    const exec = createAgentExecutor(ctx(f.db))
+    await exec('calificar', { resumen: 'Le sale más barato con otro', motivo_no_compra: ' precio. ' })
+    await exec('calificar', { resumen: 'Pregunta por el despacho' })
+    const [noted, later] = f.of('deals', 'update').map((o) => o.payload as Record<string, unknown>)
+    expect(noted.lost_reason).toBe('Precio')
+    expect(noted).not.toHaveProperty('status')
+    // Saying nothing new about it never erases it.
+    expect(later).not.toHaveProperty('lost_reason')
+  })
+
   it('never moves a deal backwards', async () => {
     const f = fakeDb(
       withPipeline({

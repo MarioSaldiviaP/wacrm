@@ -15,6 +15,7 @@ import { isCustomerStep, stepHref, type FunnelStep } from '@/lib/engine/funnel'
 import { morph } from '@/lib/morph'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import { Title } from '@/components/layout/title'
 
 type Step = Pick<FunnelStep, 'key' | 'name' | 'count' | 'reached'>
 interface Data {
@@ -93,7 +94,7 @@ function People() {
       <div className="flex items-center gap-3">
         {back}
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{label(step)}</h1>
+          <Title>{label(step)}</Title>
           <p className="mt-1 text-sm text-muted-foreground">{t('reached', { count: step.count, days: range })}</p>
         </div>
       </div>
@@ -103,12 +104,12 @@ function People() {
           {steps.map((s, i) => {
             const cls = cn(
               'relative flex w-full min-w-24 flex-col items-center rounded-lg px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              i === current ? 'text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              i === current ? 'text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )
             const body = (
               <>
-                {i === current && <span aria-hidden className="absolute inset-0 rounded-lg bg-primary" style={{ viewTransitionName: 'people-step' }} />}
-                <span className="relative text-lg leading-tight font-semibold tabular-nums">{s.count}</span>
+                {i === current && <span aria-hidden data-picked className="absolute inset-0 rounded-lg bg-primary-soft" style={{ viewTransitionName: 'people-step' }} />}
+                <span className={cn('relative text-lg leading-tight font-semibold tabular-nums', i === current && 'text-primary')}>{s.count}</span>
                 <span className="relative max-w-full truncate text-xs">{label(s)}</span>
               </>
             )

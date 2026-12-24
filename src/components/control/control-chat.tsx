@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useFormatter, useLocale, useTranslations } from 'next-intl'
 import { Thinking } from '@/components/ui/thinking'
 import type { VoiceConversation } from '@elevenlabs/client'
@@ -10,7 +10,6 @@ import { ArrowUp, ChevronDown, ChevronUp, Mic, Play, SkipForward, Square, X } fr
 import { CallLauncher } from '@/components/contacts/call-launcher'
 import { PARTS } from '@/components/dashboard/engine-card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/use-auth'
 import { useCan } from '@/hooks/use-can'
 import { useVoiceConfig } from '@/hooks/use-voice-config'
@@ -48,8 +47,8 @@ async function call(path: string, method: string, body?: unknown) {
 }
 
 /**
- * Runs the system from a conversation that always says what can be done
- * next. There is no model behind it: every step offers real options, and
+ * The bar at the foot of every page. Runs the system from a conversation
+ * that opens above it and always says what can be done next. There is no model behind it: every step offers real options, and
  * each one uses the same endpoints and permissions as its own page.
  * Anything that changes how the system behaves asks first.
  *
@@ -57,11 +56,12 @@ async function call(path: string, method: string, body?: unknown) {
  * follow: with the browser's own voice, or with the account's voice agent,
  * which can be interrupted and asked. By voice it only reads and shows.
  */
-export function ControlChat({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
   const t = useTranslations('Control')
   const pieceName = useTranslations('Engine.pieces')
   const format = useFormatter()
   const router = useRouter()
+  const pathname = usePathname()
   const locale = useLocale()
   const { profile, defaultCurrency, canEditSettings } = useAuth()
   const canAct = useCan('send-messages')
@@ -143,6 +143,12 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
     if (!open) quiet()
   }, [open, quiet])
   useEffect(() => quiet, [quiet])
+  // The light behind the page goes along (living-light.tsx).
+  useEffect(() => {
+    if (talking === 'off') return
+    document.documentElement.dataset.voice = talking
+    return () => void delete document.documentElement.dataset.voice
+  }, [talking])
 
   const textOf = (key: StopKey, f: BriefingFacts): string => {
     switch (key) {
@@ -285,6 +291,13 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
   function brief() {
     void (canTalk ? converse(t('brief.start')) : read())
     return null
+  }
+
+  /** Opens straight on something: there is no greeting then. */
+  function begin(run: () => void) {
+    started.current = true
+    onOpen()
+    run()
   }
 
   const engineData = () => call('/api/engine', 'GET') as Promise<EngineData>
@@ -532,6 +545,7 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
     }
     const picked = pickOption(text, options.map((o) => o.label))
     if (picked !== null) void take(options[picked].run, options[picked].label)
+    else if (!/^\d/.test(text) && pickOption(text, [t('brief.button'), t('brief.start')]) !== null) void take(brief, text)
     else void take(() => search(text), text)
   }
 
@@ -540,115 +554,129 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <>
       <aside
+        data-control
+        data-open={open || undefined}
         aria-label={t('title')}
-        onKeyDown={(e) => e.key === 'Escape' && onClose()}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || !open) return
+          input.current?.blur()
+          onClose()
+        }}
         className={cn(
-          'control-dock relative z-30 mx-auto mb-3 w-[calc(100%-1.5rem)] max-w-5xl shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg',
-          open ? 'flex' : 'hidden',
-          small ? 'h-32' : options.length || busy ? 'h-[46dvh] max-h-[30rem]' : 'h-[34dvh] max-h-[22rem]',
+          'control-dock relative z-30 mx-auto mb-4 w-[calc(100%-1.5rem)] max-w-[860px] shrink-0 flex-col overflow-hidden rounded-[26px] bg-card/90 shadow-lg',
+          // The chats have their own place to write; on a phone it is a button on top.
+          open ? 'flex' : pathname.startsWith('/inbox') ? 'hidden' : 'hidden lg:flex',
+          !open ? 'h-15' : small ? 'h-44' : options.length || busy ? 'h-[52dvh] max-h-[32rem]' : 'h-[40dvh] max-h-[24rem]',
         )}
       >
-        <div className="flex h-14 shrink-0 items-center gap-2 px-3 sm:px-4">
-          <span aria-hidden className={cn('flex h-7 w-9 shrink-0 items-center justify-center gap-[3px] text-primary', moving && 'voice-wave')}>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <span key={i} className={cn('h-5 w-[3px] rounded-full bg-current', !moving && 'scale-y-[.3]')} style={{ animationDelay: `${i * 110}ms` }} />
-            ))}
-          </span>
-          <h2 className="hidden text-sm font-semibold sm:block">{t('title')}</h2>
-          <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">{talking !== 'off' && t(`voice.${talking}`)}</p>
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            {talking === 'off' ? (
-              <>
-                <Button size="sm" onClick={brief} disabled={busy}>
-                  <Play className="size-4" />
-                  {t('brief.button')}
+        {open && (
+          <>
+            <div className="flex h-12 shrink-0 items-center gap-2 pr-2.5 pl-5">
+              <p role="status" className="hero-count min-w-0 truncate text-sm">{talking === 'off' ? t('title') : t(`voice.${talking}`)}</p>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                <Button variant="ghost" size="icon-sm" onClick={() => setSmall(!small)} aria-expanded={!small} data-plain aria-label={t(small ? 'grow' : 'shrink')} title={t(small ? 'grow' : 'shrink')}>
+                  {small ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                 </Button>
-                {canTalk && (
-                  <Button variant="outline" size="sm" onClick={() => void converse()} disabled={busy}>
-                    <Mic className="size-4" />
-                    {t('talk')}
-                  </Button>
-                )}
-              </>
-            ) : (
-              <>
-                {talking === 'reading' && (
-                  <Button variant="ghost" size="icon-sm" onClick={hush} aria-label={t('skip')} title={t('skip')}>
-                    <SkipForward className="size-4" />
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    quiet()
-                    setOptions([{ label: t('brief.start'), run: brief }, back()])
-                  }}
-                >
-                  <Square className="size-3.5" />
-                  {t('stop')}
+                <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('close')}>
+                  <X className="size-4" />
                 </Button>
-              </>
-            )}
-            <Button variant="ghost" size="icon-sm" onClick={() => setSmall(!small)} aria-expanded={!small} aria-label={t(small ? 'grow' : 'shrink')} title={t(small ? 'grow' : 'shrink')}>
-              {small ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-            </Button>
-            <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('close')}>
-              <X className="size-4" />
-            </Button>
-          </div>
-        </div>
+              </div>
+            </div>
 
-        <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 pb-3 sm:px-5', !small && options.length > 0 && 'md:grid md:grid-cols-[1fr_20rem] md:gap-6 md:overflow-hidden')}>
-          <div role="log" aria-live="polite" className={cn('space-y-3', !small && options.length > 0 && 'md:overflow-y-auto')} ref={log}>
-            {(small ? lines.slice(-1) : lines).map((l, i, all) => (
-              <p
-                key={l.id}
-                className={cn(
-                  'w-fit max-w-[42rem] text-base leading-relaxed break-words whitespace-pre-line transition-colors rise',
-                  !small && i === all.length - 1 && !l.mine && 'text-lg',
-                  small && 'line-clamp-2 leading-snug',
-                  l.mine ? 'ml-auto rounded-xl bg-primary px-3 py-1.5 text-primary-foreground' : i < all.length - 1 && 'text-muted-foreground',
-                )}
-              >
-                {l.text}
-              </p>
-            ))}
-            {busy && <Thinking label={t('working')} />}
-          </div>
-          {!small && options.length > 0 && (
-            <ol className="mt-3 space-y-1.5 md:mt-0 md:overflow-y-auto">
-              {options.map((o, i) => (
-                <li key={`${i}-${o.label}`} className="rise" style={{ animationDelay: `${i * 40}ms` }}>
-                  <button
-                    type="button"
-                    onClick={() => void take(o.run, o.label)}
-                    className="flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 pb-3', !small && options.length > 0 && 'md:grid md:grid-cols-[1fr_18rem] md:gap-6 md:overflow-hidden')}>
+              <div role="log" aria-live="polite" className={cn('space-y-3', !small && options.length > 0 && 'md:overflow-y-auto')} ref={log}>
+                {(small ? lines.slice(-1) : lines).map((l, i, all) => (
+                  <p
+                    key={l.id}
+                    className={cn(
+                      'w-fit max-w-[42rem] text-base leading-relaxed break-words whitespace-pre-line transition-colors rise',
+                      !small && i === all.length - 1 && !l.mine && 'text-lg',
+                      small && 'line-clamp-2 leading-snug',
+                      l.mine ? 'bubble-own ml-auto rounded-xl bg-primary px-3 py-1.5 text-primary-foreground' : i < all.length - 1 && 'text-muted-foreground',
+                    )}
                   >
-                    <span className="font-medium text-primary tabular-nums">{i + 1}</span>
-                    <span className="min-w-0 break-words">{o.label}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-
-        {!small && (
-          <form onSubmit={submit} className="flex shrink-0 gap-2 px-3 pb-3 sm:px-4">
-            <Input
-              ref={input}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder={t('placeholder')}
-              aria-label={t('placeholder')}
-              maxLength={200}
-            />
-            <Button type="submit" size="icon" disabled={busy || !typed.trim()} aria-label={t('send')}>
-              <ArrowUp className="size-4" />
-            </Button>
-          </form>
+                    {l.text}
+                  </p>
+                ))}
+                {busy && <Thinking label={t('working')} />}
+              </div>
+              {!small && options.length > 0 && (
+                <ol className="mt-3 space-y-0.5 md:mt-0 md:overflow-y-auto">
+                  {options.map((o, i) => (
+                    <li key={`${i}-${o.label}`} className="rise" style={{ animationDelay: `${i * 40}ms` }}>
+                      <button
+                        type="button"
+                        onClick={() => void take(o.run, o.label)}
+                        className="group flex w-full items-start gap-3 rounded-[13px] px-3 py-2 text-left text-sm transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        <span className="font-mono text-xs leading-5 text-muted-foreground tabular-nums transition-colors group-hover:text-primary">{i + 1}</span>
+                        <span className="min-w-0 break-words transition-transform duration-260 group-hover:translate-x-0.5">{o.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          </>
         )}
+
+        <form onSubmit={submit} className="mt-auto flex h-15 shrink-0 items-center gap-1 px-2.5">
+          <button type="button" onClick={open ? onClose : onOpen} aria-expanded={open} aria-label={t('title')} className="flex h-9.5 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            <span aria-hidden className={cn('flex items-center gap-[3px]', moving && 'voice-wave')}>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <span key={i} className={cn('aurora-live h-5 w-[2.5px] rounded-full transition-transform', !moving && ['scale-y-[.3]', 'scale-y-[.6]', 'scale-y-[.95]', 'scale-y-[.5]', 'scale-y-[.3]'][i])} style={{ animationDelay: moving ? `${i * 110}ms` : undefined }} />
+              ))}
+            </span>
+          </button>
+          <input
+            ref={input}
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value)
+              onOpen()
+            }}
+            onClick={onOpen}
+            placeholder={t(open ? 'placeholder' : 'ask')}
+            aria-label={t(open ? 'placeholder' : 'ask')}
+            maxLength={200}
+            className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-(--ink-3)"
+          />
+          {talking === 'off' ? (
+            <>
+              <Button type="button" variant="ghost" onClick={() => begin(brief)} disabled={busy}>
+                <Play className="size-4" />
+                <span className="max-sm:sr-only">{t('brief.button')}</span>
+              </Button>
+              {canTalk && (
+                <Button type="button" variant="ghost" size="icon-lg" onClick={() => begin(() => void converse())} disabled={busy} aria-label={t('talk')} title={t('talk')}>
+                  <Mic className="size-4.5" />
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              {talking === 'reading' && (
+                <Button type="button" variant="ghost" size="icon-lg" onClick={hush} aria-label={t('skip')} title={t('skip')}>
+                  <SkipForward className="size-4" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  quiet()
+                  setOptions([{ label: t('brief.start'), run: brief }, back()])
+                }}
+              >
+                <Square className="size-3.5" />
+                {t('stop')}
+              </Button>
+            </>
+          )}
+          <Button type="submit" variant={typed.trim() ? 'default' : 'secondary'} size="icon-lg" className="size-9.5" disabled={busy || !typed.trim()} aria-label={t('send')}>
+            <ArrowUp className="size-4.5" />
+          </Button>
+        </form>
       </aside>
 
       {calling && (

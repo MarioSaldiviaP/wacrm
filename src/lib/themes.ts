@@ -49,6 +49,8 @@ export type Mode = (typeof MODES)[number];
 // click away in Settings → Appearance and in the header toggle.
 export const DEFAULT_MODE: Mode = "light";
 
+/** The menu folded to its icons, or open with their names. */
+export const MENU_STORAGE_KEY = "wacrm.menu";
 export const MODE_STORAGE_KEY = "wacrm.mode";
 
 export function isMode(value: unknown): value is Mode {

@@ -75,6 +75,24 @@ async function deliver(payload) {
   console.log('[sample call] delivered', res.status, await res.text())
 }
 
+/** The sheet of a call as the model would hand it over, with the words that are in it. */
+function sampleSheet(text) {
+  const turns = [...text.matchAll(/^(\d+) · \d+ s · (PERSONA|ASISTENTE): (.*)$/gm)].map(([, n, who, said]) => ({ n: Number(n), who, said }))
+  const theirs = turns.filter((t) => t.who === 'PERSONA' && t.said.split(' ').length > 4)
+  const last = turns.at(-1)?.n ?? 0
+  const stages = [['Pedido', 'responder', 'Responde al momento y pregunta lo necesario.'], ['Confirmación', 'avisar', 'Pasa el pedido al equipo con el resumen.'], ['Despacho', 'recordar', 'Recuerda la entrega antes del día.'], ['Factura', 'consultar', 'Consulta el estado en su sistema.'], ['Recompra', 'retomar', 'Vuelve a escribir a quien no repitió.']]
+  const names = ['Constanza Rey', 'Tomás Vergara', 'Isidora Muñoz', 'Felipe Araya', 'Andrés Lillo', 'Macarena Ruiz', 'Daniela Pino', 'Rodrigo Sáez', 'Camila Orrego', 'Valentina Rojas', 'Ignacio Peralta', 'Francisca Tapia']
+  return {
+    empresa: '',
+    industria: 'alimentos',
+    titular: 'Muestra: el pedido llega bien, lo que cuesta es perseguirlo después.',
+    momentos: [0, 1, 2, 3, 4, 5].map((i) => Math.min(last, Math.round((i * last) / 6))),
+    etapas: stages.map(([nombre, como, mueve], i) => ({ nombre, cita: theirs[i]?.said.replace(/[.,?¿]/g, '').split(' ').slice(0, 7).join(' ') ?? '', duele: i === 1, como, mueve })),
+    personas: names.map((nombre, i) => ({ nombre, que: 'Espera que alguien le responda', hoy: Math.floor(i / 4), despues: Math.min(4, Math.floor(i / 4) + 1 + (i % 3)) })),
+    preguntas: [{ texto: '¿Quién confirma los pedidos?', opciones: ['Ventas', 'Bodega', 'Administración'] }, { texto: '¿Cuántos reciben al día?', opciones: ['Menos de 10', '10 a 30', 'Más de 30'] }],
+  }
+}
+
 /** Reads the card out of plain words the way the model would, roughly. */
 function brief(text) {
   const pick = (re) => (text.match(re)?.[1] ?? '').trim()
@@ -100,6 +118,14 @@ http
     const path = new URL(req.url, 'http://x').pathname
     if (path === '/v1/messages') {
       const request = JSON.parse(raw)
+      if (request.tools?.[0].name === 'guardar_hoja') {
+        await new Promise((done) => setTimeout(done, 2500))
+        return json({
+          content: [{ type: 'tool_use', id: `muestra_${crypto.randomUUID()}`, name: 'guardar_hoja', input: sampleSheet(request.messages[0].content[0].text) }],
+          stop_reason: 'tool_use',
+          usage: { input_tokens: 1800, output_tokens: 900 },
+        })
+      }
       // The chat agent carries tools; the call card does not.
       if (request.tools) {
         const system = request.system.map((b) => b.text).join('\n\n')

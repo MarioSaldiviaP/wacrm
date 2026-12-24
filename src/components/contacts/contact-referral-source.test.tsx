@@ -14,15 +14,15 @@ function render(referralSource: unknown, receivedAt: string | null = '2026-11-01
 }
 
 describe('ContactReferralSourceLine', () => {
-  it('shows the source, headline and date with a safe outbound link', () => {
+  it('shows the medium, headline and date with a safe outbound link', () => {
     const html = render({
       source_type: 'ad',
       source_url: 'https://fb.me/abc',
       headline: 'Spring sale',
     })
 
-    expect(html).toContain('Came from:')
-    expect(html).toContain('Ad')
+    expect(html).toContain('Came from')
+    expect(html).toContain('Paid campaign')
     expect(html).toContain('Spring sale')
     expect(html).toContain('Nov 1, 2026')
     expect(html).toContain('href="https://fb.me/abc"')
@@ -33,9 +33,16 @@ describe('ContactReferralSourceLine', () => {
   it('renders no link for an unsafe source URL', () => {
     const html = render({ source_type: 'post', source_url: 'javascript:alert(1)', headline: 'Launch' })
 
-    expect(html).toContain('Post')
+    expect(html).toContain('Social media')
     expect(html).not.toContain('<a')
     expect(html).not.toContain('javascript:')
+  })
+
+  it('says the medium somebody wrote down over the one of the ad', () => {
+    const html = render({ medium: 'linkedin', source_type: 'ad', headline: 'Spring sale' })
+
+    expect(html).toContain('LinkedIn')
+    expect(html).not.toContain('Paid campaign')
   })
 
   it('renders nothing for a contact without a referral', () => {

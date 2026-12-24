@@ -41,7 +41,7 @@ export function SequenceRail({ steps, active }: { steps: AutomationStep[]; activ
                 style={delay}
                 className={cn(
                   'rail-stop relative flex size-7 items-center justify-center rounded-full max-sm:absolute max-sm:top-0 max-sm:left-0',
-                  active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                  'bg-muted', active ? 'text-primary' : 'text-muted-foreground',
                 )}
               >
                 <Icon className="size-3.5" aria-hidden />

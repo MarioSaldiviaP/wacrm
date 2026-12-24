@@ -13,9 +13,9 @@ describe('applyBrandToMessages', () => {
       },
       'en'
     );
-    expect(out.a).toBe('Join {accountName} on WSP Commerce with this link');
-    expect(out.b.c).toBe('Deleted from Meta and WSP Commerce.');
-    expect(out.d[0]).toBe('WSP Commerce calls the provider');
+    expect(out.a).toBe('Join {accountName} on Bossmaker WSP with this link');
+    expect(out.b.c).toBe('Deleted from Meta and Bossmaker WSP.');
+    expect(out.d[0]).toBe('Bossmaker WSP calls the provider');
   });
 
   it('leaves identifiers, headers, URLs and key prefixes alone', () => {
@@ -36,8 +36,8 @@ describe('applyBrandToMessages', () => {
   });
 
   it('brands the sidebar title and the page description', () => {
-    const out = applyBrandToMessages(es, 'es');
-    expect(out.Sidebar.title).toBe(BRAND.name);
+    const out = applyBrandToMessages(es, 'es', 'wsp-commerce');
+    expect(out.Sidebar.title).toBe('WSP Commerce');
     expect(out.Metadata.description).toContain('WSP Commerce');
     expect(out.Metadata.description).toContain('Bandeja');
     // Everything else in the namespace is untouched.
@@ -46,7 +46,7 @@ describe('applyBrandToMessages', () => {
 
   it('falls back to the English description for an unknown locale', () => {
     const out = applyBrandToMessages(en, 'xx');
-    expect(out.Metadata.description).toContain('shared inbox');
+    expect(out.Metadata.description).toContain('around the clock');
   });
 
   it('leaves no user-facing "wacrm" in the real catalogues', () => {
@@ -90,14 +90,14 @@ import {
 const ROOT = join(__dirname, '..', '..');
 
 describe('the brand registry', () => {
-  it('ships WSP Commerce and Bossmaker WSP, WSP Commerce by default', () => {
-    expect(BRAND_IDS).toEqual(['wsp-commerce', 'bossmaker-wsp']);
-    expect(DEFAULT_BRAND_ID).toBe('wsp-commerce');
-    expect(BRAND.name).toBe('WSP Commerce');
-    expect(BRANDS['bossmaker-wsp'].name).toBe('Bossmaker WSP');
+  it('puts Bossmaker WSP first; a client brings its own brand', () => {
+    expect(BRAND_IDS).toEqual(['bossmaker-wsp', 'wsp-commerce']);
+    expect(DEFAULT_BRAND_ID).toBe('bossmaker-wsp');
+    expect(BRAND.name).toBe('Bossmaker WSP');
+    expect(BRANDS['wsp-commerce'].name).toBe('WSP Commerce');
   });
 
-  it('keeps WSP Commerce exactly as it was', () => {
+  it('gives WSP Commerce its name, its mark and its colours, and no more', () => {
     expect(BRANDS['wsp-commerce']).toMatchObject({
       name: 'WSP Commerce',
       byline: 'by Bossmaker One',
@@ -107,8 +107,6 @@ describe('the brand registry', () => {
       themeColor: '#ffffff',
       lockup: 'stacked',
       forcedMode: null,
-      navLines: false,
-      hero: false,
     });
   });
 
@@ -184,7 +182,7 @@ describe('applyBrandToMessages for Bossmaker WSP', () => {
   });
 
   it('is the default brand when none is given', () => {
-    expect(applyBrandToMessages(es, 'es')).toEqual(applyBrandToMessages(es, 'es', 'wsp-commerce'));
+    expect(applyBrandToMessages(es, 'es')).toEqual(applyBrandToMessages(es, 'es', 'bossmaker-wsp'));
   });
 
   it('keeps identifiers, URLs and ICU placeholders intact in both brands', () => {
@@ -354,23 +352,21 @@ describe('the Bossmaker WSP look', () => {
   const block = css.slice(start);
   // The rules, without the banner comment they sit under.
   const rules = block.slice(block.indexOf('*/') + 2);
-  /** Splits a selector list on its top-level commas (not those inside `:is(…)`). */
-  const parts = (selector: string) => selector.split(/,(?![^(]*\))/).map((s) => s.trim());
-
   it('uses the tokens of the Bossmaker One app, not loose colours', () => {
     for (const [token, value] of [
       ['--background', '#0b0c0e'],
       ['--card', '#16181d'],
       ['--sidebar', '#121418'],
-      ['--foreground', '#f2f3f5'],
+      ['--foreground', '#d6d9df'],
       ['--primary', '#c4f82a'],
       ['--primary-foreground', '#12140a'],
       ['--destructive', '#ea6360'],
     ]) {
       expect(block, token).toContain(`${token}: ${value};`);
     }
-    expect(block).toContain('linear-gradient(135deg, var(--bm-lima) 0%, var(--bm-agua) 45%, var(--bm-celeste) 100%)');
-    expect(block).toContain('blur(28px) saturate(170%)');
+    // The aurora: the three stops of the brand, and never one flat colour.
+    for (const stop of ['--flow-1: #c4f82a;', '--flow-2: #6ee7c8;', '--flow-3: #5bd1ff;']) expect(block).toContain(stop);
+    expect(css).toContain('--aurora: linear-gradient(135deg, var(--flow-1) 0%, var(--flow-2) 45%, var(--flow-3) 100%);');
   });
 
   it('sets its own faces and pins the dark surfaces over any mode', () => {
@@ -379,19 +375,14 @@ describe('the Bossmaker WSP look', () => {
     expect(block).toContain('html[data-brand="bossmaker-wsp"][data-mode] {');
   });
 
-  it('is scoped to the brand: nothing in it touches WSP Commerce', () => {
-    const selectors = rules
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .split('}')
-      .map((rule) => rule.split('{')[0].trim())
-      .filter((sel) => sel && !sel.startsWith('@') && !/^(from|to|\d+%)$/.test(sel));
-    const unscoped = selectors.filter(
-      (sel) =>
-        !parts(sel).every((part) => part.startsWith('html[data-brand="bossmaker-wsp"]')) &&
-        // Classes that only the Bossmaker home headline renders.
-        !/^\.bm-(eyebrow|aurora-text)( i)?$/.test(sel),
-    );
-    expect(unscoped).toEqual([]);
+  it('is tokens and nothing else: the interface is one for every brand', () => {
+    const sheet = rules.replace(/\/\*[\s\S]*?\*\//g, '');
+    const selectors = sheet.split('}').map((rule) => rule.split('{')[0].trim()).filter(Boolean);
+    expect(selectors).toEqual(['html[data-brand="bossmaker-wsp"]', 'html[data-brand="bossmaker-wsp"][data-mode]']);
+    const declared = sheet.match(/^\s+[\w-]+(?=:)/gm)!.map((name) => name.trim());
+    expect(declared.filter((name) => !name.startsWith('--') && name !== 'color-scheme')).toEqual([]);
+    // And no rule of the interface asks which brand it is wearing.
+    expect(css.slice(0, start)).not.toContain('data-brand=');
   });
 
   it('ships the two fonts it names', () => {

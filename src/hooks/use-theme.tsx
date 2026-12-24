@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -84,6 +85,8 @@ function readInitialMode(): Mode {
   return DEFAULT_MODE;
 }
 
+const never = () => () => {};
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { brand } = useBrand();
   const forcedMode = brand.forcedMode;
@@ -100,7 +103,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
     return DEFAULT_MODE;
   });
-  const mode: Mode = forcedMode ?? storedMode;
+  // The server can't know the choice. Until the page is hydrated this says
+  // what the server said, or React would throw its HTML away.
+  const hydrated = useSyncExternalStore(never, () => true, () => false);
+  const mode: Mode = forcedMode ?? (hydrated ? storedMode : DEFAULT_MODE);
 
   const setTheme = useCallback((next: ThemeId) => {
     setThemeState(next);
@@ -156,7 +162,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme, storedMode, locked]);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, mode, setMode, toggleMode, locked }}>
+    <ThemeContext.Provider value={{ theme: hydrated ? theme : DEFAULT_THEME, setTheme, mode, setMode, toggleMode, locked }}>
       {children}
     </ThemeContext.Provider>
   );

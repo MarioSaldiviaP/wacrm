@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
     pendingUpdateError: null as { message: string } | null,
     pendingInsertError: null as { message: string } | null,
     pendingInsertErrorsOnce: [] as { message: string; code?: string }[],
+    demoWorld: null as string | null,
   },
 }));
 
@@ -92,6 +93,9 @@ vi.mock("./admin-client", () => {
     }
     if (table === "conversations") {
       return { data: state.ownedConversation, error: null };
+    }
+    if (table === "accounts") {
+      return { data: { demo_world: state.demoWorld }, error: null };
     }
     if (table === "custom_fields") {
       // account-scoped ownership lookup for a custom field definition
@@ -208,6 +212,7 @@ beforeEach(() => {
   h.state.pendingUpdateError = null;
   h.state.pendingInsertError = null;
   h.state.pendingInsertErrorsOnce = [];
+  h.state.demoWorld = null;
   vi.clearAllMocks();
 });
 
@@ -427,6 +432,31 @@ describe("send_webhook — SSRF guard (GHSA-8jqh-598v-rfxc)", () => {
     // ...yet the guard blocked it before any outbound request left the box.
     expect(fetchSpy).not.toHaveBeenCalled();
 
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("send_webhook — demo accounts", () => {
+  it.each([
+    [null, 1],
+    ["alimentos", 0],
+  ])("demo_world %s: %i requests", async (demoWorld, requests) => {
+    const fetchSpy = vi.fn(async () => ({ ok: true, status: 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    h.state.demoWorld = demoWorld;
+    h.state.owned = { id: "c1" };
+    h.state.automations = [automationWithUpdateStep()];
+    h.state.steps = [webhookStep("https://8.8.8.8/hook")];
+
+    await runAutomationsForTrigger({
+      accountId: ACCOUNT,
+      triggerType: "new_message_received",
+      contactId: "c1",
+      context: {},
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(requests);
     vi.unstubAllGlobals();
   });
 });

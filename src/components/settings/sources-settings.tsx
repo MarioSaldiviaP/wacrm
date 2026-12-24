@@ -1,0 +1,114 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { Check, Copy, PlugZap, Star } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { toast } from 'sonner'
+
+import { usePhoneHealth } from '@/components/dashboard/whatsapp-health-chip'
+import { useOwnMedium, WAY_ICON } from '@/components/stream/origins'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { usePolled } from '@/hooks/use-polled'
+import { chatLink, LINKED, MEDIA, SYSTEMS, type Medium } from '@/lib/contacts/media'
+import type { Source } from '@/lib/engine/origin'
+import { cn } from '@/lib/utils'
+import { SettingsPanelHead } from './settings-panel-head'
+
+/**
+ * Every way people come in, by system: how each one is known, how many it
+ * has brought and, for those WhatsApp says nothing about, the link that does.
+ */
+export function SourcesSettings() {
+  const t = useTranslations('Settings.sources')
+  const tMedia = useTranslations('Origins')
+  const { data } = usePolled<{ sources: Source[] }>('/api/engine/funnel?range=90', 60_000)
+  const phone = usePhoneHealth()?.displayPhoneNumber
+  const [own, setOwn] = useOwnMedium()
+  const [copied, setCopied] = useState<Medium | null>(null)
+
+  const people = new Map((data?.sources ?? []).flatMap((s) => s.parts).map((p) => [p.key, p.count]))
+  const most = Math.max(1, ...people.values())
+
+  async function copy(medium: Medium) {
+    try {
+      await navigator.clipboard.writeText(chatLink(phone!, tMedia('hello', { medium, name: tMedia(medium) })))
+      setCopied(medium)
+      window.setTimeout(() => setCopied(null), 2000)
+    } catch {
+      toast.error(t('copyFailed'))
+    }
+  }
+
+  return (
+    <section className="animate-in fade-in-50 duration-200">
+      <SettingsPanelHead
+        title={t('title')}
+        description={t('description')}
+        action={
+          <Link href="/settings?tab=api" title={t('toolsHint')} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <PlugZap aria-hidden />
+            {t('tools')}
+          </Link>
+        }
+      />
+      <div className="space-y-4">
+        {SYSTEMS.map((system) => {
+          const Icon = WAY_ICON[system]
+          const media = (Object.keys(MEDIA) as Medium[]).filter((m) => MEDIA[m] === system)
+          return (
+            <Card key={system} className="gap-1 px-4">
+              <h3 className="flex items-center gap-2 pb-1 text-base">
+                <Icon aria-hidden className="size-4 text-muted-foreground" />
+                {tMedia(system)}
+                <span className="ml-auto font-mono text-sm text-muted-foreground tabular-nums">{media.reduce((sum, m) => sum + (people.get(m) ?? 0), 0)}</span>
+              </h3>
+              <ul>
+                {media.map((m) => {
+                  const Mark = WAY_ICON[m]
+                  const count = people.get(m) ?? 0
+                  const linked = (LINKED as readonly Medium[]).includes(m)
+                  const starred = m === own
+                  return (
+                    <li key={m} className="group/medium flex min-h-12 items-center gap-3 rounded-lg px-2 transition-colors hover:bg-muted/40">
+                      <Mark aria-hidden className={cn('size-4.5 shrink-0', starred ? 'text-primary' : count > 0 ? 'text-foreground' : 'text-muted-foreground')} />
+                      <span className="min-w-0 flex-1 py-1.5">
+                        <span className={cn('block truncate', count === 0 && !starred && 'text-muted-foreground')}>{tMedia(m)}</span>
+                        <span className="block truncate text-xs text-muted-foreground" title={t(`how.${m}`)}>{t(`how.${m}`)}</span>
+                      </span>
+                      <span aria-hidden className="hidden h-1 w-24 overflow-hidden rounded-full bg-(--rim-1) sm:block">
+                        <span className="aurora-live block h-full origin-left rounded-full transition-transform duration-500" style={{ transform: `scaleX(${count / most})` }} />
+                      </span>
+                      <span className={cn('w-8 text-right font-mono text-sm tabular-nums', count === 0 && 'text-muted-foreground')} title={t('people', { count })}>{count}</span>
+                      <span className="flex w-18 shrink-0 justify-end gap-1">
+                        {linked && phone && (
+                          <Button variant="ghost" size="icon" aria-label={t('copy', { medium: tMedia(m) })} title={t('copy', { medium: tMedia(m) })} onClick={() => copy(m)}>
+                            {copied === m ? <Check aria-hidden /> : <Copy aria-hidden />}
+                          </Button>
+                        )}
+                        {(setOwn || starred) && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={!setOwn}
+                            aria-pressed={starred}
+                            aria-label={tMedia(starred ? 'unstar' : 'star', { medium: tMedia(m) })}
+                            title={tMedia(starred ? 'unstar' : 'star', { medium: tMedia(m) })}
+                            onClick={() => setOwn?.(starred ? null : m)}
+                          >
+                            <Star aria-hidden />
+                          </Button>
+                        )}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
+          )
+        })}
+      </div>
+    </section>
+  )
+}

@@ -61,7 +61,7 @@ Entender qué necesita la persona, responder lo que sabes y dejarla con un sigui
 export const DEFAULT_TOOL_PROTOCOL = `### Herramientas (nunca las menciones)
 Al final de estas instrucciones verás «Ya registrado en este chat»: es lo que ya hiciste. No repitas una acción que ya está ahí con los mismos datos, y nunca digas que algo no estaba anotado si aparece en esa lista.
 - guardar_lead: cuando tengas nombre y empresa, y otra vez solo si agrega o corrige un dato.
-- calificar: solo cuando sepas algo nuevo de su empresa, con lo que la persona dijo. Lo que no dijo va en falso.
+- calificar: solo cuando sepas algo nuevo de su empresa, con lo que la persona dijo. Lo que no dijo va en falso. También cuando diga por qué no compra o qué no le gustó.
 - solicitar_demo: apenas pida o acepte una demo o reunión, y otra vez solo si cambia el día o la hora.
 - pasar_a_humano: cuando pida una persona o una llamada, reclame, sea cliente actual o pida un descuento o condición especial. Una sola vez por conversación; después sigue atendiendo lo que sí sabes.
 - marcar_sin_respuesta: cuando pregunte algo que no sabes. No es motivo para avisar al equipo: sigue la conversación.
@@ -87,8 +87,8 @@ export function toolProtocolFor(profile: AgentSalesProfile | null | undefined): 
     lead,
   )
     .replace(
-      '- calificar: solo cuando sepas algo nuevo de su empresa, con lo que la persona dijo. Lo que no dijo va en falso.',
-      '- calificar: solo cuando sepas algo nuevo de la persona o de lo que necesita, con lo que ella dijo. Lo que no dijo va en falso.',
+      '- calificar: solo cuando sepas algo nuevo de su empresa, con lo que la persona dijo.',
+      '- calificar: solo cuando sepas algo nuevo de la persona o de lo que necesita, con lo que ella dijo.',
     )
     .replace(
       '- solicitar_demo: apenas pida o acepte una demo o reunión, y otra vez solo si cambia el día o la hora.',

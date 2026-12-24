@@ -1,8 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { demoSlugFromEmail, demoStatus } from '@/lib/auth/demo-status'
+import { demoDoor, demoStatus } from '@/lib/auth/demo-status'
+import { SHEET_HEADER } from '@/lib/brand'
 
 export async function middleware(request: NextRequest) {
+  // A client's sheet wears the brand they were called with (lib/brand-request).
+  const sheet = /^\/r\/([a-z0-9-]+)/.exec(request.nextUrl.pathname)?.[1]
+  if (sheet) request.headers.set(SHEET_HEADER, sheet)
+  else request.headers.delete(SHEET_HEADER)
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -47,7 +52,9 @@ export async function middleware(request: NextRequest) {
   // clock runs, and never out of the demo account into one of their own.
   const demo = demoStatus(user)
   const path = request.nextUrl.pathname
-  if (demo && !path.startsWith('/demo/') && path !== '/api/demo/activate') {
+  // A client's sheet has its own way in, whoever is signed in here.
+  const apart = ['/demo/', '/r/', '/api/r/'].some((p) => path.startsWith(p)) || path === '/api/demo/activate'
+  if (demo && !apart) {
     const leaving = path === '/api/account/leave' || path.startsWith('/join/')
     if (demo !== 'active' || leaving) {
       if (path.startsWith('/api/')) {
@@ -56,7 +63,7 @@ export async function middleware(request: NextRequest) {
         )
       }
       const url = request.nextUrl.clone()
-      url.pathname = demo === 'active' ? '/dashboard' : `/demo/${demoSlugFromEmail(user?.email) ?? ''}`
+      url.pathname = (demo === 'active' ? null : demoDoor(user)) ?? '/dashboard'
       url.search = ''
       return withRefreshedCookies(NextResponse.redirect(url))
     }

@@ -1,32 +1,58 @@
 "use client";
 
-import type { Deal, PipelineStage } from "@/types";
-import { Calendar, Check, X } from "lucide-react";
-import { formatCurrency } from "@/lib/currency";
-import { useLocale, useTranslations } from "next-intl";
-import { initialsOf } from "@/components/dashboard/initials";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ArrowRight, Check, X } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 
-interface DealCardProps {
+import { initialsOf } from "@/components/dashboard/initials";
+import { CameFrom } from "@/components/stream/origins";
+import { nextMove, type ClientFile } from "@/lib/clients/file";
+import { formatCurrency, formatCurrencyShort } from "@/lib/currency";
+import type { Origin } from "@/lib/engine/origin";
+import { cn, shortAge } from "@/lib/utils";
+import type { Deal } from "@/types";
+
+/** What is being sold, without repeating who to. */
+export function titleOf(deal: Deal) {
+  const name = deal.contact?.name;
+  return name && deal.title.endsWith(` · ${name}`) ? deal.title.slice(0, -name.length - 3) : deal.title;
+}
+
+/**
+ * Somebody on their way: who, what for, what comes next and since when.
+ * The mark is the end of their line in the current above: full if they
+ * move, hollow if nobody touched them in a week.
+ */
+export function DealCard({
+  deal,
+  file,
+  origin,
+  now,
+  stopped,
+  dim = false,
+  lit = false,
+  onEdit,
+  isOverlay,
+}: {
   deal: Deal;
-  stage: PipelineStage | null;
+  file?: ClientFile;
+  /** What brought them in. */
+  origin?: Origin;
+  now: number;
+  stopped: boolean;
+  dim?: boolean;
+  lit?: boolean;
   onEdit: (deal: Deal) => void;
   isOverlay?: boolean;
-}
-
-function formatDate(dateStr: string, locale: string) {
-  return new Date(dateStr).toLocaleDateString(locale, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
+}) {
   const t = useTranslations("Pipelines.card");
-  const locale = useLocale();
-  const contactLabel = deal.contact?.name || deal.contact?.phone || t("noContact");
-  const assigneeLabel = deal.assignee?.full_name || null;
+  const format = useFormatter();
+  const person = deal.contact?.name || deal.contact?.phone;
+  const title = titleOf(deal);
+  const next = deal.status === "open" && file ? nextMove(file, now) : null;
+  const quoted = next?.kind === "waiting" || next?.kind === "said";
+  const helper = deal.assignee?.full_name;
+  const lost = deal.status === "lost";
+  const touched = new Date(deal.updated_at ?? deal.created_at);
 
   return (
     <button
@@ -38,67 +64,58 @@ export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
         e.stopPropagation();
         onEdit(deal);
       }}
-      className={`group relative w-full cursor-pointer overflow-hidden rounded-lg bg-card-2 py-3 pr-3 pl-4 text-left ring-1 ring-foreground/10 transition-[translate,box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-        isOverlay
-          ? "shadow-xl"
-          : "hover:-translate-y-0.5 hover:bg-muted hover:shadow-md"
-      }`}
-    >
-      {/* 4px left accent bar using stage color */}
-      <span
-        aria-hidden
-        className="absolute left-0 top-0 h-full w-1"
-        style={{ backgroundColor: stage?.color ?? "#94a3b8" }}
-      />
-
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="flex-1 text-sm font-semibold leading-snug text-foreground break-words">
-          {deal.title}
-        </h4>
-        {deal.status === "won" && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-            <Check className="h-3 w-3" />
-            {t("won")}
-          </span>
-        )}
-        {deal.status === "lost" && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-critical/12 px-2 py-0.5 text-[10px] font-semibold text-status-critical">
-            <X className="h-3 w-3" />
-            {t("lost")}
-          </span>
-        )}
-      </div>
-
-      {/* Contact row */}
-      <div className="mt-2 flex items-center gap-2">
-        <Avatar size="sm">
-          <AvatarFallback className="text-[10px]">{initialsOf(deal.contact?.name)}</AvatarFallback>
-        </Avatar>
-        <span className="truncate text-xs text-muted-foreground">{contactLabel}</span>
-      </div>
-
-      <div className="mt-2 flex items-center justify-between">
-        <span className="text-sm font-semibold text-foreground tabular-nums">
-          {formatCurrency(deal.value, deal.currency)}
-        </span>
-        {deal.expected_close_date && (
-          <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-            <Calendar className="h-3 w-3" />
-            {formatDate(deal.expected_close_date, locale)}
-          </span>
-        )}
-      </div>
-
-      {assigneeLabel && (
-        <div className="mt-2 flex items-center justify-end">
-          <span
-            title={assigneeLabel}
-            className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary"
-          >
-            {initialsOf(assigneeLabel)}
-          </span>
-        </div>
+      className={cn(
+        "block w-full cursor-pointer rounded-[13px] px-2.5 py-2.5 text-left transition-[background-color,opacity,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        isOverlay ? "bg-card-2 shadow-xl ring-1 ring-primary" : "bg-card-2/60 hover:bg-muted",
+        lit && "bg-muted ring-1 ring-primary",
+        dim && "opacity-35",
+        lost && !dim && "opacity-60",
       )}
+    >
+      <span className="flex items-start gap-2">
+        <span
+          aria-hidden
+          className={cn("mt-1.5 size-2 shrink-0 rounded-full", lost ? "bg-border" : stopped ? "ring-[1.5px] ring-muted-foreground ring-inset" : "bg-primary")}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm leading-snug font-medium">{person || title}</span>
+          {person && <span className="line-clamp-2 text-xs text-muted-foreground">{title}</span>}
+        </span>
+        {helper && (
+          <span title={helper} className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground">
+            {initialsOf(helper)}
+          </span>
+        )}
+      </span>
+      {next && (
+        <span className="mt-1.5 flex items-start gap-1.5 pl-4 text-xs text-foreground/85">
+          {!quoted && <ArrowRight aria-hidden className="mt-0.5 size-3 shrink-0 text-primary" />}
+          <span className="line-clamp-2">{quoted ? `«${next.text}»` : next.text}</span>
+        </span>
+      )}
+      {deal.lost_reason && deal.status !== "won" && (
+        <span className="mt-1.5 block truncate pl-4 text-xs text-muted-foreground">
+          {t(lost ? "why" : "holdsBack")} <span className="font-medium text-foreground/85">{deal.lost_reason}</span>
+        </span>
+      )}
+      <span className="mt-1.5 flex items-center justify-between gap-2 pl-4 text-xs text-muted-foreground tabular-nums">
+        <span className="truncate font-medium text-foreground/85" title={Number(deal.value) > 0 ? formatCurrency(deal.value, deal.currency) : undefined}>
+          {Number(deal.value) > 0 && formatCurrencyShort(deal.value, deal.currency)}
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {origin && <CameFrom origin={origin} bare />}
+          {deal.status === "open" ? (
+            <span title={format.relativeTime(touched, new Date(now))}>
+              {shortAge(touched, now)}
+            </span>
+          ) : (
+            <span title={`${t(lost ? "lost" : "won")} · ${format.relativeTime(touched, new Date(now))}`}>
+              {lost ? <X aria-hidden className="size-3.5" /> : <Check aria-hidden className="size-3.5 text-primary" />}
+              <span className="sr-only">{t(lost ? "lost" : "won")}</span>
+            </span>
+          )}
+        </span>
+      </span>
     </button>
   );
 }

@@ -46,6 +46,7 @@ import {
 } from '@/lib/broadcast-status';
 import { isBroadcastDeliveryInFlight } from '@/lib/whatsapp/broadcast-delivery-lease';
 import { FlowFunnel } from '@/components/ui/flow-funnel';
+import { Title } from '@/components/layout/title';
 import { useTranslations } from 'next-intl';
 
 const RECIPIENT_STATUSES: readonly RecipientStatus[] = [
@@ -310,7 +311,7 @@ export default function BroadcastDetailPage() {
           </Button>
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-foreground">{broadcast.name}</h1>
+              <Title>{broadcast.name}</Title>
               <span
                 className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${status.classes}`}
               >
@@ -483,10 +484,8 @@ export default function BroadcastDetailPage() {
             <StatTile
               key={key}
               index={i}
-              icon={icon}
               title={t(`stats.${key}`)}
               value={value.toLocaleString()}
-              warn={failed && value > 0}
               chart={
                 i > 0 && (
                   <Bar total={total} parts={[[value, failed ? 'bg-status-critical' : 'bg-primary']]} />

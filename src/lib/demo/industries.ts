@@ -1,0 +1,16 @@
+// The industries a demo can show, light enough for the menu to load.
+// What happens in each one lives in ./worlds.
+
+export const INDUSTRIES = [
+  { id: 'alimentos', erp: 'Random ERP' },
+  { id: 'ferreteria', erp: 'SAP Business One' },
+  { id: 'clinicos', erp: 'Defontana' },
+  { id: 'corredora', erp: null },
+] as const
+
+export type IndustryId = (typeof INDUSTRIES)[number]['id']
+
+export const isIndustry = (id: unknown): id is IndustryId => INDUSTRIES.some((i) => i.id === id)
+
+/** Where a browser keeps the account a demo was opened from: «Salir» goes back to it. */
+export const DEMO_FROM = 'wsp-demo-from'

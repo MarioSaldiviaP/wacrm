@@ -98,6 +98,11 @@ export function formatCurrencyShort(
   currency: string = DEFAULT_CURRENCY,
 ): string {
   const code = currency || DEFAULT_CURRENCY;
+  // The way Chile shortens pesos: only from a million up, "$45,6 M".
+  if (code === "CLP") {
+    const v = Number(value) || 0;
+    return v < 1_000_000 ? formatCurrency(v, code) : `$${(v / 1_000_000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} M`;
+  }
   const symbol = CURRENCIES.find((c) => c.code === code)?.symbol ?? `${code} `;
   return `${symbol}${formatCompactNumber(value)}`;
 }

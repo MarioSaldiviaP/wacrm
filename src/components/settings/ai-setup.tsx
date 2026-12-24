@@ -309,7 +309,7 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
                 <Button
                   key={m}
                   size="sm"
-                  variant={mode === m ? 'secondary' : 'ghost'}
+                  variant="ghost"
                   aria-pressed={mode === m}
                   onClick={() => setMode(m)}
                 >

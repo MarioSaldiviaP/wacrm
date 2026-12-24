@@ -40,6 +40,16 @@ describe('the client funnel', () => {
     expect(biggestLeak(clientFunnel([], [], stages))).toBeNull()
   })
 
+  it('takes whoever said no off the way, unless another deal of theirs goes on', () => {
+    const lost = { contactId: 'a', stageId: 'Demo', won: false, lost: true }
+    const talks = says('a', 'client', 'us', 'client')
+    const alone = clientFunnel(talks, [lost], stages)
+    expect(alone.map((s) => s.count)).toEqual([1, 1, 1, 0, 0, 0])
+    expect(alone.flatMap((s) => s.here)).toEqual([])
+    const again = clientFunnel(talks, [lost, { contactId: 'a', stageId: 'Tibio', won: false }], stages)
+    expect(again.map((s) => s.here.length)).toEqual([0, 0, 0, 1, 0, 0])
+  })
+
   it('takes a won deal to the end', () => {
     expect(clientFunnel(says('a', 'client'), [{ contactId: 'a', stageId: 'Nuevo', won: true }], stages).map((s) => s.count)).toEqual([1, 1, 1, 1, 1, 1])
   })

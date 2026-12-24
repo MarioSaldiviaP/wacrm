@@ -1,9 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut, Menu, MessageSquareCode, Search, Settings as SettingsIcon, User } from "lucide-react";
+import { ChevronRight, LogOut, Menu, MessageSquareCode, Search, Settings as SettingsIcon, User } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -17,6 +18,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ModeToggle } from "@/components/layout/mode-toggle";
+import { DemoMark } from "@/components/demo/demo-menu";
+import { cn } from "@/lib/utils";
 
 const pageTitles: Record<string, string> = {
   "/dashboard": "dashboard",
@@ -40,6 +43,36 @@ function getPageTitleKey(pathname: string): string {
     pathname.startsWith(path),
   );
   return match ? match[1] : "dashboard";
+}
+
+/** The bar on top of every page: where you are, a `mark` next to it, and what `children` do. */
+export function HeaderFrame({ title, from, mark, onOpenSidebar, children }: { title: string; /** What it hangs from. */ from?: ReactNode; mark?: ReactNode; onOpenSidebar?: () => void; children: ReactNode }) {
+  const t = useTranslations("Header");
+  return (
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4 lg:px-8">
+      <div className="flex min-w-0 items-center gap-2">
+        {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
+        <button
+          type="button"
+          onClick={onOpenSidebar}
+          aria-label={t("openMenu")}
+          className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground lg:hidden"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+        {from && (
+          <span className="flex items-center gap-2 text-[15px] text-muted-foreground max-lg:hidden">
+            {from}
+            <ChevronRight aria-hidden className="size-3.5 opacity-60" />
+          </span>
+        )}
+        {/* On a phone there is room for one of them: the page says its own name below. */}
+        <p className="hero-count truncate text-base max-sm:has-[+*]:sr-only lg:text-[15px]">{title}</p>
+        {mark}
+      </div>
+      <div className="flex items-center gap-1 sm:gap-2">{children}</div>
+    </header>
+  );
 }
 
 interface HeaderProps {
@@ -68,113 +101,101 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
     "U";
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 lg:px-6">
-      <div className="flex min-w-0 items-center gap-2">
-        {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
-        <button
-          type="button"
-          onClick={onOpenSidebar}
-          aria-label={t("openMenu")}
-          className="flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-        <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">
-          {t(titleKey as string)}
-        </h1>
-      </div>
+    <HeaderFrame
+      title={t(titleKey as string)}
+      from={titleKey !== "dashboard" && <Link href="/dashboard" className="transition-colors hover:text-foreground">{t("dashboard")}</Link>}
+      mark={<DemoMark />}
+      onOpenSidebar={onOpenSidebar}
+    >
+      {/* From lg up the menu searches and holds the account, and the control is the bar below. */}
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        aria-label={tSearch("title")}
+        aria-keyshortcuts="Control+K"
+        className="pill lg:hidden"
+      >
+        <Search className="size-4" />
+        <span className="hidden md:inline">{tSearch("open")}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onToggleControl}
+        aria-expanded={controlOpen}
+        aria-label={t("control")}
+        className={cn("pill", !pathname.startsWith("/inbox") && "lg:hidden")}
+      >
+        <MessageSquareCode className="size-4" />
+        <span className="hidden sm:inline">{t("control")}</span>
+      </button>
+      <ModeToggle />
 
-      <div className="flex items-center gap-1 sm:gap-2">
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          aria-label={tSearch("title")}
-          aria-keyshortcuts="Control+K"
-          className="flex h-9 items-center gap-2 rounded-md border border-border px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:w-64"
-        >
-          <Search className="size-4" />
-          <span className="hidden flex-1 text-left md:inline">{tSearch("open")}</span>
-          <kbd className="hidden rounded border border-border px-1.5 py-0.5 text-[10px] md:block">Ctrl K</kbd>
-        </button>
-        <button
-          type="button"
-          onClick={onToggleControl}
-          aria-expanded={controlOpen}
-          aria-label={t("control")}
-          className="flex h-9 items-center gap-2 rounded-md border border-border px-2.5 text-sm font-medium transition-colors hover:bg-muted"
-        >
-          <MessageSquareCode className="size-4 text-primary" />
-          <span className="hidden sm:inline">{t("control")}</span>
-        </button>
-        <ModeToggle />
-
-        <DropdownMenu>
-        <DropdownMenuTrigger
-          className="flex items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-muted/70 focus:bg-muted/70 focus:outline-none data-popup-open:bg-muted/70 sm:gap-3 sm:pl-1 sm:pr-3"
-          aria-label={t("openAccountMenu")}
-        >
-          <Avatar className="size-8">
-            {profile?.avatar_url ? (
-              <AvatarImage
-                src={profile.avatar_url}
-                alt={profile.full_name ?? t("defaultAvatar")}
-              />
-            ) : null}
-            <AvatarFallback className="bg-primary/10 text-sm font-medium text-primary">
-              {initial}
-            </AvatarFallback>
-          </Avatar>
-          <span className="hidden text-sm font-medium text-foreground sm:inline">
+      <DropdownMenu>
+      <DropdownMenuTrigger
+        className="flex items-center gap-2 rounded-full px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-3 sm:pr-3 lg:hidden"
+        aria-label={t("openAccountMenu")}
+      >
+        <Avatar className="size-8">
+          {profile?.avatar_url ? (
+            <AvatarImage
+              src={profile.avatar_url}
+              alt={profile.full_name ?? t("defaultAvatar")}
+            />
+          ) : null}
+          <AvatarFallback className="bg-primary/10 text-sm font-medium text-primary">
+            {initial}
+          </AvatarFallback>
+        </Avatar>
+        <span className="hidden text-sm font-medium text-foreground sm:inline">
+          {profile?.full_name ?? t("defaultUser")}
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={6}
+        className="min-w-56 bg-popover text-popover-foreground ring-border"
+      >
+        <div className="px-2 py-1.5">
+          <p className="truncate text-sm font-medium text-foreground">
             {profile?.full_name ?? t("defaultUser")}
-          </span>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          sideOffset={6}
-          className="min-w-56 bg-popover text-popover-foreground ring-border"
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {profile?.email ?? ""}
+          </p>
+        </div>
+        <DropdownMenuSeparator className="bg-border" />
+        <DropdownMenuItem
+          render={
+            <Link
+              href="/settings?tab=profile"
+              className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+            />
+          }
         >
-          <div className="px-2 py-1.5">
-            <p className="truncate text-sm font-medium text-foreground">
-              {profile?.full_name ?? t("defaultUser")}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {profile?.email ?? ""}
-            </p>
-          </div>
-          <DropdownMenuSeparator className="bg-border" />
-          <DropdownMenuItem
-            render={
-              <Link
-                href="/settings?tab=profile"
-                className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-              />
-            }
-          >
-            <User className="size-4" />
-            {t("menuProfile")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            render={
-              <Link
-                href="/settings?tab=whatsapp"
-                className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-              />
-            }
-          >
-            <SettingsIcon className="size-4" />
-            {t("menuSettings")}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator className="bg-border" />
-          <DropdownMenuItem
-            onClick={signOut}
-            className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-          >
-            <LogOut className="size-4" />
-            {t("menuSignOut")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </header>
+          <User className="size-4" />
+          {t("menuProfile")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          render={
+            <Link
+              href="/settings?tab=whatsapp"
+              className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+            />
+          }
+        >
+          <SettingsIcon className="size-4" />
+          {t("menuSettings")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator className="bg-border" />
+        <DropdownMenuItem
+          onClick={signOut}
+          className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+        >
+          <LogOut className="size-4" />
+          {t("menuSignOut")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+      </DropdownMenu>
+    </HeaderFrame>
   );
 }

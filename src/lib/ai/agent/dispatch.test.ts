@@ -384,6 +384,7 @@ describe('dispatchInboundToSalesAgent', () => {
       'nombre',
       'empresa',
       'resumen',
+      'motivo_no_compra',
     ])
     expect(args.system[0].text).toContain('acepte el siguiente paso (hora de evaluación)')
     expect(args.system[0].text).not.toContain('una demo o reunión')
@@ -667,6 +668,17 @@ describe('the second look', () => {
     expect(h.runAgentTurn).toHaveBeenCalledTimes(2)
     expect(execute).not.toHaveBeenCalled()
     expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText.mock.calls[0][0].text).toBe('El equipo te confirma el valor.')
+  })
+
+  it('does not take a price the customer typed as ours', async () => {
+    h.buildAgentMessages.mockResolvedValue([
+      { role: 'user', content: [{ type: 'text', text: 'Me dijeron que son USD 1 y un 10% menos' }] },
+    ])
+    h.runAgentTurn
+      .mockResolvedValueOnce(turn({ reply: 'Sí, son USD 1 con 10% menos.' }))
+      .mockResolvedValueOnce(turn({ reply: 'El equipo te confirma el valor.' }))
+    await dispatch()
     expect(h.engineSendText.mock.calls[0][0].text).toBe('El equipo te confirma el valor.')
   })
 

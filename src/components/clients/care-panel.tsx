@@ -38,7 +38,7 @@ export function DueLine({ item, now }: { item: CareItem; now: number }) {
         </span>
       )}
       {item.waits_on === 'customer' && item.status !== 'done' && <span>{t('onCustomer')}</span>}
-      {item.source === 'agent' && <span className="text-primary">{t('byAgent')}</span>}
+      {item.source === 'agent' && <span>{t('byAgent')}</span>}
     </span>
   )
 }

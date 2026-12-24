@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { canSendMessages } from "@/lib/auth/roles";
+import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import type { Contact, Deal, ContactNote, Tag } from "@/types";
 import {
@@ -36,6 +37,7 @@ import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
 import { hasDemoTag } from "@/lib/contacts/demo-chat";
+import { ContactOrigin } from "@/components/contacts/contact-referral-source";
 import { InboxCalls } from "./inbox-calls";
 import { DemoChatControl } from "./demo-chat-control";
 
@@ -234,6 +236,7 @@ export function ContactSidebar({ contact, onTagsChange }: ContactSidebarProps) {
                 <span className="truncate">{contact.email}</span>
               </div>
             )}
+            <ContactOrigin contact={contact} className="px-3 py-2" />
           </div>
 
           {/* Divider */}
@@ -356,17 +359,10 @@ export function ContactSidebar({ contact, onTagsChange }: ContactSidebarProps) {
                       {deal.title}
                     </p>
                     <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>
-                        {deal.currency ?? "$"}
-                        {deal.value.toLocaleString()}
-                      </span>
+                      <span>{formatCurrency(deal.value, deal.currency)}</span>
                       {deal.stage && (
                         <span
-                          className="rounded-full px-1.5 py-0.5 text-[10px]"
-                          style={{
-                            backgroundColor: `${deal.stage.color}20`,
-                            color: deal.stage.color,
-                          }}
+                          className="rounded-full px-1.5 py-0.5 text-[10px] bg-primary-soft text-primary"
                         >
                           {deal.stage.name}
                         </span>
@@ -397,12 +393,13 @@ export function ContactSidebar({ contact, onTagsChange }: ContactSidebarProps) {
                   className="flex-1 resize-none rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
                 />
                 <Button
-                  size="sm"
-                  className="h-auto bg-primary px-2 hover:bg-primary/90"
+                  size="icon"
+                  className="self-end"
+                  aria-label={tSidebar("addNotePlaceholder")}
                   onClick={handleAddNote}
                   disabled={!newNote.trim() || addingNote}
                 >
-                  <Plus className="h-3 w-3" />
+                  <Plus />
                 </Button>
               </div>
 

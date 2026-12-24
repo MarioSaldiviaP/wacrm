@@ -12,6 +12,7 @@ import { Step3Personalize } from '@/components/broadcasts/step3-personalize';
 import { Step4ScheduleSend } from '@/components/broadcasts/step4-schedule-send';
 import { useBroadcastSending } from '@/hooks/use-broadcast-sending';
 import type { AudienceConfig } from '@/lib/broadcast-audience';
+import { Title } from '@/components/layout/title';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -142,7 +143,7 @@ export default function NewBroadcastPage() {
     <div className="mx-auto max-w-3xl space-y-8">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+        <Title>{t('title')}</Title>
         <p className="mt-1 text-sm text-muted-foreground">
           {t('subtitle')}
         </p>
@@ -158,12 +159,9 @@ export default function NewBroadcastPage() {
             <div key={step.key} className="flex flex-1 items-center">
               <div className="flex items-center gap-2">
                 <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-all ${
-                    isCompleted
-                      ? 'bg-primary text-primary-foreground'
-                      : isActive
-                        ? 'border-2 border-primary bg-primary/10 text-primary'
-                        : 'border border-border bg-muted text-muted-foreground'
+                  data-on={isActive || undefined}
+                  className={`choice relative flex h-8 w-8 items-center justify-center rounded-full bg-muted text-xs font-medium transition-all ${
+                    isCompleted || isActive ? 'text-primary' : 'text-muted-foreground'
                   }`}
                 >
                   {isCompleted ? <Check className="h-4 w-4" /> : index + 1}

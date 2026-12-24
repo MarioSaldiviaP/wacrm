@@ -3,11 +3,15 @@
  * tag-column handling stays aligned with phone/name/email/company.
  */
 
+import { mediumNamed, type Medium } from './media'
+
 export interface ParsedContactRow {
   phone: string;
   name?: string;
   email?: string;
   company?: string;
+  /** The medium they came from, of the optional `source` column. */
+  source?: Medium;
   /** Tag names from the optional `tags` column (comma/semicolon separated). */
   tagNames: string[];
 }
@@ -78,6 +82,7 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
   const emailIdx = headers.indexOf('email');
   const companyIdx = headers.indexOf('company');
   const tagsIdx = headers.indexOf('tags');
+  const sourceIdx = headers.indexOf('source');
 
   const rows: ParsedContactRow[] = [];
 
@@ -108,6 +113,7 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
         companyIdx >= 0
           ? values[companyIdx]?.replace(/["']/g, '').trim() || undefined
           : undefined,
+      source: mediumNamed(values[sourceIdx]?.replace(/["']/g, '')) ?? undefined,
       tagNames:
         tagsIdx >= 0 ? parseTagCell(values[tagsIdx]?.replace(/["']/g, '')) : [],
     });

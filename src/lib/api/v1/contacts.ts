@@ -13,6 +13,7 @@ import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe';
 import { resolveImportTagIds } from '@/lib/contacts/resolve-import-tags';
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { MEDIA, mediumNamed } from '@/lib/contacts/media';
 import { parseReferral, type ContactReferralSource } from '@/lib/contacts/referral-source';
 
 /** Row select that embeds the contact's tags for serialization. */
@@ -104,6 +105,33 @@ export interface ContactInput {
   name?: string | null;
   email?: string | null;
   company?: string | null;
+  referral_source?: ContactReferralSource | null;
+}
+
+/**
+ * The `medium` and `campaign` of a request as what is stored about where a
+ * contact came from, over what is there already. Undefined when it sends
+ * neither; `null` clears one.
+ */
+export function referralInput(
+  body: Record<string, unknown>,
+  stored: ContactReferralSource | null = null
+): ContactReferralSource | null | undefined {
+  if (!('medium' in body) && !('campaign' in body)) return undefined;
+  const next: Record<string, unknown> = { ...stored };
+  if ('medium' in body) {
+    next.medium = body.medium === null ? null : mediumNamed(body.medium);
+    if (body.medium !== null && !next.medium) {
+      throw new ContactError(`'medium' must be null or one of: ${Object.keys(MEDIA).join(', ')}`, 400);
+    }
+  }
+  if ('campaign' in body) {
+    if (body.campaign !== null && typeof body.campaign !== 'string') {
+      throw new ContactError("'campaign' must be a string or null", 400);
+    }
+    next.headline = body.campaign;
+  }
+  return parseReferral(next);
 }
 
 /**
@@ -142,6 +170,10 @@ export async function findOrCreateContact(
       name: input.name ?? sanitized,
       email: input.email ?? null,
       company: input.company ?? null,
+      ...(input.referral_source && {
+        referral_source: input.referral_source,
+        referral_received_at: new Date().toISOString(),
+      }),
     })
     .select('id')
     .single();

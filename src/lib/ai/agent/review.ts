@@ -37,7 +37,7 @@ export function unsourcedFigures(reply: string, sources: string): string[] {
   return [...reply.matchAll(MONEY)].filter((m) => !known.has(digits(m[1] ?? m[2]))).map((m) => m[0].trim())
 }
 
-/** `sources`: everything the model was given (script, knowledge, client, chat). */
+/** `sources`: what we know or said ourselves, never what the person wrote: a price they typed is not ours. */
 export function reviewReply(reply: string, sent: string[], sources: string): ReplyReview {
   const fix: string[] = []
   const block =
@@ -49,7 +49,7 @@ export function reviewReply(reply: string, sent: string[], sources: string): Rep
   const figures = unsourcedFigures(reply, sources)
   if (figures.length) {
     fix.push(
-      `da una cifra que no está en tu información: ${figures.join(', ')}. Déjala solo si la calculaste con datos que sí tienes; si no, quítala y di que el equipo lo confirma`,
+      `da una cifra que no está en tu información: ${figures.join(', ')}. Quítala y di que el equipo lo confirma, salvo que la hayas calculado con datos que sí tienes. Si la escribió la persona, puedes nombrarla como suya, pero nunca confirmarla como precio o descuento`,
     )
   }
   if (sent.some((previous) => sameMessage(reply, previous))) {
@@ -64,8 +64,6 @@ const textOf = (m: AgentMessage) => m.content.filter(isTextBlock).map((b) => b.t
 /** What the business already said on the thread. */
 export const sentTexts = (messages: AgentMessage[]) =>
   messages.filter((m) => m.role === 'assistant').flatMap(textOf)
-
-export const transcriptText = (messages: AgentMessage[]) => messages.flatMap(textOf).join('\n')
 
 /** The thread plus the rejected draft and why, for the rewrite. */
 export function withReview(messages: AgentMessage[], draft: string, fix: string[]): AgentMessage[] {

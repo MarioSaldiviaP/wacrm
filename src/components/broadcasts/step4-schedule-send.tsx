@@ -134,11 +134,7 @@ export function Step4ScheduleSend({
               onClick={() => setMode(m)}
               disabled={isProcessing}
               aria-pressed={mode === m}
-              className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
-                mode === m
-                  ? 'border-primary bg-primary/5'
-                  : 'border-border bg-card/50 hover:bg-muted'
-              }`}
+              className="choice flex items-start gap-3 p-3 text-left"
             >
               {m === 'now' ? (
                 <Send className="mt-0.5 h-4 w-4 shrink-0 text-primary" />

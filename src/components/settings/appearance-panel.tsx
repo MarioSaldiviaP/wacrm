@@ -117,12 +117,7 @@ function ModeCard({
       onClick={onPick}
       aria-checked={isActive}
       aria-label={t("useMode", { mode: t(`modes.${mode}`) })}
-      className={cn(
-        "flex items-center gap-3 rounded-lg border bg-card p-4 text-left transition-colors",
-        isActive
-          ? "border-primary/60 ring-2 ring-primary/40"
-          : "border-border hover:border-border hover:bg-muted/40",
-      )}
+      className="choice flex items-center gap-3 p-4 text-left"
     >
       <span
         aria-hidden
@@ -165,12 +160,7 @@ function ThemeCard({
       onClick={onPick}
       aria-pressed={isActive}
       aria-label={t("useTheme", { name })}
-      className={cn(
-        "flex flex-col gap-3 rounded-lg border bg-card p-4 text-left transition-colors",
-        isActive
-          ? "border-primary/60 ring-2 ring-primary/40"
-          : "border-border hover:border-border hover:bg-muted/40",
-      )}
+      className="choice flex flex-col gap-3 p-4 text-left"
     >
       <div className="flex items-center justify-between">
         <span

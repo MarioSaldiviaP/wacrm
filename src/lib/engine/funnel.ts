@@ -1,4 +1,5 @@
 import { isAsideStage } from '@/lib/pipeline-path'
+import type { Origin } from './origin'
 
 // The whole business as one funnel: the conversation first, then the
 // stages of the pipeline. It counts people, each one once per step.
@@ -18,12 +19,18 @@ export interface FunnelDeal {
   contactId: string | null
   stageId: string
   won: boolean
+  /** They said no. */
+  lost?: boolean
 }
 export interface FunnelPerson {
   id: string
   name: string
   href: string
   last?: string
+  /** When something last happened in their chat. */
+  at?: string
+  /** What brought them in. */
+  origin?: Origin
 }
 export interface FunnelStep {
   key: string
@@ -69,9 +76,15 @@ export function clientFunnel(
   }
 
   const parked = new Set<string>()
+  const going = new Set(deals.filter((d) => !d.lost).map((d) => d.contactId))
   for (const d of deals) {
     const p = d.contactId ? people.get(d.contactId) : undefined
     if (!p) continue
+    if (d.lost) {
+      // Unless another deal of theirs still is, they are not on the way.
+      if (!going.has(d.contactId)) parked.add(p.person.id)
+      continue
+    }
     if (aside.has(d.stageId) && !d.won) parked.add(p.person.id)
     const at = d.won ? path.length - 1 : path.findIndex((s) => s.id === d.stageId)
     if (at > 0) p.step = Math.max(p.step, TALK_STEPS.length - 1 + at)
@@ -82,7 +95,7 @@ export function clientFunnel(
     ...s,
     count: all.filter((p) => p.step >= i).length,
     reached: all.filter((p) => p.step >= i).map((p) => p.person.id),
-    here: all.filter((p) => p.step === i && !parked.has(p.person.id)).map((p) => p.person),
+    here: all.filter((p) => p.step === i && !parked.has(p.person.id)).map((p) => ({ ...p.person, at: p.last })),
   }))
 }
 

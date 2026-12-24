@@ -14,7 +14,7 @@ import {
   LiveWave,
   type VoiceCall,
 } from '@/components/calls/call-card';
-import { CallFiguresGrid } from '@/components/calls/calls-strip';
+import { CallProcess } from '@/components/calls/calls-strip';
 import { CallLauncher } from '@/components/contacts/call-launcher';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { initialsOf } from '@/components/dashboard/initials';
@@ -24,13 +24,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
-import { useDemoMode } from '@/hooks/use-demo-mode';
 import { useVoiceConfig } from '@/hooks/use-voice-config';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
-import { demoCalls } from '@/lib/voice/demo-calls';
 import { needsFollowUp } from '@/lib/voice/stats';
+import { Title } from '@/components/layout/title';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 type Row = VoiceCall & {
   phone: string | null;
@@ -59,17 +60,15 @@ function Calls() {
   const t = useTranslations('Calls');
   const format = useFormatter();
   const asked = useSearchParams().get('id');
+  const { account } = useAuth();
   const { config } = useVoiceConfig();
   const isAdmin = useCan('edit-settings');
-  const [real, setCalls] = useState<Row[] | null>(null);
+  const [calls, setCalls] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<string | null>(asked);
   const [launching, setLaunching] = useState(false);
-  const [demo] = useDemoMode();
-  // Demo mode: sample calls; nothing is saved and no call goes out.
-  const [sample] = useState(() => demoCalls());
 
   const load = useCallback(async () => {
     // ponytail: the latest 200; page it when an account outgrows that.
@@ -87,8 +86,7 @@ function Calls() {
     void load();
   }, [load]);
 
-  const calls: Row[] | null = demo ? sample : real;
-  const live = !demo && !!calls?.some((c) => c.status === 'started');
+  const live = !!calls?.some((c) => c.status === 'started');
   useEffect(() => {
     if (!live) return;
     const timer = window.setInterval(() => void load(), 4000);
@@ -123,27 +121,23 @@ function Calls() {
         .includes(words),
   );
   const current =
-    shown.find((c) => c.id === (picked ?? (demo ? 'demo-1' : null))) ?? shown[0];
+    shown.find((c) => c.id === picked) ?? shown[0];
   const chat = current?.contact?.conversations?.[0]?.id;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            {t('title')}
-            {demo ? (
-              <Badge>{t('demo')}</Badge>
-            ) : (
-              config?.sample && <Badge variant="secondary">{t('sample')}</Badge>
-            )}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t(demo ? 'demoSubtitle' : 'subtitle')}</p>
-          {!demo && config && !config.outbound_enabled && (
+          <div className="flex items-center gap-3">
+            <Title>{t('title')}</Title>
+            {config?.sample && <Badge variant="secondary">{t('sample')}</Badge>}
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
+          {config && !config.outbound_enabled && !account?.demo_world && (
             <p className="mt-1 text-sm text-muted-foreground">{t('off')}</p>
           )}
         </div>
-        {!demo && isAdmin && config?.outbound_enabled && (
+        {isAdmin && config?.outbound_enabled && (
           <Button onClick={() => setLaunching(true)}>
             <Phone className="size-4" />
             {t('new')}
@@ -151,7 +145,14 @@ function Calls() {
         )}
       </div>
 
-      <CallFiguresGrid calls={calls} />
+      <CallProcess
+        calls={calls.map((c) => ({ ...c, name: c.contact?.name || c.phone || t('unknown') }))}
+        onPick={(id) => {
+          setFilter('all');
+          setSearch('');
+          setPicked(id);
+        }}
+      />
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card className="gap-3 p-3">
@@ -165,27 +166,15 @@ function Calls() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="flex rounded-lg bg-muted p-0.5">
-            {FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-                className={cn(
-                  'flex-1 rounded-md px-1 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                  filter === f
-                    ? 'bg-card text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t(`filters.${f}`)}{' '}
-                <span className="tabular-nums opacity-70">
-                  {calls.filter((c) => matches(f, c)).length}
-                </span>
-              </button>
-            ))}
-          </div>
+          <Tabs value={filter} onValueChange={(f) => setFilter(f as typeof filter)}>
+            <TabsList className="w-full">
+              {FILTERS.map((f) => (
+                <TabsTrigger key={f} value={f} className="px-1">
+                  {t(`filters.${f}`)} {calls.filter((c) => matches(f, c)).length}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           {shown.length === 0 && (
             <EmptyState icon={Phone} title={t(calls.length ? 'empty' : 'none')} />
           )}
@@ -195,12 +184,11 @@ function Calls() {
                 <button
                   type="button"
                   aria-current={c.id === current?.id}
+                  data-here={c.id === current?.id ? '' : undefined}
                   onClick={() => setPicked(c.id)}
                   className={cn(
-                    'grid w-full grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                    c.id === current?.id
-                      ? 'bg-primary-soft ring-1 ring-primary/30'
-                      : 'hover:bg-muted/50',
+                    'grid w-full grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-[13px] px-3 py-2.5 text-left transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                    c.id === current?.id && 'bg-(--fill)',
                   )}
                 >
                   <Avatar className="mt-0.5 size-9">
@@ -254,7 +242,6 @@ function Calls() {
             <CallCard
               call={current}
               onSaved={load}
-              demo={demo}
               header={
                 <div className="flex flex-wrap items-center gap-3">
                   <Avatar size="lg">

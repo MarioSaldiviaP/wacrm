@@ -49,6 +49,19 @@ export const isLapsed = (care: Care | null, now: number) => (rhythm(care, now) ?
 export const isOverdue = (item: Pick<CareItem, 'status' | 'due_at'>, now: number) =>
   item.status !== 'done' && !!item.due_at && item.due_at < dayOf(now)
 
+/** A reason the way it is counted: «precio.» and «Precio» are the same one. */
+export function cleanReason(text: string): string | null {
+  const said = [...text.replace(/\s+/g, ' ').trim()].slice(0, 60).join('').replace(/[\s.,;:!]+$/, '')
+  return said ? said[0].toUpperCase() + said.slice(1) : null
+}
+
+/** How many gave each reason, the most common first. */
+export function countReasons(reasons: (string | null | undefined)[]): [why: string, count: number][] {
+  const seen = new Map<string, number>()
+  for (const why of reasons) if (why) seen.set(why, (seen.get(why) ?? 0) + 1)
+  return [...seen].sort((a, b) => b[1] - a[1])
+}
+
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** What the assistant's reason for calling the team is about. */

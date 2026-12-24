@@ -16,6 +16,7 @@ import {
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { claimFirstInboundMessage } from '@/lib/conversations/first-inbound'
+import { mediumSaid } from '@/lib/contacts/media'
 import { captureReferralSource } from '@/lib/contacts/referral-source'
 import { alertFailedAgentReply } from '@/lib/ai/agent/delivery-failure'
 import { markTeamAlertFailed } from '@/lib/ai/agent/team-alert'
@@ -873,6 +874,17 @@ async function processMessage(
     conversation,
     receivedAt
   )
+
+  // Without an ad, their first words may say where they saw us: the link of
+  // each medium writes it for them.
+  if (isFirstInboundMessage && !message.referral && !contactRecord.referral_source) {
+    await captureReferralSource(
+      supabaseAdmin(),
+      contactRecord.id,
+      { medium: mediumSaid(contentText) },
+      message.timestamp
+    )
+  }
 
   // Update conversation. The unread bump is done DB-side (migration 037's
   // bump_conversation_on_inbound) rather than as a read-modify-write of the

@@ -42,18 +42,8 @@ import {
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 
-const STAGE_COLORS = [
-  "#3b82f6",
-  "#6366f1",
-  "#8b5cf6",
-  "#ec4899",
-  "#f43f5e",
-  "#f97316",
-  "#eab308",
-  "#22c55e",
-  "#14b8a6",
-  "#06b6d4",
-];
+// The database asks each stage for a colour; no screen shows it.
+const STAGE_COLOR = "#00a844";
 
 interface PipelineSettingsProps {
   open: boolean;
@@ -80,7 +70,6 @@ export function PipelineSettings({
   const [name, setName] = useState(pipeline.name);
   const [localStages, setLocalStages] = useState<PipelineStage[]>(stages);
   const [newStageName, setNewStageName] = useState("");
-  const [newStageColor, setNewStageColor] = useState(STAGE_COLORS[0]);
   const [saving, setSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -166,7 +155,7 @@ export function PipelineSettings({
       .insert({
         pipeline_id: pipeline.id,
         name: trimmed,
-        color: newStageColor,
+        color: STAGE_COLOR,
         position: localStages.length,
       })
       .select()
@@ -177,7 +166,6 @@ export function PipelineSettings({
     }
     setLocalStages((current) => [...current, data as PipelineStage]);
     setNewStageName("");
-    setNewStageColor(STAGE_COLORS[(localStages.length + 1) % STAGE_COLORS.length]);
     onStagesChanged();
   }
 
@@ -290,13 +278,7 @@ export function PipelineSettings({
                             updated[index] = { ...updated[index], name: v };
                             setLocalStages(updated);
                           }}
-                          onColorChange={(v) => {
-                            const updated = [...localStages];
-                            updated[index] = { ...updated[index], color: v };
-                            setLocalStages(updated);
-                          }}
                           onRemove={() => handleRemoveStage(stage.id)}
-                          colors={STAGE_COLORS}
                           t={t}
                         />
                       ))}
@@ -305,24 +287,6 @@ export function PipelineSettings({
                 </DndContext>
 
                 {/* Add new stage */}
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {STAGE_COLORS.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setNewStageColor(color)}
-                      className="h-5 w-5 rounded-full border-2 transition-transform hover:scale-110"
-                      style={{
-                        backgroundColor: color,
-                        borderColor:
-                          newStageColor === color
-                            ? "var(--foreground)"
-                            : "transparent",
-                      }}
-                      aria-label={t("pickColor", { color })}
-                    />
-                  ))}
-                </div>
                 <div className="flex items-center gap-2">
                   <Input
                     value={newStageName}
@@ -388,16 +352,12 @@ export function PipelineSettings({
 function SortableStageRow({
   stage,
   onNameChange,
-  onColorChange,
   onRemove,
-  colors,
   t,
 }: {
   stage: PipelineStage;
   onNameChange: (v: string) => void;
-  onColorChange: (v: string) => void;
   onRemove: () => void;
-  colors: string[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   t: any;
 }) {
@@ -425,7 +385,6 @@ function SortableStageRow({
       >
         <GripVertical className="h-4 w-4" />
       </button>
-      <ColorSwatch value={stage.color} onChange={onColorChange} colors={colors} t={t} />
       <Input
         value={stage.name}
         onChange={(e) => onNameChange(e.target.value)}
@@ -439,55 +398,6 @@ function SortableStageRow({
       >
         <Trash2 className="h-3 w-3" />
       </Button>
-    </div>
-  );
-}
-
-function ColorSwatch({
-  value,
-  onChange,
-  colors,
-  t,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  colors: string[];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  t: any;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="h-4 w-4 rounded-full border border-border"
-        style={{ backgroundColor: value }}
-        aria-label={t("changeColor")}
-      />
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-6 z-20 flex flex-wrap gap-1 rounded-lg border border-border bg-popover p-2 shadow-lg w-36">
-            {colors.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => {
-                  onChange(c);
-                  setOpen(false);
-                }}
-                className="h-5 w-5 rounded-full border-2 transition-transform hover:scale-110"
-                style={{
-                  backgroundColor: c,
-                  borderColor:
-                    c === value ? "var(--foreground)" : "transparent",
-                }}
-              />
-            ))}
-          </div>
-        </>
-      )}
     </div>
   );
 }

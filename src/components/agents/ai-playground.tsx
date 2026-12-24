@@ -184,7 +184,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
               className={cn(
                 'max-w-[80%] rounded-2xl px-3.5 py-2 text-sm',
                 turn.role === 'user'
-                  ? 'rounded-br-sm bg-primary text-primary-foreground'
+                  ? 'bubble-own rounded-br-sm bg-primary text-primary-foreground'
                   : 'rounded-bl-sm bg-muted text-foreground',
               )}
             >

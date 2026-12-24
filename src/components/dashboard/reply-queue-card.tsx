@@ -42,7 +42,7 @@ export function ReplyQueueCard({ data, now }: { data: DashboardOverview | null; 
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
+        <CardTitle className="text-[11px] text-(--ink-2) uppercase">{t('title')}</CardTitle>
         <CardDescription>{t('description')}</CardDescription>
         <CardAction>
           <Link href="/inbox?filter=waiting" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>

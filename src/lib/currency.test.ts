@@ -63,6 +63,12 @@ describe("formatCurrencyShort", () => {
     expect(formatCurrencyShort(1_000, "INR")).toBe("₹1.0k");
   });
 
+  it("shortens Chilean pesos the Chilean way", () => {
+    expect(formatCurrencyShort(793_000_000, "CLP")).toBe("$793 M");
+    expect(formatCurrencyShort(45_600_000, "CLP")).toBe("$45,6 M");
+    expect(formatCurrencyShort(340_000, "CLP")).toBe("$340.000");
+  });
+
   it("falls back to the code prefix for unknown currencies (no throw)", () => {
     expect(formatCurrencyShort(1_000, "ZZZ")).toBe("ZZZ 1.0k");
   });

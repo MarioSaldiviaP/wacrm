@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import { isOverdue } from '@/lib/clients/care'
+import { countReasons, isOverdue } from '@/lib/clients/care'
 import { clientState, loadCustomers, loadService, type ClientFile } from '@/lib/clients/file'
 import { loadOverview } from '@/lib/dashboard/overview'
 
@@ -43,13 +43,6 @@ export interface Stop {
 
 const nameOf = (f: Pick<ClientFile, 'name' | 'company' | 'phone'>) => f.company || f.name || f.phone || '—'
 
-/** The most repeated value and how often it comes. */
-function top(values: (string | null | undefined)[]): [string | null, number] {
-  const seen = new Map<string, number>()
-  for (const v of values) if (v) seen.set(v, (seen.get(v) ?? 0) + 1)
-  return [...seen].sort((a, b) => b[1] - a[1])[0] ?? [null, 0]
-}
-
 export function summarize(
   customers: ClientFile[],
   service: ClientFile[],
@@ -57,7 +50,7 @@ export function summarize(
 ): Pick<BriefingFacts, 'portfolio' | 'lapsed' | 'open' | 'late'> {
   const gone = customers.filter((f) => clientState(f, now) === 'lapsed')
   // Counted like the reasons on that screen, so both say the same.
-  const [reason, reasonCount] = top(customers.map((f) => f.customer_care?.no_buy_reason))
+  const [reason, reasonCount] = countReasons(customers.map((f) => f.customer_care?.no_buy_reason))[0] ?? [null, 0]
   const items = service.flatMap((f) => f.care_items.map((item) => ({ f, item })))
   // A claim is said before anything else that is late, then the oldest.
   const late = items

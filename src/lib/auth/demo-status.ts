@@ -3,9 +3,11 @@
 
 export interface DemoMeta {
   /** How long the access lasts once activated. */
-  days: number;
+  days?: number;
   /** Set by the first correct PIN. */
   expires_at?: string;
+  /** The call sheet they came in from, when it was one: the PIN is asked there. */
+  sheet?: string;
 }
 
 type UserLike = { email?: string; app_metadata?: Record<string, unknown> };
@@ -23,3 +25,10 @@ export function demoStatus(
 
 export const demoSlugFromEmail = (email: string | undefined) =>
   email?.match(/^demo-([a-f0-9]{32})@demo\.invalid$/)?.[1] ?? null;
+
+/** Where a demo user came in, and where they go back to. null = a normal user. */
+export function demoDoor(user: UserLike | null | undefined): string | null {
+  const demo = user?.app_metadata?.demo as DemoMeta | undefined;
+  if (!demo) return null;
+  return demo.sheet ? `/r/${demo.sheet}` : `/demo/${demoSlugFromEmail(user?.email) ?? ''}`;
+}

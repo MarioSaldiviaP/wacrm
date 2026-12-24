@@ -9,7 +9,7 @@ import type { PhoneHealth } from '@/lib/whatsapp/phone-health'
 import { cn } from '@/lib/utils'
 
 const DOT_CLASS = {
-  GREEN: 'bg-status-good',
+  GREEN: 'bg-primary',
   YELLOW: 'bg-status-warning',
   RED: 'bg-status-critical',
   UNKNOWN: 'bg-muted-foreground/60',
@@ -26,11 +26,18 @@ export function healthUrl(accountId: string): string {
   return `/api/whatsapp/health?account=${encodeURIComponent(accountId.slice(0, 8))}`
 }
 
-export function WhatsAppHealthChip() {
-  const t = useTranslations('Dashboard.overview.health')
-  const format = useFormatter()
-  const { accountId } = useAuth()
-  const [health, setHealth] = useState<PhoneHealth | null>(null)
+/** A demo has no number of its own (migration 085): it shows a healthy one. */
+const SAMPLE: PhoneHealth = {
+  state: 'connected',
+  displayPhoneNumber: '+56 9 0000 0100',
+  quality: 'GREEN',
+  limit: { kind: 'tier', perDay: 10_000 },
+}
+
+/** The number the business writes from, as Meta sees it. */
+export function usePhoneHealth(): PhoneHealth | null {
+  const { accountId, account } = useAuth()
+  const [real, setHealth] = useState<PhoneHealth | null>(null)
 
   useEffect(() => {
     if (!accountId) return
@@ -45,6 +52,14 @@ export function WhatsAppHealthChip() {
       cancelled = true
     }
   }, [accountId])
+
+  return account?.demo_world ? SAMPLE : real
+}
+
+export function WhatsAppHealthChip() {
+  const t = useTranslations('Dashboard.overview.health')
+  const format = useFormatter()
+  const health = usePhoneHealth()
 
   if (!health) return null
 
@@ -69,7 +84,7 @@ export function WhatsAppHealthChip() {
     <Link
       href="/settings?tab=whatsapp"
       title={t('title')}
-      className="inline-flex h-8 max-w-full items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="pill max-w-full text-xs"
     >
       <span className={cn('size-2 shrink-0 rounded-full', dot)} aria-hidden />
       <span className="truncate">{label}</span>

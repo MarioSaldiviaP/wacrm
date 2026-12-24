@@ -1136,6 +1136,15 @@ describe('inbound webhook: Click-to-WhatsApp referral source (#725)', () => {
     expect(h.state.contactUpdates).toHaveLength(0)
   })
 
+  it('keeps the medium the first message names', async () => {
+    await runWebhook({ ...TEXT_MESSAGE, text: { body: 'Hola, los vi en LinkedIn' } })
+
+    expect(h.state.contactUpdates).toContainEqual({
+      referral_source: { medium: 'linkedin' },
+      referral_received_at: '2023-11-14T22:13:20.000Z',
+    })
+  })
+
   it('writes nothing for a message without a referral', async () => {
     await runWebhook()
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type CallFigures, callStats, callsPerDay, speakingTurns } from './stats'
+import { type CallFigures, callReach, callStats, speakingTurns } from './stats'
 
 const call = (p: Partial<CallFigures>): CallFigures => ({
   status: 'done',
@@ -27,11 +27,14 @@ describe('callStats', () => {
 })
 
 describe('what the calls page draws', () => {
-  it('counts calls by local day, today last', () => {
-    const now = new Date(2026, 11, 19, 10)
-    const on = (day: number, hour: number) =>
-      ({ started_at: new Date(2026, 11, day, hour).toISOString() }) as Parameters<typeof callsPerDay>[0][number]
-    expect(callsPerDay([on(19, 0), on(19, 9), on(17, 23), on(1, 9)], 3, now)).toEqual([1, 0, 2])
+  it('drops each call at the furthest place it got to', () => {
+    expect([
+      call({ answered: false }),
+      call({}),
+      call({ interest: 'low' }),
+      call({ interest: 'medium' }),
+      call({ interest: 'high', accepts_whatsapp: true }),
+    ].map(callReach)).toEqual([0, 1, 1, 2, 3])
   })
 
   it('gives every turn the time until the next one', () => {

@@ -19,7 +19,7 @@ export function SetupChecklist({ setup }: { setup: OverviewSetup }) {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader>
-          <CardTitle>{t('title')}</CardTitle>
+          <CardTitle className="text-[11px] text-(--ink-2) uppercase">{t('title')}</CardTitle>
           <CardDescription>{t('progress', { done, total: steps.length })}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-1">
@@ -31,7 +31,7 @@ export function SetupChecklist({ setup }: { setup: OverviewSetup }) {
             aria-valuenow={done}
             aria-label={t('progress', { done, total: steps.length })}
           >
-            <div className="h-full rounded-full bg-status-good" style={{ width: `${(done / steps.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-primary" style={{ width: `${(done / steps.length) * 100}%` }} />
           </div>
           <ol className="divide-y divide-border">
             {steps.map((s) => (
@@ -39,7 +39,7 @@ export function SetupChecklist({ setup }: { setup: OverviewSetup }) {
                 <span
                   className={cn(
                     'flex size-6 shrink-0 items-center justify-center rounded-full border',
-                    s.done ? 'border-status-good bg-status-good text-white' : 'border-border',
+                    s.done ? 'border-transparent bg-muted text-primary' : 'border-border',
                   )}
                 >
                   {s.done ? <Check className="size-3.5" aria-hidden /> : null}

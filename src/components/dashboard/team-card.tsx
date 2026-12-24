@@ -23,7 +23,7 @@ import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
 
 const PRESENCE_CLASS: Record<PresenceStatus, string> = {
-  online: 'bg-status-good',
+  online: 'bg-primary',
   away: 'bg-status-warning',
   offline: 'bg-muted-foreground/50',
 }
@@ -39,7 +39,7 @@ export function TeamCard({ data, now }: { data: DashboardOverview | null; now: n
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
+        <CardTitle className="text-[11px] text-(--ink-2) uppercase">{t('title')}</CardTitle>
         <CardDescription>{t('description')}</CardDescription>
         <CardAction>
           <Link href="/settings?tab=members" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>

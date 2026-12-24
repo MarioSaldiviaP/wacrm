@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { cleanReason } from "@/lib/clients/care";
 
 interface DealFormProps {
   open: boolean;
@@ -46,6 +47,8 @@ interface DealFormProps {
   pipelineId: string;
   stages: PipelineStage[];
   defaultStageId?: string;
+  /** Reasons already in use, the most common first: picking one keeps them countable. */
+  reasons: string[];
   onSaved: () => void;
 }
 
@@ -56,6 +59,7 @@ export function DealForm({
   pipelineId,
   stages,
   defaultStageId,
+  reasons,
   onSaved,
 }: DealFormProps) {
   const t = useTranslations("Pipelines.form");
@@ -81,6 +85,8 @@ export function DealForm({
 
   const [saving, setSaving] = useState(false);
   const [statusAction, setStatusAction] = useState<DealStatus | null>(null);
+  // Set while asking why it was lost.
+  const [why, setWhy] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -91,6 +97,7 @@ export function DealForm({
   useEffect(() => {
     if (!open) return;
     setConfirmDelete(false);
+    setWhy(null);
     setContactSearch("");
     setPickedContact(deal?.contact ?? null);
     if (deal) {
@@ -242,12 +249,12 @@ export function DealForm({
     onSaved();
   }
 
-  async function handleStatusChange(status: DealStatus) {
+  async function handleStatusChange(status: DealStatus, reason = "") {
     if (!deal) return;
     setStatusAction(status);
     const { error } = await supabase
       .from("deals")
-      .update({ status })
+      .update({ status, lost_reason: cleanReason(reason) })
       .eq("id", deal.id);
     setStatusAction(null);
     if (error) {
@@ -423,7 +430,7 @@ export function DealForm({
                 <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {t("status")}
                 </p>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     onClick={() => handleStatusChange("won")}
@@ -441,9 +448,11 @@ export function DealForm({
                   </Button>
                   <Button
                     type="button"
-                    onClick={() => handleStatusChange("lost")}
+                    variant="outline"
+                    onClick={() => setWhy(deal.lost_reason ?? "")}
+                    aria-expanded={why !== null}
                     disabled={!!statusAction || deal.status === "lost"}
-                    className="flex-1 bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
+                    className="flex-1"
                   >
                     {statusAction === "lost" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -455,6 +464,35 @@ export function DealForm({
                     )}
                   </Button>
                 </div>
+                {why !== null && (
+                  <form
+                    className="rise space-y-2 pt-1"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleStatusChange("lost", why);
+                    }}
+                  >
+                    <Label htmlFor="lost-reason">{t("whyLost")}</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {[...new Set([...reasons.slice(0, 3), ...t("lostReasons").split(" · ")])].map((r) => (
+                        <Button key={r} type="button" variant="outline" size="sm" disabled={!!statusAction} onClick={() => handleStatusChange("lost", r)}>
+                          {r}
+                        </Button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <Input
+                        id="lost-reason"
+                        autoFocus
+                        maxLength={60}
+                        value={why}
+                        onChange={(e) => setWhy(e.target.value)}
+                        placeholder={t("whyLostPlaceholder")}
+                      />
+                      <Button type="submit" disabled={!!statusAction || !why.trim()}>{t("whyLostSave")}</Button>
+                    </div>
+                  </form>
+                )}
                 {deal.status && deal.status !== "open" && (
                   <Button
                     type="button"

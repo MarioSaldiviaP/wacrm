@@ -216,6 +216,7 @@ describe('agentToolsFor an account with its own profile', () => {
       'nombre',
       'empresa',
       'resumen',
+      'motivo_no_compra',
     ])
     expect(p.senal_1).toEqual({ type: 'boolean', description: 'Tiene dolor o una urgencia ahora' })
     expect(tool(CLINIC, 'calificar').input_schema.required).toEqual([

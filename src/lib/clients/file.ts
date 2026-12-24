@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+import type { ContactReferralSource } from '@/lib/contacts/referral-source'
 import { isAsideStage } from '@/lib/pipeline-path'
 import { isLapsed, type Care, type CareItem } from './care'
 
@@ -49,6 +50,9 @@ export interface ClientFile {
   phone: string | null
   company: string | null
   created_at: string
+  /** What said where they came from, and when. */
+  referral_source?: ContactReferralSource | null
+  referral_received_at?: string | null
   conversations: FileChat[]
   deals: FileDeal[]
   voice_calls: FileCall[]
@@ -100,6 +104,20 @@ export function clientState(f: ClientFile, now: number): ClientState {
   return now - lastContact(f) > QUIET_DAYS * 86_400_000 ? 'quiet' : 'ok'
 }
 
+/**
+ * What comes next with a person, in one line: what they asked and nobody
+ * answered, what they are owed, what a call agreed, or the last thing said.
+ */
+export function nextMove(f: ClientFile, now: number): { kind: 'waiting' | 'owed' | 'agreed' | 'said'; text: string } | null {
+  const said = latestChat(f)?.last_message_text
+  if (said && clientState(f, now) === 'waiting') return { kind: 'waiting', text: said }
+  const owed = f.care_items.filter((i) => i.status !== 'done').sort((a, b) => time(a.due_at) - time(b.due_at))[0]
+  if (owed) return { kind: 'owed', text: owed.title }
+  const agreed = latestCall(f)?.next_step
+  if (agreed) return { kind: 'agreed', text: agreed }
+  return said ? { kind: 'said', text: said } : null
+}
+
 /** What a customer is worth: a usual month when it is known, what was sold otherwise. */
 export const customerValue = (f: ClientFile, stages: Stage[]) =>
   f.customer_care?.monthly_value != null ? Number(f.customer_care.monthly_value) :
@@ -144,7 +162,7 @@ export function story(f: ClientFile, stages: Stage[]): Moment[] {
   return newest(moments, (m) => m.at)
 }
 
-const COLUMNS = `id, name, phone, company, created_at,
+const COLUMNS = `id, name, phone, company, created_at, referral_source, referral_received_at,
   conversations(id, status, created_at, last_message_text, last_message_at, last_inbound_at, last_reply_at),
   deals(id, title, value, currency, status, stage_id, pipeline_id, created_at, updated_at, closed_at),
   voice_calls(id, started_at, answered, summary, pain, agreement, next_step, interest),

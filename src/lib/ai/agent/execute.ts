@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { kindOf } from '@/lib/clients/care'
+import { cleanReason, kindOf } from '@/lib/clients/care'
 import { getT } from '@/lib/i18n/translate'
 import {
   actionDetail,
@@ -13,6 +13,7 @@ import {
   type AgentToolName,
 } from './tools'
 import type { AgentSalesProfile } from './profile'
+import { adminsOf } from '@/lib/notifications/team'
 import { sendTeamAlert } from './team-alert'
 
 // ============================================================
@@ -205,27 +206,7 @@ export async function notifyTeam(
 ): Promise<void> {
   // Said in the alert itself, so a test is never taken for a prospect.
   if (ctx.demoChat) title = `${title} · ${t('demoChatMark')}`
-  let recipients: string[] = []
-  if (ctx.handoffAgentId) {
-    recipients = [ctx.handoffAgentId]
-  } else {
-    const { data } = await ctx.db
-      .from('profiles')
-      .select('user_id')
-      .eq('account_id', ctx.accountId)
-      .in('account_role', ['owner', 'admin'])
-    recipients = ((data ?? []) as { user_id: string }[]).map((p) => p.user_id)
-    // An owner with several accounts has a profile row only in the one
-    // they have open. Their alert must not depend on which that is: it
-    // waits in this account and shows on the account switcher.
-    const { data: account } = await ctx.db
-      .from('accounts')
-      .select('owner_user_id')
-      .eq('id', ctx.accountId)
-      .maybeSingle()
-    const owner = (account as { owner_user_id?: string } | null)?.owner_user_id
-    if (owner && !recipients.includes(owner)) recipients.push(owner)
-  }
+  const recipients = ctx.handoffAgentId ? [ctx.handoffAgentId] : await adminsOf(ctx.db, ctx.accountId)
   if (recipients.length > 0) {
     const { error } = await ctx.db.from('notifications').insert(
       recipients.map((userId) => ({
@@ -341,6 +322,8 @@ interface DealUpdate {
   company?: string
   summary?: string
   next?: string
+  /** Why they don't buy, if they said it. */
+  lostReason?: string | null
 }
 
 /**
@@ -407,6 +390,7 @@ async function upsertDeal(
       currency: (account?.default_currency as string | undefined) ?? 'USD',
       notes: mergeDealNotes(null, update) || null,
       status: 'open',
+      lost_reason: update.lostReason ?? null,
     })
     if (error) {
       console.error('[ai agent] deal insert failed:', error)
@@ -431,6 +415,8 @@ async function upsertDeal(
   }
   const notes = mergeDealNotes(deal.notes, update)
   if (notes !== (deal.notes ?? '')) patch.notes = notes
+  // Only noted: closing the deal as lost is for a person to decide.
+  if (update.lostReason) patch.lost_reason = update.lostReason
   // Replace a placeholder title (the contact's name or number) once the
   // company is known; never one a person typed.
   if (company && autoTitles.includes(deal.title.trim())) patch.title = company
@@ -673,6 +659,7 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
           name: str(input, 'nombre'),
           company: str(input, 'empresa'),
           summary,
+          lostReason: cleanReason(str(input, 'motivo_no_compra')),
         })
         if (reachedDemo) {
           const contact = await loadContact(ctx)

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -13,15 +14,17 @@ import {
   PhoneOutgoing,
   Play,
   Quote,
+  Route,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DemoRecordForm } from '@/components/contacts/demo-record';
+import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 import type { TranscriptTurn } from '@/lib/voice/call-event';
 import type { DemoRecord } from '@/lib/voice/demo';
@@ -97,9 +100,9 @@ export function InterestMeter({ interest }: { interest: keyof typeof BARS }) {
 /** Bars that move while the call is on. */
 export function LiveWave() {
   return (
-    <span className="voice-wave flex h-3.5 items-center gap-0.5 text-primary" aria-hidden>
+    <span className="voice-wave flex h-3.5 items-center gap-0.5" aria-hidden>
       {[0, 1, 2, 3].map((i) => (
-        <span key={i} className="h-full w-0.5 rounded-full bg-current" style={{ animationDelay: `${i * 140}ms` }} />
+        <span key={i} className="aurora-live h-full w-0.5 rounded-full" style={{ animationDelay: `${i * 140}ms` }} />
       ))}
     </span>
   );
@@ -122,18 +125,18 @@ export function CallCard({
   call,
   header,
   onSaved,
-  demo = false,
 }: {
   call: VoiceCall;
   /** Who it was with, where that isn't already on the page. */
   header?: ReactNode;
   onSaved: () => void;
-  /** Sample call: shows its scenario, saves nothing. */
-  demo?: boolean;
 }) {
+  // A sample call shows its scenario; there is no demonstration of ours to record.
+  const demo = !!useAuth().account?.demo_world;
   const t = useTranslations('Contacts.detailView.callsTab');
   const tCalls = useTranslations('Calls');
   const tDemo = useTranslations('Contacts.demoRecord');
+  const tSheet = useTranslations('Sheet');
   const format = useFormatter();
   const [playing, setPlaying] = useState(false);
   const Icon =
@@ -171,6 +174,12 @@ export function CallCard({
           {call.outcome && <Badge variant="secondary">{tDemo(`outcomes.${call.outcome}`)}</Badge>}
           {call.case_candidate && (
             <Badge variant="outline">{tDemo(call.case_public ? 'casePublic' : 'caseInternal')}</Badge>
+          )}
+          {!demo && call.transcript.some((turn) => turn.role === 'user') && (
+            <Link href={`/calls/${call.id}`} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ml-auto text-foreground')}>
+              <Route className="text-primary" />
+              {tSheet('title')}
+            </Link>
           )}
         </div>
 
@@ -255,7 +264,7 @@ export function CallCard({
             {call.accepts_whatsapp !== null && (
               <p className="flex items-center gap-1.5 text-sm">
                 {call.accepts_whatsapp ? (
-                  <Check className="size-4 text-status-good" />
+                  <Check className="size-4 text-primary" />
                 ) : (
                   <X className="size-4 text-status-critical" />
                 )}

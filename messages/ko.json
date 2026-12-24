@@ -84,17 +84,22 @@
       "customers": "이미 구매한 고객",
       "service": "고객별 처리할 일"
     },
+    "waiting": {
+      "pipelines": "정체 {count}건",
+      "calls": "후속 조치 {count}건",
+      "customers": "구매 중단 {count}곳",
+      "service": "오늘까지 또는 지연 {count}건",
+      "automations": "오류 {count}건"
+    },
     "calls": "통화",
-    "demo": "데모 모드",
-    "demoOn": "데모 모드 켜기: 예시 통화",
-    "demoOff": "데모 모드 끄기",
     "customers": "고객",
     "service": "서비스",
     "groups": {
       "sell": "판매",
       "care": "고객 관리",
       "tools": "도구"
-    }
+    },
+    "openMenu": "메뉴 열기"
   },
   "Header": {
     "control": "제어",
@@ -170,16 +175,6 @@
       "loadFailed": "대시보드를 불러오지 못했습니다.",
       "retry": "다시 시도",
       "header": {
-        "greeting": {
-          "morning": "좋은 아침이에요, {name}님",
-          "afternoon": "좋은 오후예요, {name}님",
-          "evening": "좋은 저녁이에요, {name}님"
-        },
-        "greetingNoName": {
-          "morning": "좋은 아침이에요",
-          "afternoon": "좋은 오후예요",
-          "evening": "좋은 저녁이에요"
-        },
         "contextWaiting": "고객 {count}명이 답장을 기다리고 있으며, 가장 오래 기다린 고객은 {wait}째입니다.",
         "contextClear": "지금 답장을 기다리는 고객이 없습니다.",
         "contextSetup": "설정을 마치면 여기에서 WhatsApp 메시지를 받을 수 있습니다.",
@@ -384,7 +379,7 @@
       },
       "duration": {
         "seconds": "{value}초",
-        "minutes": "{value}분",
+        "minutes": "{value, number}분",
         "hours": "{value}시간 {remainder}분",
         "hoursOnly": "{value}시간",
         "days": "{value}일 {remainder}시간",
@@ -768,12 +763,6 @@
       "contactInfo": "연락처 정보",
       "unnamed": "알 수 없음",
       "contactDetailsDesc": "연락처 정보",
-      "referral": {
-        "cameFrom": "유입 경로:",
-        "ad": "광고",
-        "post": "게시물",
-        "other": "추천"
-      },
       "name": "이름",
       "phone": "전화번호",
       "email": "이메일",
@@ -838,7 +827,7 @@
     },
     "importModal": {
       "title": "연락처 가져오기",
-      "desc": "필수 <phoneCode>phone</phoneCode> 열이 포함된 CSV를 업로드하세요. 선택 항목: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <tagsCode>tags</tagsCode> (쉼표로 구분; 여러 태그가 있는 셀은 따옴표로 묶으세요).",
+      "desc": "필수 <phoneCode>phone</phoneCode> 열이 포함된 CSV를 업로드하세요. 선택 항목: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <sourceCode>source</sourceCode> (Instagram, LinkedIn, Google…), <tagsCode>tags</tagsCode> (쉼표로 구분; 여러 태그가 있는 셀은 따옴표로 묶으세요).",
       "uploadDropzone": "클릭하여 CSV 파일 선택",
       "uploadHint": "브라우저 제한까지 .csv 업로드 가능",
       "rowsReady": "{count}개 행 준비됨",
@@ -984,7 +973,6 @@
     "page": {
       "title": "파이프라인",
       "subtitle": "모든 거래를 현재 단계별로 보여줍니다. 끌어서 다음 단계로 옮기세요.",
-      "selectPipeline": "파이프라인 선택",
       "noPipelinesYet": "아직 파이프라인이 없습니다",
       "managePipelines": "파이프라인 관리",
       "addPipeline": "파이프라인 추가",
@@ -1011,16 +999,26 @@
         "negotiation": "협상",
         "won": "성사"
       },
-      "showing": "표시 중: {what}"
+      "moving": "{moving}건 진행 중. 멈춘 거래가 없습니다.",
+      "movingHeld": "{moving}건 진행 중, {stopped}건 멈춤. 가장 많이 멈춘 단계: <go>{stage}</go>.",
+      "whyNot": "구매하지 않는 이유",
+      "views": "보기",
+      "live": "실시간",
+      "report": "보고서",
+      "period": "딜 생성 기간",
+      "always": "전체"
     },
     "board": {
-      "dropDealHere": "여기에 딜을 놓으세요",
-      "addDeal": "딜 추가"
+      "addDeal": "추가",
+      "aside": "경로 밖",
+      "stopped": "{count}건 멈춤"
     },
     "card": {
       "noContact": "연락처 없음",
       "won": "성사",
-      "lost": "실패"
+      "lost": "실패",
+      "why": "미구매 이유:",
+      "holdsBack": "걸림돌:"
     },
     "form": {
       "editDeal": "딜 수정",
@@ -1063,7 +1061,11 @@
       "toastMarkedLost": "실패로 표시했습니다",
       "toastReopened": "딜이 재개되었습니다",
       "toastFailedDelete": "딜을 삭제하지 못했습니다",
-      "toastDeleted": "딜이 삭제되었습니다"
+      "toastDeleted": "딜이 삭제되었습니다",
+      "whyLost": "왜 구매하지 않았나요?",
+      "whyLostPlaceholder": "다른 이유",
+      "whyLostSave": "저장",
+      "lostReasons": "가격 · 기존 공급업체 있음 · 배송 기간 · 지금은 아님 · 말하지 않음"
     },
     "settings": {
       "managePipeline": "파이프라인 관리",
@@ -1080,34 +1082,32 @@
       "saving": "저장 중...",
       "saveChanges": "변경 사항 저장",
       "dragToReorder": "드래그하여 순서 변경",
-      "changeColor": "색상 변경",
       "toastFailedSave": "파이프라인을 저장하지 못했습니다",
       "toastSaved": "파이프라인이 저장되었습니다",
       "toastFailedAddStage": "단계를 추가하지 못했습니다",
       "toastMoveOrDeleteDeals": "먼저 이 단계의 딜을 이동하거나 삭제하세요",
       "toastFailedDeleteStage": "단계를 삭제하지 못했습니다",
       "toastFailedDeletePipeline": "파이프라인을 삭제하지 못했습니다",
-      "toastDeleted": "파이프라인이 삭제되었습니다",
-      "pickColor": "{color} 색상 선택"
+      "toastDeleted": "파이프라인이 삭제되었습니다"
     },
     "analytics": {
-      "totalDeals": "전체 딜",
+      "totalDeals": "진행 중",
       "totalDealsTooltip": "실패로 표시되지 않은, 이 파이프라인의 모든 딜 수입니다. 성사된 딜도 포함됩니다.",
-      "pipelineValue": "파이프라인 금액",
+      "pipelineValue": "전체 금액",
       "pipelineValueTooltip": "실패로 표시된 딜을 제외한, 이 파이프라인 내 모든 딜 금액의 합계입니다.",
-      "avgDealSize": "평균 딜 규모",
+      "avgDealSize": "평균",
       "avgDealSizeTooltip": "파이프라인 금액을 전체 딜 수로 나눈 값 — 실패하지 않은 개별 딜의 평균 금액입니다.",
-      "weightedValue": "가중 금액",
+      "weightedValue": "예상 금액",
       "weightedValueTooltip": "예상 매출: 진행 중인 각 딜의 금액 × 단계별 성사 확률. 첫 단계는 약 10%, 이후 단계는 최대 90%까지 상승하며, 성사 시 100%입니다. 실패한 딜은 제외됩니다.",
       "wonThisMonth": "이번 달 성사",
       "wonThisMonthTooltip": "이번 달 1일 이후 성사로 표시된 딜입니다.",
       "lostThisMonth": "이번 달 실패",
       "lostThisMonthTooltip": "이번 달 1일 이후 실패로 표시된 딜입니다.",
-      "howCalculated": "{label} 계산 방법",
+      "idle": "멈춤",
+      "idleTooltip": "7일 넘게 이동하거나 수정하지 않은 진행 중인 거래입니다.",
       "funnel": "퍼널",
       "funnelHint": "각 단계에 도달한 딜 수입니다. 실패한 딜은 제외됩니다.",
-      "idle": "움직임 없음",
-      "idleTooltip": "7일 넘게 이동하거나 수정하지 않은 진행 중인 거래입니다."
+      "funnelEmpty": "이 기간에 새 딜이 없습니다."
     },
     "people": {
       "summary": "{reached}명이 여기까지 도달 · {still}명이 아직 이 단계에 있음",
@@ -2316,6 +2316,7 @@
       "security": "로그인 & 보안",
       "appearance": "화면 설정",
       "whatsapp": "WhatsApp",
+      "sources": "유입 경로",
       "templates": "템플릿",
       "quick-replies": "빠른 답장",
       "fields": "필드 & 태그",
@@ -2862,6 +2863,31 @@
         "create": "음성 컨트롤 켜기",
         "on": "켜져 있습니다. 컨트롤 버튼으로 여세요."
       }
+    },
+    "sources": {
+      "title": "유입 경로",
+      "description": "최근 90일 동안 사람들이 어디에서 왔는지 보여줍니다. 각 경로의 링크는 이름 아래 적힌 곳에 넣으세요.",
+      "tools": "다른 도구 연결",
+      "toolsHint": "폼, HubSpot, Make 등의 도구가 경로와 캠페인 정보를 담아 사람을 보냅니다.",
+      "copy": "{medium} 링크 복사",
+      "copyFailed": "링크를 복사하지 못했습니다.",
+      "people": "{count, plural, other {#명}}",
+      "how": {
+        "instagram": "프로필, 스토리, 광고",
+        "facebook": "페이지 버튼과 광고",
+        "linkedin": "페이지, 프로필, 메시지",
+        "youtube": "각 동영상 설명",
+        "google": "비즈니스 프로필과 광고",
+        "ad": "Meta 광고: 자동 인식",
+        "social": "Meta 게시물: 자동 인식",
+        "web": "웹사이트의 WhatsApp 버튼",
+        "direct": "스스로 메시지를 보냄",
+        "broadcast": "캠페인에 답장",
+        "email": "서명과 각 이메일",
+        "call": "전화를 받음",
+        "team": "팀이 메시지를 보냄",
+        "automation": "자동화가 메시지를 보냄"
+      }
     }
   },
   "SignupPage": {
@@ -3308,7 +3334,8 @@
         "no_open_question": "시퀀스 중지: 답 없이 남은 우리 질문이 없습니다",
         "window_closed": "시퀀스 중지: 24시간 창이 이미 닫혔습니다",
         "demo_chat": "시퀀스 중지: 테스트 데모 채팅입니다"
-      }
+      },
+      "demoAccount": "send_webhook: 데모 계정은 아무것도 보내지 않습니다"
     }
   },
   "Validation": {
@@ -3757,6 +3784,10 @@
       "wrongPin": "PIN이 올바르지 않습니다",
       "expired": "데모가 종료되었습니다. 새 접근을 요청하세요.",
       "failed": "데모를 활성화할 수 없습니다. 다시 시도하세요."
+    },
+    "demo": {
+      "unknown": "해당 업종의 데모가 없습니다.",
+      "nothingToAnswer": "이 채팅에는 답할 내용이 없습니다."
     }
   },
   "Brand": {
@@ -3797,12 +3828,12 @@
       "failed": "응답 없음"
     },
     "writes": "WhatsApp으로 계속",
-    "demo": "데모 모드",
-    "demoSubtitle": "예시 통화입니다. 아무것도 저장되지 않고 아무에게도 전화하지 않습니다."
+    "made": "전화함",
+    "agreed": "합의된 것이 있음",
+    "ended": "거기서 끝남"
   },
   "Engine": {
     "title": "작동 중인 시스템",
-    "subtitle": "이 기간에 메시지를 보낸 모든 고객과 도달한 단계입니다.",
     "pause": "움직임 일시정지",
     "play": "움직임 재개",
     "steps": {
@@ -3836,7 +3867,10 @@
       "broadcasts": "브로드캐스트",
       "quickReplies": "빠른 답장",
       "teamAlert": "팀 알림"
-    }
+    },
+    "reached": "{count}명 도달 · {percent}%",
+    "all": "전체 {count}명",
+    "report": "보고서 보기"
   },
   "Control": {
     "title": "제어",
@@ -3921,7 +3955,8 @@
       "firstLapsed": "구매를 멈춘 고객에게 먼저 연락하는 것이 좋겠습니다. 다음은 무엇을 할까요?",
       "firstNone": "급한 일은 없습니다. 다음은 무엇을 할까요?"
     },
-    "homeTeam": "안녕하세요{name}. 답변을 기다리는 고객은 {waiting}명입니다. 무엇부터 할까요?"
+    "homeTeam": "안녕하세요{name}. 답변을 기다리는 고객은 {waiting}명입니다. 무엇부터 할까요?",
+    "ask": "사람을 찾거나 브리핑을 요청하세요"
   },
   "CommandMenu": {
     "title": "검색 또는 이동",
@@ -4085,5 +4120,252 @@
       "save": "불러오기",
       "done": "고객 {count}명을 불러왔습니다."
     }
+  },
+  "Sheet": {
+    "title": "로드맵",
+    "play": "통화 듣기",
+    "pause": "일시정지",
+    "point": "통화 지점",
+    "listenFrom": "{time}부터 듣기: {quote}",
+    "audioFailed": "녹음을 재생할 수 없습니다.",
+    "pain": "가장 어려운 점",
+    "ready": "지금 사용 가능",
+    "setup": "함께 설정",
+    "compare": "비교",
+    "today": "현재",
+    "then": "프로세스가 돌아갈 때",
+    "sample": "예시 인물",
+    "read": "대화 읽기",
+    "hide": "대화 숨기기",
+    "calendar": "내 캘린더에 추가",
+    "questions": "답변 {count}개면 프로세스를 준비해 갑니다",
+    "answered": "완료: 프로세스를 준비해 가겠습니다",
+    "mail": "이메일",
+    "moments": {
+      "title": "통화의 순간",
+      "open": {
+        "name": "열기",
+        "why": "누가 왜 전화하는지 말하고 동의를 기다립니다."
+      },
+      "understand": {
+        "name": "이해",
+        "why": "의견이 아니라 지금 일어나는 일을 묻습니다."
+      },
+      "pain": {
+        "name": "어려움 찾기",
+        "why": "마지막 말에서 이어 한 번에 하나씩 묻습니다."
+      },
+      "confirm": {
+        "name": "확인",
+        "why": "이해한 내용을 되짚어 동의를 듣습니다."
+      },
+      "widen": {
+        "name": "넓히기",
+        "why": "같은 통화가 도움이 될 다른 사람을 찾습니다."
+      },
+      "agree": {
+        "name": "합의",
+        "why": "한 단계와 담당자 한 명으로 마무리합니다."
+      }
+    },
+    "locked": "프로젝트와 함께 활성화됩니다.",
+    "demo": {
+      "name": "데모",
+      "hint": "예시 데이터로 시스템 보기",
+      "here": "예시 보기",
+      "process": "시스템에서 보기",
+      "busy": "준비 중…",
+      "failed": "열지 못했습니다. 다시 시도하세요."
+    },
+    "nobody": "이메일로 들어오세요",
+    "preview": "나눈 이야기, 프로세스에 주는 의미, 다음 단계. 이메일과 PIN으로 열립니다.",
+    "entry": {
+      "ready": "로드맵이 준비되었습니다",
+      "sharedBy": "{name} 님이 로드맵을 공유했습니다",
+      "emailHint": "이메일을 입력하면 4자리 PIN을 보내드립니다.",
+      "email": "이메일",
+      "send": "PIN 보내기",
+      "sending": "보내는 중…",
+      "why": "회사 정보가 담겨 있어 누가 들어오는지 확인합니다. 이메일은 접근 권한을 드리고 이와 관련해 연락드리는 데 사용합니다.",
+      "pinTitle": "PIN을 입력하세요",
+      "pinHint": "{email}(으)로 보냈습니다. 15분 동안 유효합니다.",
+      "pin": "4자리 PIN",
+      "again": "PIN 다시 보내기",
+      "againIn": "{seconds}초 후 다시 보내기",
+      "change": "이메일 변경",
+      "nameTitle": "이름이 무엇인가요?",
+      "nameHint": "한 번만 여쭤봅니다.",
+      "name": "이름",
+      "company": "회사 (선택)",
+      "enter": "로드맵 보기",
+      "help": "도착하지 않았나요? WhatsApp으로 요청하세요",
+      "helpText": "안녕하세요, 로드맵을 열 PIN이 필요합니다. 제 이메일은 {email}입니다",
+      "errors": {
+        "email": "이메일을 확인하세요.",
+        "pin": "마지막으로 보내드린 PIN이 아닙니다.",
+        "wait": "이미 여러 번 보냈습니다. 잠시 후 다시 요청하세요.",
+        "mail": "이메일을 보내지 못했습니다. WhatsApp으로 PIN을 요청하세요.",
+        "network": "연결할 수 없습니다. 다시 시도하세요."
+      },
+      "pinAsk": "WhatsApp으로 PIN을 요청한 뒤 여기에 입력하세요.",
+      "askPin": "PIN 요청하기"
+    },
+    "share": {
+      "button": "공유",
+      "title": "이 로드맵 공유",
+      "hint": "여는 사람은 이메일을 남기고 자신의 PIN을 받습니다.",
+      "audio": "통화 녹음 포함",
+      "mail": "이메일",
+      "copy": "링크 복사",
+      "copied": "링크를 복사했습니다",
+      "copyFailed": "브라우저에서 복사를 허용하지 않았습니다.",
+      "text": "{company}의 로드맵입니다:",
+      "subject": "{company} 로드맵"
+    },
+    "own": {
+      "title": "당신의 비즈니스는 어떤가요?",
+      "hint": "{agent}와 짧게 통화하면 자신의 로드맵을 볼 수 있습니다.",
+      "phone": "WhatsApp 번호",
+      "ask": "저도 원해요",
+      "done": "완료되었습니다. {host} 님이 연락드려 일정을 잡겠습니다."
+    },
+    "letter": {
+      "subject": "접속 PIN: {pin}",
+      "line": "요청하신 화면에 입력하세요. {minutes}분 동안 유효합니다.",
+      "open": "로드맵 열기",
+      "ignore": "요청하지 않으셨다면 아무것도 하지 않으셔도 됩니다."
+    },
+    "crm": {
+      "note": "{company} 로드맵을 열었습니다.",
+      "noteShared": "{company} 로드맵을 열었습니다. {name} 님이 공유했습니다.",
+      "opened": "{who} 님이 로드맵을 열었습니다",
+      "arrived": "{who} 님이 {company} 로드맵에 들어왔습니다",
+      "from": "{name} 님이 공유",
+      "wants": "{who} 님이 자신의 비즈니스 로드맵을 원합니다",
+      "answered": "{who} 님이 로드맵 질문에 답했습니다",
+      "waits": "{who} 님이 PIN을 기다리고 있습니다",
+      "demo": "{who} 님이 데모를 사용해 보고 있습니다"
+    },
+    "steps": {
+      "call": "통화",
+      "with": "{name}와 함께",
+      "here": "현재 위치",
+      "meeting": "{name} 님과 미팅",
+      "open": "미정",
+      "start": "가동 시작",
+      "startNote": "날짜는 미팅에서 정합니다"
+    },
+    "admin": {
+      "write": "로드맵 만들기",
+      "rewrite": "다시 작성",
+      "writing": "통화를 읽는 중",
+      "writeHint": "상대방의 말, 각각이 해당하는 프로세스 단계, 그리고 다음 단계. 링크를 켜기 전에 검토합니다.",
+      "nobodyTalked": "이 통화에서 상대방이 말하지 않았습니다.",
+      "needsAi": "AI 에이전트에 Claude 키를 연결해야 합니다.",
+      "writeFailed": "작성하지 못했습니다. 다시 시도하세요.",
+      "on": "링크 켜짐",
+      "off": "링크 꺼짐",
+      "offHint": "아직 아무도 열 수 없습니다",
+      "open": "고객 화면으로 열기",
+      "message": "안녕하세요 {name} 님, 통화 로드맵입니다: {url}",
+      "failed": "저장하지 못했습니다. 다시 시도하세요.",
+      "badEmail": "이메일을 확인하세요.",
+      "owner": "통화한 사람",
+      "invitedBy": "{name} 님이 공유",
+      "byLink": "링크로 들어옴",
+      "ownerEmail": "{name} 이메일",
+      "client": "고객",
+      "save": "저장",
+      "meeting": "다음 미팅",
+      "pin": "PIN 주기",
+      "pinHint": "이메일이 도착하지 않을 때 직접 알려줄 PIN입니다. 15분 동안 유효합니다.",
+      "pinCopied": "PIN을 복사했습니다. 15분 동안 유효합니다.",
+      "reach": {
+        "link": "링크 받음",
+        "entered": "들어옴",
+        "listened": "들음",
+        "demo": "데모 사용",
+        "shared": "공유함",
+        "wants": "진행 희망"
+      },
+      "did": {
+        "link": "아직 들어오지 않음",
+        "pin": "PIN 요청",
+        "entered": "들어옴",
+        "listened": "통화를 들음",
+        "demo": "데모를 사용해 봄",
+        "shared": "공유함",
+        "answered": "질문에 답함",
+        "wants": "자신의 것을 원함"
+      },
+      "again": {
+        "title": "다시 작성할까요?",
+        "text": "작성된 내용이 교체됩니다. 링크와 들어온 사람은 그대로입니다.",
+        "go": "다시 작성",
+        "cancel": "이대로 두기"
+      }
+    }
+  },
+  "Demo": {
+    "name": "데모",
+    "hint": "업종별 데이터로 시스템 보기",
+    "again": "처음부터 다시 불러오기",
+    "noErp": "ERP 없음",
+    "withErp": "ERP 데이터 표시",
+    "back": "내 계정으로 돌아가기",
+    "exit": "나가기",
+    "toSheet": "로드맵으로 돌아가기",
+    "failed": "전환하지 못했습니다. 다시 시도하세요.",
+    "industries": {
+      "alimentos": "식품 유통",
+      "ferreteria": "산업용 철물",
+      "clinicos": "의료 소모품",
+      "corredora": "부동산 중개"
+    },
+    "erp": {
+      "sample": "예시 데이터",
+      "code": "코드",
+      "priceList": "가격표",
+      "last": "최근 문서",
+      "total": "세금 포함 합계",
+      "credit": "사용한 신용: {used} / {limit}",
+      "usual": "평소 주문",
+      "stock": "재고 {count, number}"
+    }
+  },
+  "Stream": {
+    "moving": "진행 중",
+    "still": "7일간 움직임 없음",
+    "each": "선 하나가 {count}명",
+    "reached": "{percent}% 도달"
+  },
+  "Origins": {
+    "title": "유입 경로",
+    "share": "{total}명 중 {count}명 · {percent}%",
+    "inbound": "인바운드",
+    "outbound": "아웃바운드",
+    "system": "시스템",
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "linkedin": "LinkedIn",
+    "youtube": "YouTube",
+    "google": "Google",
+    "ad": "유료 캠페인",
+    "social": "소셜 미디어",
+    "web": "웹사이트",
+    "direct": "직접",
+    "broadcast": "브로드캐스트",
+    "email": "이메일",
+    "call": "통화",
+    "team": "팀",
+    "automation": "자동",
+    "star": "{medium} 강조하기",
+    "unstar": "{medium} 강조 해제",
+    "journeys": "시스템별 판매까지의 흐름",
+    "hello": "{medium, select, web {안녕하세요, 웹사이트에서 보고 연락드려요} email {안녕하세요, 이메일을 받고 연락드려요} other {안녕하세요, {name}에서 보고 연락드려요}}",
+    "cameFrom": "유입 경로",
+    "auto": "기록에 따라 자동",
+    "open": "광고 보기",
+    "notSaved": "유입 경로를 저장하지 못했습니다."
   }
 }

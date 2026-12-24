@@ -12,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useBrand } from '@/hooks/use-brand'
 import {
   OVERVIEW_RANGES,
   minutesBetween,
@@ -31,32 +30,21 @@ const NEW_ITEMS = [
   { key: 'newAutomation', href: '/automations/new', icon: Zap },
 ] as const
 
-function partOfDay(date: Date): 'morning' | 'afternoon' | 'evening' {
-  const h = date.getHours()
-  if (h < 12) return 'morning'
-  if (h < 18) return 'afternoon'
-  return 'evening'
-}
-
 export function OverviewHeader({
   data,
   now,
-  name,
   range,
   onRangeChange,
 }: {
   data: DashboardOverview | null
   now: number
-  name: string | null
   range: OverviewRange
   onRangeChange: (range: OverviewRange) => void
 }) {
   const t = useTranslations('Dashboard.overview.header')
   const locale = useLocale()
-  const { brand } = useBrand()
   const router = useRouter()
   const formatDuration = useFormatDuration()
-  const firstName = name?.trim().split(/\s+/)[0] || null
 
   let context: string | null = null
   if (data) {
@@ -73,26 +61,18 @@ export function OverviewHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {data && brand.hero ? (
+        {data ? (
           <Hero
             waiting={needsSetup(data.setup) ? null : data.attention.waiting}
             context={context}
             now={now}
             locale={locale}
           />
-        ) : data ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
-              {firstName
-                ? t(`greeting.${partOfDay(new Date(now))}`, { name: firstName })
-                : t(`greetingNoName.${partOfDay(new Date(now))}`)}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{context}</p>
-          </>
         ) : (
           <>
-            <Skeleton className="h-6 w-56" />
-            <Skeleton className="mt-2 h-4 w-80" />
+            <Skeleton className="h-6 w-56 rounded-full" />
+            <Skeleton className="mt-3 h-11 w-80 max-w-full" />
+            <Skeleton className="mt-2.5 h-5 w-96 max-w-full" />
           </>
         )}
       </div>
@@ -128,10 +108,9 @@ export function OverviewHeader({
 }
 
 /**
- * The opening of the Bossmaker One home screen, for the brand that
- * shares its look: the date in a quiet pill, then one light headline
- * that says how many chats are waiting — the count as a word, in the
- * aurora — and the usual context line under it.
+ * The date in a quiet pill, then one light headline that says how many
+ * chats are waiting — the count as a word, with the brand's light in it —
+ * and the usual context line under it.
  */
 function Hero({
   waiting,
@@ -162,19 +141,19 @@ function Hero({
   const words = t('hero.words').split('|')
   const word =
     waiting !== null && waiting >= 2 ? (words[waiting - 2] ?? String(waiting)) : String(waiting ?? '')
-  const aurora = (chunks: React.ReactNode) => <span className="bm-aurora-text">{chunks}</span>
+  const aurora = (chunks: React.ReactNode) => <span className="hero-count">{chunks}</span>
 
   return (
     <>
-      <span className="bm-eyebrow">
+      <span className="hero-eyebrow">
         <i aria-hidden />
         {day} · {time}
       </span>
-      <h2 className="bm-h1">
+      <h1 className="hero-title">
         {waiting === null
           ? t.rich('hero.setup', { n: aurora })
           : t.rich('hero.waiting', { count: waiting, word, n: aurora })}
-      </h2>
+      </h1>
       {context && <p className="mt-2.5 text-[15px] text-muted-foreground">{context}</p>}
     </>
   )

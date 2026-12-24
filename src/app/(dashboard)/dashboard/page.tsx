@@ -44,7 +44,7 @@ function DashboardPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const range = parseOverviewRange(searchParams.get('range'))
-  const { defaultCurrency, profile } = useAuth()
+  const { defaultCurrency } = useAuth()
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
@@ -130,11 +130,10 @@ function DashboardPageInner() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <OverviewHeader
         data={data}
         now={now}
-        name={profile?.full_name ?? null}
         range={range}
         onRangeChange={handleRangeChange}
       />
@@ -145,7 +144,7 @@ function DashboardPageInner() {
         <>
           {/* What needs somebody now. */}
           <section aria-label={t('toDo')} className="space-y-3">
-            <h2 className="text-base font-medium">{t('toDo')}</h2>
+            <h2 className="text-[11px] text-(--ink-2) uppercase">{t('toDo')}</h2>
             <AttentionRow data={data} onlineCount={onlineCount} />
             <div className="grid gap-4 xl:grid-cols-2 xl:[&>:only-child]:col-span-2">
               <NotificationFeed panel />

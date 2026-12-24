@@ -84,17 +84,22 @@
       "customers": "Who already bought",
       "service": "What you owe each one"
     },
+    "waiting": {
+      "pipelines": "{count} not moving",
+      "calls": "{count} to follow up",
+      "customers": "{count} stopped buying",
+      "service": "{count} late or due today",
+      "automations": "{count} failed"
+    },
     "calls": "Calls",
-    "demo": "Demo mode",
-    "demoOn": "Turn on demo mode: sample calls",
-    "demoOff": "Leave demo mode",
     "customers": "Customers",
     "service": "Service",
     "groups": {
       "sell": "Sell",
       "care": "Look after",
       "tools": "Tools"
-    }
+    },
+    "openMenu": "Open menu"
   },
   "Header": {
     "control": "Control",
@@ -170,16 +175,6 @@
       "loadFailed": "Couldn't load the dashboard.",
       "retry": "Try again",
       "header": {
-        "greeting": {
-          "morning": "Good morning, {name}",
-          "afternoon": "Good afternoon, {name}",
-          "evening": "Good evening, {name}"
-        },
-        "greetingNoName": {
-          "morning": "Good morning",
-          "afternoon": "Good afternoon",
-          "evening": "Good evening"
-        },
         "contextWaiting": "{count, plural, =1 {1 customer is waiting for a reply,} other {# customers are waiting for a reply,}} the oldest for {wait}.",
         "contextClear": "Nobody is waiting for a reply right now.",
         "contextSetup": "Finish setup to start receiving WhatsApp messages here.",
@@ -384,7 +379,7 @@
       },
       "duration": {
         "seconds": "{value} s",
-        "minutes": "{value} min",
+        "minutes": "{value, number} min",
         "hours": "{value} h {remainder} min",
         "hoursOnly": "{value} h",
         "days": "{value} d {remainder} h",
@@ -768,12 +763,6 @@
       "contactInfo": "Contact Information",
       "unnamed": "Unknown",
       "contactDetailsDesc": "Contact details",
-      "referral": {
-        "cameFrom": "Came from:",
-        "ad": "Ad",
-        "post": "Post",
-        "other": "Referral"
-      },
       "name": "Name",
       "phone": "Phone",
       "email": "Email",
@@ -838,7 +827,7 @@
     },
     "importModal": {
       "title": "Import Contacts",
-      "desc": "Upload a CSV with a required <phoneCode>phone</phoneCode> column. Optional: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <tagsCode>tags</tagsCode> (comma-separated; quote multi-tag cells).",
+      "desc": "Upload a CSV with a required <phoneCode>phone</phoneCode> column. Optional: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <sourceCode>source</sourceCode> (Instagram, LinkedIn, Google…), <tagsCode>tags</tagsCode> (comma-separated; quote multi-tag cells).",
       "uploadDropzone": "Click to choose a CSV file",
       "uploadHint": ".csv up to your browser limit",
       "rowsReady": "{count} row ready",
@@ -984,7 +973,6 @@
     "page": {
       "title": "Pipelines",
       "subtitle": "Every deal, at the stage it is in. Drag it to move it forward.",
-      "selectPipeline": "Select Pipeline",
       "noPipelinesYet": "No pipelines yet",
       "managePipelines": "Manage Pipelines",
       "addPipeline": "Add Pipeline",
@@ -1011,16 +999,26 @@
         "negotiation": "Negotiation",
         "won": "Won"
       },
-      "showing": "Showing: {what}"
+      "moving": "{moving, plural, =0 {None moving} =1 {1 moving} other {# moving}}. Nothing has stopped.",
+      "movingHeld": "{moving, plural, =0 {None moving} =1 {1 moving} other {# moving}} and {stopped} stopped. Where most of them stop: <go>{stage}</go>.",
+      "whyNot": "Why they don't buy",
+      "views": "View",
+      "live": "Live",
+      "report": "Report",
+      "period": "Deals created in",
+      "always": "All"
     },
     "board": {
-      "dropDealHere": "Drop a deal here",
-      "addDeal": "Add Deal"
+      "addDeal": "Add",
+      "aside": "Off the path",
+      "stopped": "{count} stopped"
     },
     "card": {
       "noContact": "No contact",
       "won": "Won",
-      "lost": "Lost"
+      "lost": "Lost",
+      "why": "Didn’t buy:",
+      "holdsBack": "Holding back:"
     },
     "form": {
       "editDeal": "Edit Deal",
@@ -1063,7 +1061,11 @@
       "toastMarkedLost": "Marked as lost",
       "toastReopened": "Deal reopened",
       "toastFailedDelete": "Failed to delete deal",
-      "toastDeleted": "Deal deleted"
+      "toastDeleted": "Deal deleted",
+      "whyLost": "Why didn't they buy?",
+      "whyLostPlaceholder": "Another reason",
+      "whyLostSave": "Save",
+      "lostReasons": "Price · Already has a supplier · Delivery time · Not now · They didn’t say"
     },
     "settings": {
       "managePipeline": "Manage Pipeline",
@@ -1080,34 +1082,32 @@
       "saving": "Saving...",
       "saveChanges": "Save Changes",
       "dragToReorder": "Drag to reorder",
-      "changeColor": "Change color",
       "toastFailedSave": "Failed to save pipeline",
       "toastSaved": "Pipeline saved",
       "toastFailedAddStage": "Failed to add stage",
       "toastMoveOrDeleteDeals": "Move or delete deals in this stage first",
       "toastFailedDeleteStage": "Failed to delete stage",
       "toastFailedDeletePipeline": "Failed to delete pipeline",
-      "toastDeleted": "Pipeline deleted",
-      "pickColor": "Pick color {color}"
+      "toastDeleted": "Pipeline deleted"
     },
     "analytics": {
-      "totalDeals": "Total Deals",
+      "totalDeals": "In progress",
       "totalDealsTooltip": "Count of every deal in this pipeline that isn't marked as Lost. Won deals are still included.",
-      "pipelineValue": "Pipeline Value",
+      "pipelineValue": "At stake",
       "pipelineValueTooltip": "Sum of the dollar values of all deals in this pipeline, excluding deals marked as Lost.",
-      "avgDealSize": "Avg Deal Size",
+      "avgDealSize": "Average",
       "avgDealSizeTooltip": "Pipeline Value divided by Total Deals — the average value of a single non-lost deal.",
-      "weightedValue": "Weighted Value",
+      "weightedValue": "Likely",
       "weightedValueTooltip": "Expected revenue: each open deal's value × its stage probability. First stage ≈ 10%, stages progress up to 90%, Won = 100%. Lost deals are excluded.",
-      "wonThisMonth": "Won This Month",
+      "wonThisMonth": "Won this month",
       "wonThisMonthTooltip": "Deals marked as Won since the first day of the current month.",
-      "lostThisMonth": "Lost This Month",
+      "lostThisMonth": "Lost this month",
       "lostThisMonthTooltip": "Deals marked as Lost since the first day of the current month.",
-      "howCalculated": "How {label} is calculated",
+      "idle": "Stopped",
+      "idleTooltip": "Open deals nobody has moved or edited in over 7 days.",
       "funnel": "Funnel",
       "funnelHint": "How many deals reached each stage. Lost deals are left out.",
-      "idle": "No movement",
-      "idleTooltip": "Open deals nobody has moved or edited in over 7 days."
+      "funnelEmpty": "No new deals in this period."
     },
     "people": {
       "summary": "{reached, plural, =1 {1 person} other {# people}} got this far · {still, plural, =0 {none are} =1 {1 is} other {# are}} still at this stage",
@@ -2316,6 +2316,7 @@
       "security": "Login & security",
       "appearance": "Appearance",
       "whatsapp": "WhatsApp",
+      "sources": "Sources",
       "templates": "Templates",
       "quick-replies": "Quick replies",
       "fields": "Fields & tags",
@@ -2862,6 +2863,31 @@
         "create": "Turn on voice control",
         "on": "On. Open it with the “Control” button."
       }
+    },
+    "sources": {
+      "title": "Sources",
+      "description": "Where each person comes from, over the last 90 days. The link of each medium goes where its name says.",
+      "tools": "Connect another tool",
+      "toolsHint": "Forms, HubSpot, Make and other tools send each person with their medium and campaign.",
+      "copy": "Copy the {medium} link",
+      "copyFailed": "The link couldn't be copied.",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "how": {
+        "instagram": "Bio, stories and ads",
+        "facebook": "Page button and ads",
+        "linkedin": "Page, profile and messages",
+        "youtube": "Description of each video",
+        "google": "Business profile and ads",
+        "ad": "Meta ad: recognised on its own",
+        "social": "Meta post: recognised on its own",
+        "web": "The site's WhatsApp button",
+        "direct": "They write on their own",
+        "broadcast": "They answer a campaign",
+        "email": "Signature and each email",
+        "call": "They get a phone call",
+        "team": "The team writes to them",
+        "automation": "An automation writes to them"
+      }
     }
   },
   "SignupPage": {
@@ -3308,7 +3334,8 @@
         "no_open_question": "sequence stopped: no question of ours was left unanswered",
         "window_closed": "sequence stopped: the 24-hour window has closed",
         "demo_chat": "sequence stopped: this is a test demo chat"
-      }
+      },
+      "demoAccount": "send_webhook: a demo account sends nothing"
     }
   },
   "Validation": {
@@ -3757,6 +3784,10 @@
       "wrongPin": "Wrong PIN",
       "expired": "This demo has ended. Ask for a new access.",
       "failed": "Could not activate the demo. Try again."
+    },
+    "demo": {
+      "unknown": "That industry has no demo.",
+      "nothingToAnswer": "There is nothing to answer in this chat."
     }
   },
   "Brand": {
@@ -3797,12 +3828,12 @@
       "failed": "No answer"
     },
     "writes": "Continue on WhatsApp",
-    "demo": "Demo mode",
-    "demoSubtitle": "Sample calls: nothing is saved and nobody is called."
+    "made": "Called",
+    "agreed": "Something was agreed",
+    "ended": "It ended there"
   },
   "Engine": {
     "title": "The system at work",
-    "subtitle": "Everyone who wrote to you in this period, and how far they got.",
     "pause": "Pause the motion",
     "play": "Resume the motion",
     "steps": {
@@ -3836,7 +3867,10 @@
       "broadcasts": "Broadcasts",
       "quickReplies": "Quick replies",
       "teamAlert": "Team alerts"
-    }
+    },
+    "reached": "{count} got here · {percent}%",
+    "all": "{count} in total",
+    "report": "See report"
   },
   "Control": {
     "title": "Control",
@@ -3921,7 +3955,8 @@
       "firstLapsed": "I would start by writing to those who stopped buying. What is next?",
       "firstNone": "Nothing is urgent. What is next?"
     },
-    "homeTeam": "Hi{name}. {waiting, plural, =0 {Nobody is waiting for a reply} one {One customer is waiting for a reply} other {# customers are waiting for a reply}}. Where do we start?"
+    "homeTeam": "Hi{name}. {waiting, plural, =0 {Nobody is waiting for a reply} one {One customer is waiting for a reply} other {# customers are waiting for a reply}}. Where do we start?",
+    "ask": "Find someone or ask for the briefing"
   },
   "CommandMenu": {
     "title": "Search or go to",
@@ -4085,5 +4120,252 @@
       "save": "Load",
       "done": "{count, plural, =1 {1 customer} other {# customers}} loaded."
     }
+  },
+  "Sheet": {
+    "title": "Roadmap",
+    "play": "Listen to the call",
+    "pause": "Pause",
+    "point": "Point of the call",
+    "listenFrom": "Listen from {time}: {quote}",
+    "audioFailed": "The recording could not be played.",
+    "pain": "the hardest part",
+    "ready": "Works today",
+    "setup": "Set up with you",
+    "compare": "Compare",
+    "today": "Today",
+    "then": "With your process running",
+    "sample": "Sample people",
+    "read": "Read the conversation",
+    "hide": "Hide the conversation",
+    "calendar": "Add to my calendar",
+    "questions": "{count, plural, one {One answer} other {# answers}} and we arrive with your process ready",
+    "answered": "Done: we arrive with your process ready",
+    "mail": "Email",
+    "moments": {
+      "title": "Moments of the call",
+      "open": {
+        "name": "Open",
+        "why": "Say who is calling and why, and wait for a yes."
+      },
+      "understand": {
+        "name": "Understand",
+        "why": "Ask about what happens today, not about opinions."
+      },
+      "pain": {
+        "name": "Find the hard part",
+        "why": "One question at a time, from the last thing they said."
+      },
+      "confirm": {
+        "name": "Confirm",
+        "why": "Say back what we understood until we hear a yes."
+      },
+      "widen": {
+        "name": "Widen",
+        "why": "Look for who else the same call would help."
+      },
+      "agree": {
+        "name": "Agree",
+        "why": "Close with one step and one person in charge."
+      }
+    },
+    "locked": "Turns on with your project.",
+    "demo": {
+      "name": "Demo",
+      "hint": "See the system with sample data",
+      "here": "See an example",
+      "process": "See it in the system",
+      "busy": "Getting it ready…",
+      "failed": "Couldn't open it. Try again."
+    },
+    "nobody": "Come in with your email",
+    "preview": "What we talked about, what it means for the process and what comes next. It opens with your email and a PIN.",
+    "entry": {
+      "ready": "Your roadmap is ready",
+      "sharedBy": "{name} shared a roadmap with you",
+      "emailHint": "Type your email and you get a 4-digit PIN.",
+      "email": "Your email",
+      "send": "Send PIN",
+      "sending": "Sending…",
+      "why": "It has information about a company, so we ask who comes in. We use your email to give you access and to write to you about this.",
+      "pinTitle": "Type your PIN",
+      "pinHint": "We sent it to {email}. It lasts 15 minutes.",
+      "pin": "4-digit PIN",
+      "again": "Send another PIN",
+      "againIn": "Send another in {seconds} s",
+      "change": "Change the email",
+      "nameTitle": "What is your name?",
+      "nameHint": "We only ask this once.",
+      "name": "First and last name",
+      "company": "Company (optional)",
+      "enter": "See the roadmap",
+      "help": "Not arriving? Ask for it on WhatsApp",
+      "helpText": "Hi, I need my PIN to open the roadmap. My email is {email}",
+      "errors": {
+        "email": "Check the email: something is missing.",
+        "pin": "That PIN is not the last one we sent you.",
+        "wait": "We already sent you several. Wait a while and ask for another.",
+        "mail": "The email did not go out. Ask for your PIN on WhatsApp.",
+        "network": "Could not connect. Try again."
+      },
+      "pinAsk": "Ask us for the PIN on WhatsApp and type it here.",
+      "askPin": "Ask for my PIN"
+    },
+    "share": {
+      "button": "Share",
+      "title": "Share this roadmap",
+      "hint": "Whoever opens it leaves their email and gets their own PIN.",
+      "audio": "Include the recording of the call",
+      "mail": "Email",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "The browser did not allow copying.",
+      "text": "Take a look at the roadmap for {company}:",
+      "subject": "Roadmap for {company}"
+    },
+    "own": {
+      "title": "And in your business?",
+      "hint": "A short call with {agent} and you see your own roadmap.",
+      "phone": "Your WhatsApp",
+      "ask": "I want mine",
+      "done": "Done. {host} will write to you to set it up."
+    },
+    "letter": {
+      "subject": "{pin} is your access PIN",
+      "line": "Type it where you are asking for it. It lasts {minutes} minutes.",
+      "open": "Open the roadmap",
+      "ignore": "If you did not ask for it, there is nothing to do."
+    },
+    "crm": {
+      "note": "Opened the roadmap for {company}.",
+      "noteShared": "Opened the roadmap for {company}. {name} shared it.",
+      "opened": "{who} opened their roadmap",
+      "arrived": "{who} came into the roadmap for {company}",
+      "from": "Shared by {name}",
+      "wants": "{who} wants a roadmap for their business",
+      "answered": "{who} answered the questions on their roadmap",
+      "waits": "{who} is waiting for a PIN",
+      "demo": "{who} is trying the demo"
+    },
+    "steps": {
+      "call": "Call",
+      "with": "With {name}",
+      "here": "You are here",
+      "meeting": "Meeting with {name}",
+      "open": "To be set",
+      "start": "Going live",
+      "startNote": "The date is set at the meeting"
+    },
+    "admin": {
+      "write": "Create roadmap",
+      "rewrite": "Write it again",
+      "writing": "Reading the call",
+      "writeHint": "Their words, the stage of their process each one belongs to and what comes next. You review it before turning the link on.",
+      "nobodyTalked": "The person did not get to talk on this call.",
+      "needsAi": "The Claude key is missing in AI Agents.",
+      "writeFailed": "It could not be written. Try again.",
+      "on": "Link on",
+      "off": "Link off",
+      "offHint": "Nobody can open it yet",
+      "open": "Open as client",
+      "message": "Hi {name}, here is the roadmap from our call: {url}",
+      "failed": "It could not be saved. Try again.",
+      "badEmail": "Check the email: something is missing.",
+      "owner": "Took the call",
+      "invitedBy": "Shared by {name}",
+      "byLink": "Came through the link",
+      "ownerEmail": "Email of {name}",
+      "client": "client",
+      "save": "Save",
+      "meeting": "Next meeting",
+      "pin": "Give PIN",
+      "pinHint": "A PIN to read out if the email does not arrive. It lasts 15 minutes.",
+      "pinCopied": "PIN copied. It lasts 15 minutes.",
+      "reach": {
+        "link": "Has the link",
+        "entered": "Came in",
+        "listened": "Listened",
+        "demo": "Tried the demo",
+        "shared": "Shared",
+        "wants": "Wants to go on"
+      },
+      "did": {
+        "link": "Has not come in",
+        "pin": "Asked for a PIN",
+        "entered": "Came in",
+        "listened": "Listened to the call",
+        "demo": "Tried the demo",
+        "shared": "Shared it",
+        "answered": "Answered the questions",
+        "wants": "Wants their own"
+      },
+      "again": {
+        "title": "Write it again?",
+        "text": "What is written gets replaced. The link and whoever came in stay the same.",
+        "go": "Write it again",
+        "cancel": "Keep this one"
+      }
+    }
+  },
+  "Demo": {
+    "name": "Demo",
+    "hint": "See the system with an industry's data",
+    "again": "Load it again from scratch",
+    "noErp": "No ERP",
+    "withErp": "Show ERP data",
+    "back": "Back to my account",
+    "exit": "Exit",
+    "toSheet": "Back to the roadmap",
+    "failed": "Couldn't switch. Try again.",
+    "industries": {
+      "alimentos": "Food distributor",
+      "ferreteria": "Industrial hardware",
+      "clinicos": "Medical supplies",
+      "corredora": "Real estate agency"
+    },
+    "erp": {
+      "sample": "Sample data",
+      "code": "Code",
+      "priceList": "Price list",
+      "last": "Last document",
+      "total": "Total with tax",
+      "credit": "Credit used: {used} of {limit}",
+      "usual": "Usual order",
+      "stock": "{count, number} in stock"
+    }
+  },
+  "Stream": {
+    "moving": "Moving",
+    "still": "7 days without movement",
+    "each": "Each line, {count} people",
+    "reached": "{percent}% got here"
+  },
+  "Origins": {
+    "title": "They come from",
+    "share": "{count} of {total} · {percent}%",
+    "inbound": "Inbound",
+    "outbound": "Outbound",
+    "system": "System",
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "linkedin": "LinkedIn",
+    "youtube": "YouTube",
+    "google": "Google",
+    "ad": "Paid campaign",
+    "social": "Social media",
+    "web": "Website",
+    "direct": "Direct",
+    "broadcast": "Broadcast",
+    "email": "Email",
+    "call": "Call",
+    "team": "Team",
+    "automation": "Automatic",
+    "star": "Feature {medium}",
+    "unstar": "Stop featuring {medium}",
+    "journeys": "Each system up to the sale",
+    "hello": "{medium, select, web {Hi, I found you on your website} email {Hi, I got your email} other {Hi, I saw you on {name}}}",
+    "cameFrom": "Came from",
+    "auto": "From what is on record",
+    "open": "See the ad",
+    "notSaved": "The medium couldn't be saved."
   }
 }

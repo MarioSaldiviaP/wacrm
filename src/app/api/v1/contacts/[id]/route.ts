@@ -12,6 +12,7 @@ import { requireApiKey } from '@/lib/auth/api-context';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
   getContactById,
+  referralInput,
   setContactTags,
   resolveAuditUserId,
   ContactError,
@@ -66,6 +67,9 @@ export async function PATCH(
         return fail('bad_request', `'${field}' must be a string or null`, 400);
       }
     }
+
+    const referral = referralInput(body, existing.referral_source);
+    if (referral !== undefined) updates.referral_source = referral;
 
     if (Object.keys(updates).length > 0) {
       updates.updated_at = new Date().toISOString();

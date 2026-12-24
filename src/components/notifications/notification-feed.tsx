@@ -13,17 +13,17 @@ import {
   CheckCheck,
   Flame,
   Loader2,
+  Route,
   UserPlus,
 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useLocale, useTranslations } from "next-intl";
-import { getDateLocale } from "@/i18n/date-locale";
+import { useFormatter, useNow, useTranslations } from "next-intl";
 import { notificationText } from "@/lib/notifications/notification-text";
+import { Title } from "@/components/layout/title";
 
 // Icon per notification type.
 const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
@@ -31,16 +31,18 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   ai_agent_handoff: BellRing,
   ai_agent_demo: CalendarClock,
   ai_agent_hot_lead: Flame,
+  sheet_opened: Route,
 };
 
 /** What the team has to look at first: somebody asked for the next step. */
-const URGENCY: Notification["type"][] = ["ai_agent_demo", "ai_agent_handoff", "ai_agent_hot_lead", "conversation_assigned"];
+const URGENCY: Notification["type"][] = ["ai_agent_demo", "ai_agent_handoff", "sheet_opened", "ai_agent_hot_lead", "conversation_assigned"];
 const IN_PANEL = 5;
 
 /** The team's alerts. `panel`: only the unread ones, the most urgent first, inside the dashboard. */
 export function NotificationFeed({ panel = false }: { panel?: boolean }) {
   const t = useTranslations("Notifications");
-  const dateLocale = getDateLocale(useLocale());
+  const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
   const router = useRouter();
   const { accountId } = useAuth();
   const [notifications, setNotifications] = useState<Notification[] | null>(
@@ -164,6 +166,8 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
       if (!n.read_at) markRead(n.id);
       if (n.conversation_id) {
         router.push(`/inbox?c=${n.conversation_id}`);
+      } else if (n.call_id) {
+        router.push(`/calls/${n.call_id}`);
       }
     },
     [markRead, router],
@@ -219,7 +223,7 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
         .slice(0, IN_PANEL)
     : notifications;
   const list = (
-    <ul className="space-y-2">
+    <ul className={cn("space-y-1", panel && "-mx-3")}>
       {shown.map((n) => {
         const Icon = TYPE_ICON[n.type] ?? Bell;
         const isUnread = !n.read_at;
@@ -233,17 +237,11 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
               type="button"
               onClick={() => handleClick(n)}
               className={cn(
-                "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors",
-                isUnread
-                  ? "border-primary/30 bg-primary/5 hover:border-primary/50"
-                  : "border-border bg-card hover:border-border/70",
+                "flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               )}
             >
               <div
-                className={cn(
-                  "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg",
-                  isUnread ? "bg-primary/15" : "bg-muted",
-                )}
+                className="flex size-8 shrink-0 items-center justify-center"
                 aria-hidden
               >
                 <Icon
@@ -276,10 +274,7 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
                   </p>
                 )}
                 <p className="mt-1 text-[11px] text-muted-foreground/70">
-                  {formatDistanceToNow(new Date(n.created_at), {
-                    locale: dateLocale,
-                    addSuffix: true,
-                  })}
+                  {format.relativeTime(new Date(n.created_at), now)}
                 </p>
               </div>
             </button>
@@ -293,7 +288,7 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
     return (
       <Card className="h-full">
         <CardHeader>
-          <CardTitle>{t("panelTitle")}</CardTitle>
+          <CardTitle className="text-[11px] text-(--ink-2) uppercase">{t("panelTitle")}</CardTitle>
           <CardDescription>{t("panelHint", { count: unreadIds.length })}</CardDescription>
           <CardAction>
             <Link href="/notifications" className={buttonVariants({ variant: "ghost", size: "sm" })}>
@@ -310,7 +305,7 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
+          <Title>{t("title")}</Title>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("description")}
           </p>

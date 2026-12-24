@@ -3,6 +3,12 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is([data-mode="dark"] *));
+/* The side menu folded to its icons (nav.tsx). */
+@custom-variant rail {
+  @media (width >= 64rem) {
+    &:is([data-menu="rail"] [data-nav], [data-menu="rail"] [data-nav] *) { @slot; }
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -46,7 +52,7 @@
    * bg-primary-soft-2, hover:bg-primary-hover. */
   --color-card-2: var(--card-2);
   --color-primary-hover: var(--primary-hover);
-  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft: var(--veil);
   --color-primary-soft-2: var(--primary-soft-2);
   --color-status-good: var(--status-good);
   --color-status-warning: var(--status-warning);
@@ -112,7 +118,7 @@ html[data-mode="dark"] {
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.875rem;
   --sidebar: oklch(0.16 0.01 260);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.22 0.01 260);
@@ -145,7 +151,7 @@ html[data-mode="light"] {
   --chart-3: oklch(0.7 0.06 260);
   --chart-4: oklch(0.8 0.04 260);
   --chart-5: oklch(0.87 0.03 260);
-  --radius: 0.625rem;
+  --radius: 0.875rem;
   --sidebar: oklch(0.985 0.002 260);
   --sidebar-foreground: oklch(0.21 0.01 260);
   --sidebar-accent: oklch(0.96 0.004 260);
@@ -307,6 +313,67 @@ html[data-theme="wsp"] {
   --sidebar-ring: oklch(0.638 0.184 148);
 }
 
+/* One palette: green is what moves, red is what failed, and the rest is
+ * ink. Screens keep the names they were written with (amber, blue…);
+ * here those names lose their hue, so no colour means nothing. */
+html[data-theme="wsp"] {
+  --status-good: var(--primary);
+  --status-warning: var(--foreground);
+  --status-serious: var(--foreground);
+  --chart-3: var(--muted-foreground);
+  --chart-4: var(--border);
+  --chart-5: var(--muted);
+  --color-amber-100: var(--foreground);
+  --color-amber-200: var(--foreground);
+  --color-amber-300: var(--foreground);
+  --color-amber-400: var(--foreground);
+  --color-amber-500: var(--foreground);
+  --color-amber-600: var(--foreground);
+  --color-amber-700: var(--foreground);
+  --color-amber-950: var(--muted);
+  --color-orange-400: var(--foreground);
+  --color-orange-500: var(--foreground);
+  --color-orange-600: var(--foreground);
+  --color-yellow-400: var(--foreground);
+  --color-yellow-500: var(--foreground);
+  --color-yellow-600: var(--foreground);
+  --color-blue-300: var(--foreground);
+  --color-blue-400: var(--foreground);
+  --color-blue-500: var(--foreground);
+  --color-blue-600: var(--foreground);
+  --color-blue-800: var(--foreground);
+  --color-sky-300: var(--foreground);
+  --color-sky-400: var(--foreground);
+  --color-indigo-400: var(--foreground);
+  --color-violet-300: var(--foreground);
+  --color-violet-400: var(--foreground);
+  --color-violet-500: var(--foreground);
+  --color-purple-300: var(--foreground);
+  --color-purple-400: var(--foreground);
+  --color-purple-500: var(--foreground);
+  --color-purple-600: var(--foreground);
+  --color-fuchsia-400: var(--foreground);
+  --color-fuchsia-500: var(--foreground);
+  --color-pink-300: var(--foreground);
+  --color-pink-400: var(--foreground);
+  --color-pink-500: var(--foreground);
+  --color-cyan-300: var(--foreground);
+  --color-cyan-400: var(--foreground);
+  --color-cyan-500: var(--foreground);
+  --color-teal-300: var(--primary);
+  --color-teal-400: var(--primary);
+  --color-teal-500: var(--primary);
+  --color-teal-600: var(--primary);
+  --color-emerald-200: var(--primary);
+  --color-emerald-300: var(--primary);
+  --color-emerald-400: var(--primary);
+  --color-emerald-500: var(--primary);
+  --color-emerald-600: var(--primary);
+  --color-emerald-700: var(--primary);
+  --color-emerald-950: var(--primary-soft);
+  --color-lime-500: var(--primary);
+}
+
 html[data-theme="wsp"][data-mode="light"] {
   --primary: oklch(0.51 0.127 152);
   --primary-foreground: oklch(1 0 0);
@@ -439,6 +506,42 @@ html[data-theme="rose"] {
   html {
     @apply font-sans;
   }
+  :is(button, [role="button"], summary, label:has(input)):not(:disabled) { cursor: pointer; }
+  /* They carry a ring of light (THE LIGHT, below). */
+  :is([data-slot="button"], .group\/button, .pill, .choice, [data-here]) { position: relative; }
+}
+@layer components {
+  /* A filter, or a small thing you press on its own. */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.125rem;
+    padding-inline: 0.8125rem;
+    border-radius: 99px;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    color: var(--ink-2);
+    background-color: color-mix(in srgb, var(--card) 55%, transparent);
+    box-shadow: inset 0 0 0 1px var(--rim);
+    outline: none;
+  }
+  .pill b {
+    font: 500 0.75rem var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
+  }
+  .pill[aria-pressed="true"] b { color: inherit; }
+  /* A box to choose: its rim, and the ring once it is the one. */
+  .choice {
+    border-radius: 19px;
+    background-color: var(--fill);
+    box-shadow: inset 0 0 0 1px var(--rim);
+    outline: none;
+    transition: background-color 200ms;
+  }
+  .choice:hover { background-color: var(--fill-2); }
+  :is(.pill, .choice):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
 /* ---- MOTION ----
  *
@@ -451,6 +554,9 @@ html[data-theme="rose"] {
 }
 .page-enter > * { animation: rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .rise { animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* The PIN of a sheet, when it isn't that one. */
+@keyframes pin-wrong { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.pin-wrong { animation: pin-wrong 320ms ease-out; }
 /* The search-and-go menu drops in (command-menu.tsx). */
 @keyframes command-in {
   from { opacity: 0; transform: translate(-50%, -10px) scale(0.97); filter: blur(6px); }
@@ -470,12 +576,18 @@ html[data-theme="rose"] {
 @keyframes dock-up { from { opacity: 0; transform: translateY(70%) scale(0.96); } }
 :root:has(.client-beside) [data-slot="dialog-overlay"] { display: none; }
 .control-dock { animation: dock-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1); transition: height 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.control-dock.shadow-lg { box-shadow: inset 0 0 0 1px var(--rim-2), 0 24px 60px -34px var(--shade); }
 /* A funnel fills from the left, one stage after the other (flow-funnel.tsx). */
 @keyframes funnel-band {
   from { clip-path: inset(0 100% 0 0); transform: scaleY(0.4); }
   to { clip-path: inset(0); transform: none; }
 }
 .funnel-band { transform-origin: center; animation: funnel-band 560ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* A figure rolls to its new value (stage-head.tsx). */
+@property --n { syntax: "<integer>"; inherits: false; initial-value: 0; }
+.count { counter-reset: n var(--n); transition: --n 520ms var(--out); }
+.count::after { content: counter(n); }
+@starting-style { .count { --n: 0; } }
 /* The stage just asked for (pipeline-board.tsx). */
 @keyframes stage-lit { 0%, 60% { box-shadow: 0 0 0 2px var(--primary), 0 0 32px -4px var(--primary); } }
 .stage-lit { animation: stage-lit 1.8s ease-out; }
@@ -519,7 +631,7 @@ html[data-theme="rose"] {
   to { transform: translateX(0); }
 }
 .engine-track {
-  background: radial-gradient(circle at center, var(--foreground) 0 2px, transparent 2.5px) 0 50% / 40px 4px repeat-x;
+  background: radial-gradient(circle at center, var(--primary-foreground) 0 2px, transparent 2.5px) 0 50% / 40px 4px repeat-x;
   opacity: 0.6;
   /* Whole steps of the 40px pattern, so the loop has no seam. */
   animation: engine-dots 6s linear infinite;
@@ -537,210 +649,400 @@ html[data-theme="rose"] {
 }
 
 /* ============================================================
- * BRAND: Bossmaker WSP
+ * THE LIGHT
  *
- * The second brand of this app (see src/lib/brand.ts). It is not a
- * palette on top of the modes above but one look — the "Cabina" of
- * the Bossmaker One app, as drawn on its home screen:
+ * One idea runs through the interface: the light is where you are.
+ * What is alive or decides carries the brand's light, a gradient that
+ * moves and never a flat colour; the box you are in wakes up; the rest
+ * stays quiet. Texts and surfaces to read on never carry it.
  *
- *   • graphite night, depth by tone instead of lines;
- *   • glass boxes with body, lit by one edge of light on top;
- *   • a single lime accent, and the aurora (lime → water → sky)
- *     only on what is alive or decides;
- *   • Outfit for everything that is read, JetBrains Mono for data
- *     and for uppercase labels;
- *   • pills for anything you press.
+ * A brand gives its three stops. One that brings a single colour gets
+ * the other two by turning its hue.
+ * ============================================================ */
+@property --flow-1 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --flow-2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --flow-3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+/* How awake a box is, 0 to 1. */
+@property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+html {
+  --flow-1: var(--primary);
+  --flow-2: oklch(from var(--primary) l c calc(h + 24));
+  --flow-3: oklch(from var(--primary) l c calc(h + 48));
+  --aurora: linear-gradient(135deg, var(--flow-1) 0%, var(--flow-2) 45%, var(--flow-3) 100%);
+  /* There and back twice: sliding it one turn leaves it where it was. */
+  --loop: var(--flow-1), var(--flow-2) 16.67%, var(--flow-3) 33.33%, var(--flow-2) 50%, var(--flow-1) 66.67%, var(--flow-2) 83.33%, var(--flow-3);
+  --aurora-loop: linear-gradient(90deg, var(--loop));
+  /* An edge of light: one at a time on the screen, on the box you are in. */
+  --edge: linear-gradient(90deg, transparent, var(--flow-1) 30%, var(--flow-3) 70%, transparent);
+  --rim: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --rim-2: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --fill: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --fill-2: color-mix(in srgb, var(--foreground) 7%, transparent);
+  /* Supporting ink: what is not in focus, and what goes along with it. */
+  --ink-2: color-mix(in srgb, var(--foreground) 72%, transparent);
+  --ink-3: color-mix(in srgb, var(--foreground) 62%, transparent);
+  /* A touch of it under a text it is drawn with. */
+  --veil: color-mix(in srgb, var(--flow-2) 9%, transparent);
+  /* As a mask: the padding of a box and nothing of its inside, a ring. */
+  --hollow: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  --shade: rgb(0 0 0 / 0.9);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --heavy: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring: cubic-bezier(0.34, 1.28, 0.64, 1);
+  --strong: 600;
+  /* What we said in a chat: a raised tone, to read on. */
+  --bubble: color-mix(in srgb, var(--muted), var(--foreground) 7%);
+  --bubble-ink: var(--foreground);
+}
+html[data-mode="light"] { --shade: rgb(20 32 42 / 0.3); }
+
+@utility bg-primary {
+  background-image: var(--aurora);
+}
+/* A tint of it is a touch of the light, whatever its strength. */
+:is(.bg-primary\/5, .bg-primary\/8, .bg-primary\/10, .bg-primary\/15, .bg-primary\/20) {
+  background-color: var(--veil);
+}
+/* A text in the brand's colour is drawn with its light, over whatever tint
+ * it stands on. The colour itself stays for what is drawn with it. */
+@utility text-primary {
+  @media (forced-colors: none) {
+    background-image: var(--aurora), linear-gradient(transparent, transparent);
+    background-clip: text, border-box;
+    -webkit-text-fill-color: transparent;
+  }
+}
+/* Its light ends where the text does, not where the line does. */
+p.text-primary { width: fit-content; }
+.bubble-own {
+  --primary: var(--bubble);
+  --primary-foreground: var(--bubble-ink);
+  background-image: none;
+}
+
+/* Ten steps a second are enough for something this slow, and cost ten
+ * drawings instead of sixty. */
+@keyframes aurora-run { to { background-position: 100% 0; } }
+:is([data-slot="button"], .group\/button).bg-primary,
+.aurora-live {
+  background-image: var(--aurora-loop);
+  background-size: 300% 100%;
+  animation: aurora-run 14s steps(140) infinite;
+}
+
+/* What is in use wears a ring of light, one and the same everywhere: a
+ * choice is a ring and its text, never a fill. What you are about to press
+ * wears a thinner one. The full light is for what decides. */
+:is(.pill, .choice):is([aria-pressed="true"], [aria-checked="true"], [data-active], [data-on])::after,
+:is([data-slot="button"], .group\/button):is([aria-pressed="true"], [aria-expanded="true"]):not(.bg-primary)::after,
+[data-slot="tabs-indicator"],
+[data-picked]::after,
+[data-control]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: var(--aurora-loop) 0 0 / 300% 100%;
+  mask: var(--hollow);
+  pointer-events: none;
+  animation: ring-in 240ms var(--out), aurora-run 14s steps(140) infinite;
+}
+[data-control]::after {
+  padding: 1px;
+  opacity: 0.35;
+  transition: opacity 320ms var(--out);
+}
+[data-control]:is(:hover, :focus-within, [data-open])::after { opacity: 0.85; }
+@keyframes ring-in { from { opacity: 0; inset: 5px; } }
+.pill:is([aria-pressed="true"], [aria-checked="true"], [data-active], [data-on]),
+:is([data-slot="button"], .group\/button):is([aria-pressed="true"], [aria-expanded="true"]):not(.bg-primary),
+[data-slot="tabs-trigger"][data-active] {
+  background: var(--aurora-loop) 0 0 / 300% 100%, linear-gradient(var(--veil), var(--veil));
+  background-clip: text, border-box;
+  color: transparent;
+  box-shadow: none;
+  animation: aurora-run 14s steps(140) infinite;
+}
+:is([data-slot="button"], .group\/button):not(.bg-primary)::after { inset: -1px; }
+@media (hover: hover) {
+  :is([data-slot="button"], .group\/button, .pill, [data-slot="tabs-trigger"]):not(.bg-primary, .text-destructive, .text-red-400, [data-plain], [data-active], [data-on], [aria-pressed="true"], [aria-checked="true"], [aria-expanded="true"]) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      padding: 1px;
+      border-radius: inherit;
+      background: var(--aurora);
+      mask: var(--hollow);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 160ms;
+    }
+    &:is([data-slot="button"], .group\/button)::after { inset: -1px; }
+    &:is(:hover, :active):not(:disabled, [aria-disabled="true"]) {
+      background: var(--aurora), linear-gradient(var(--press, transparent), var(--press, transparent));
+      background-clip: text, border-box;
+      color: transparent;
+      box-shadow: none;
+      transition: none;
+      &::after { opacity: 1; transition-duration: 90ms; }
+      :is(b, kbd, small) { color: inherit; }
+    }
+    &:active { --press: color-mix(in srgb, var(--flow-2) 14%, transparent); }
+  }
+}
+
+/* Boxes: a tray of glass and, inside it, the core where things are read.
+ * The one you are in wakes up: its top edge, and a soft light under the
+ * pointer. A small one is only its rim. */
+:is([data-slot="card"], .rounded-xl.bg-card) {
+  --tw-ring-color: transparent;
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--card), var(--foreground) calc(var(--lit) * 2%)) 66%, transparent);
+  background-image:
+    var(--edge),
+    radial-gradient(26rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--flow-2) calc(var(--lit) * 9%), transparent), transparent);
+  background-repeat: no-repeat;
+  background-position: 50% 0, 0 0;
+  background-size: calc(var(--lit) * 72%) 1px, 100% 100%;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px var(--rim);
+  transition: --lit 420ms var(--out);
+}
+:is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) {
+  border: 7px solid color-mix(in srgb, var(--foreground) 3%, transparent);
+  border-radius: 30px;
+  outline: 1px solid var(--rim);
+  outline-offset: -1px;
+  box-shadow:
+    inset 0 1px 0 var(--rim-2),
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 5%, transparent),
+    0 50px 90px -50px var(--shade);
+}
+@media (width < 40rem) {
+  :is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) { border-width: 5px; border-radius: 24px; }
+}
+:is([data-slot="card"], .rounded-xl.bg-card):is([data-lit], :focus-within:has(:focus-visible)) {
+  --lit: 1;
+}
+:is(a, button).rounded-xl.bg-card:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* An icon in the brand's colour is drawn with its light. Under the
+ * pointer, the icon of whatever you can press takes it too, turning;
+ * left alone: what sits on the light already, and what means danger. */
+@keyframes aurora-stop {
+  0%, 100% { stop-color: var(--flow-1); }
+  25%, 75% { stop-color: var(--flow-2); }
+  50% { stop-color: var(--flow-3); }
+}
+[data-aurora] stop { animation: aurora-stop 14s steps(35) infinite; }
+[data-aurora] stop:nth-child(2) { animation-delay: -3.5s; }
+[data-aurora] stop:nth-child(3) { animation-delay: -7s; }
+svg.lucide.text-primary,
+.text-primary > svg.lucide {
+  stroke: url(#aurora-still) currentColor;
+}
+:is(button, a, [role="button"], [role="tab"], [role="menuitem"]):is(:hover, :focus-visible):not(.bg-primary, .text-destructive, .text-red-400, [class*="critical"]) svg.lucide:not([class*="destructive"], [class*="critical"], [class*="warning"], .bg-primary *, [data-nav-icon], [data-plain]),
+:is(.pill, [data-slot="button"], .group\/button, [data-slot="tabs-trigger"]):is([aria-pressed="true"], [aria-checked="true"], [aria-expanded="true"], [data-active], [data-on]):not(.bg-primary) svg.lucide {
+  stroke: url(#aurora-turn) currentColor;
+}
+
+/* ============================================================
+ * THE INTERFACE — one for every brand
  *
- * Token values are the app's own (`[data-skin="bossmaker"]` and the
- * `.bm3` block in its stylesheet): copy tokens, never loose colours.
- *
- * The brand pins dark mode, so every rule carries `[data-mode]` and
- * outranks the MODE and ACCENT blocks above whatever they say.
+ * The "Cabina" of the Bossmaker One app: depth by tone instead of
+ * lines, glass lit by one edge on top, mono for data and labels, pills
+ * for anything you press. It is written with tokens only, so a client's
+ * brand wears the same interface: it brings a name, a mark, its faces
+ * and its colours, and no rule of its own (brand.test.ts checks it).
  * ============================================================ */
 
-html[data-brand="bossmaker-wsp"] {
-  --font-sans: var(--font-outfit), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-plex-mono: var(--font-jetbrains), ui-monospace, Menlo, monospace;
-
-  --bm-ink: #f2f3f5;
-  --bm-lima: #c4f82a;
-  --bm-agua: #6ee7c8;
-  --bm-celeste: #5bd1ff;
-  --bm-aurora: linear-gradient(135deg, var(--bm-lima) 0%, var(--bm-agua) 45%, var(--bm-celeste) 100%);
-  --bm-rim: color-mix(in srgb, var(--bm-ink) 8%, transparent);
-  --bm-rim-2: color-mix(in srgb, var(--bm-ink) 14%, transparent);
-  --bm-fill: color-mix(in srgb, var(--bm-ink) 4%, transparent);
-  --bm-fill-2: color-mix(in srgb, var(--bm-ink) 7%, transparent);
-  --bm-out: cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-html[data-brand="bossmaker-wsp"][data-mode] {
-  color-scheme: dark;
-
-  --background: #0b0c0e;
-  --foreground: #f2f3f5;
-  --card: #16181d;
-  --card-2: #1b1e24;
-  --card-foreground: #f2f3f5;
-  --popover: #16181d;
-  --popover-foreground: #f2f3f5;
-  --secondary: #1b1e24;
-  --secondary-foreground: #f2f3f5;
-  --muted: #1b1e24;
-  /* The app's supporting ink (70%), flattened on graphite so it stays
-   * one colour on every surface: 8.9:1 on the page, 8.1:1 on a card. */
-  --muted-foreground: #adaeb1;
-  --accent: #242830;
-  --accent-foreground: #f2f3f5;
-  --destructive: #ea6360;
-  --border: #25282e;
-  --input: #2f343d;
-
-  --primary: #c4f82a;
-  --primary-foreground: #12140a;
-  --primary-hover: #d9ff4d;
-  --primary-soft: rgb(196 248 42 / 0.12);
-  --primary-soft-2: rgb(196 248 42 / 0.2);
-  --ring: #c4f82a;
-
-  --chart-1: #c4f82a;
-  --chart-2: #6ee7c8;
-  --chart-3: #5bd1ff;
-  --chart-4: #8a65cd;
-  --chart-5: #e5a83b;
-
-  --radius: 0.875rem;
-
-  --sidebar: #121418;
-  --sidebar-foreground: #f2f3f5;
-  --sidebar-accent: #1b1e24;
-  --sidebar-accent-foreground: #f2f3f5;
-  --sidebar-border: #1d2025;
-  --sidebar-primary: #c4f82a;
-  --sidebar-primary-foreground: #12140a;
-  --sidebar-ring: #c4f82a;
-
-  --status-good: #c4f82a;
-  --status-warning: #e5a83b;
-  --status-serious: #e5634e;
-  --status-critical: #ea6360;
-}
-
-/* The page: calm, static light in two corners. Nothing breathes at rest. */
-html[data-brand="bossmaker-wsp"] body {
+/* The page: the light comes from below, where the assistant is. It is
+ * painted alive by living-light.tsx; this is its still, for a browser that
+ * cannot. */
+body {
   background-color: var(--background);
-  background-image:
-    radial-gradient(70% 60% at 100% 0%, rgb(196 248 42 / 0.1) 0%, rgb(110 231 200 / 0.05) 35%, transparent 65%),
-    radial-gradient(60% 50% at 0% 100%, rgb(91 209 255 / 0.06) 0%, transparent 60%);
+  background-image: radial-gradient(80% 60% at 60% 100%, color-mix(in srgb, var(--flow-2) 9%, transparent), transparent 75%);
   background-attachment: fixed;
 }
 /* Full-screen wrappers paint the page colour themselves; let the light through. */
-html[data-brand="bossmaker-wsp"] :is([data-app-shell], body > .bg-background, body > div > .min-h-screen.bg-background),
-html[data-brand="bossmaker-wsp"] [data-app-shell] > div > header {
+:is(body > .bg-background, body > div > .min-h-screen.bg-background) {
   background-color: transparent;
 }
-html[data-brand="bossmaker-wsp"] [data-app-shell] > div > header {
-  border-bottom-color: var(--sidebar-border);
+[data-app-shell] {
+  position: relative;
+  isolation: isolate;
+}
+/* With the assistant's bar below, the page goes out before it. */
+@media (width >= 64rem) {
+  [data-app-shell]:has([data-control]) main:not(:has([data-full])) { mask: linear-gradient(#000 calc(100% - 2rem), transparent); }
+}
+/* Opening a menu puts you there: everything else steps back. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  background-color: var(--background);
+  opacity: 0;
+  transition: opacity 320ms var(--out);
+}
+body:has(:is([data-slot="dropdown-menu-content"], [data-slot="select-content"], [data-slot="popover-content"])[data-open])::after {
+  opacity: 0.62;
 }
 
-/* Type. Outfit is drawn light: 500 is its "bold"; display sizes go lighter still. */
-html[data-brand="bossmaker-wsp"] :is(.font-semibold, .font-bold) {
-  font-weight: 500;
+/* Type: display sizes go lighter and tighter, and every uppercase label is data. */
+:is(.font-semibold, .font-bold) {
+  font-weight: var(--strong);
 }
-html[data-brand="bossmaker-wsp"] :is(h1, h2) {
+:is(h1, h2) {
   letter-spacing: -0.015em;
 }
-/* Every uppercase label is data: mono, tracked. */
-html[data-brand="bossmaker-wsp"] .uppercase {
+.uppercase {
   font-family: var(--font-mono);
   font-weight: 500;
   letter-spacing: 0.14em;
 }
 
-/* Boxes: glass with body, one edge of light on top, no outline. */
-html[data-brand="bossmaker-wsp"] [data-slot="card"] {
-  --tw-ring-color: transparent;
-  box-shadow:
-    inset 0 1px 0 var(--bm-rim-2),
-    inset 0 0 0 1px color-mix(in srgb, var(--bm-ink) 4%, transparent),
-    0 40px 80px -50px rgb(0 0 0 / 0.9);
+[data-slot="card-footer"] {
+  background-color: var(--fill);
+  border-top-color: var(--rim);
 }
+/* What floats over the page lets it through, out of focus. */
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  html[data-brand="bossmaker-wsp"] [data-slot="card"] {
-    background-color: color-mix(in srgb, var(--card) 72%, transparent);
+  :is([data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="popover-content"], [data-slot="select-content"]) {
+    background-color: color-mix(in srgb, var(--popover) 86%, transparent);
     -webkit-backdrop-filter: blur(28px) saturate(170%);
     backdrop-filter: blur(28px) saturate(170%);
   }
 }
-html[data-brand="bossmaker-wsp"] [data-slot="card-footer"] {
-  background-color: var(--bm-fill);
-  border-top-color: var(--bm-rim);
-}
 
 /* Anything you press is a pill — `<Button>` and the links and menu
  * triggers dressed as one (`buttonVariants`, class `group/button`). */
-html[data-brand="bossmaker-wsp"] :is([data-slot="button"], .group\/button) {
+:is([data-slot="button"], .group\/button) {
   border-radius: 999px;
 }
-html[data-brand="bossmaker-wsp"] [data-slot="button"].bg-primary {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
+/* What decides stands on its own light; the focus ring stays on top of it. */
+:is([data-slot="button"], .group\/button).bg-primary {
+  --tw-inset-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
+  --tw-shadow: 0 12px 28px -14px color-mix(in srgb, var(--flow-2) 60%, transparent);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  transition: transform 300ms var(--spring), box-shadow 300ms var(--out), filter 300ms var(--out);
 }
-html[data-brand="bossmaker-wsp"] [data-slot="tabs-list"] {
-  border-radius: 999px;
-  background-color: var(--bm-fill);
-  box-shadow: inset 0 0 0 1px var(--bm-rim);
+:is([data-slot="button"], .group\/button).bg-primary:hover {
+  --tw-shadow: 0 16px 36px -12px color-mix(in srgb, var(--flow-2) 80%, transparent);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
 }
-html[data-brand="bossmaker-wsp"] [data-slot="tabs-trigger"] {
-  border-radius: 999px;
+:is([data-slot="button"], .group\/button).bg-primary:active {
+  transform: scale(0.975);
 }
-
-/* Sidebar: the app's own — bare name, round plates for the icons, a
- * second line that says what each page is for, lime on the one in view. */
-html[data-brand="bossmaker-wsp"] aside {
-  border-right-color: var(--sidebar-border);
-}
-html[data-brand="bossmaker-wsp"] aside > div:first-child {
-  border-bottom-color: transparent;
-}
-html[data-brand="bossmaker-wsp"] [data-nav-item] {
-  gap: 0.625rem;
-  padding: 0.375rem 0.5rem;
-  border-radius: 0.75rem;
-  color: var(--foreground);
-  background-color: transparent;
-  transition: background-color 150ms var(--bm-out);
-}
-/* This brand paints its own active row. */
-html[data-brand="bossmaker-wsp"] [data-nav-pill] { display: none; }
-html[data-brand="bossmaker-wsp"] [data-nav-item]:hover {
-  background-color: var(--bm-fill);
-}
-html[data-brand="bossmaker-wsp"] [data-nav-item][data-active="true"] {
-  background-color: var(--bm-fill-2);
-  box-shadow: inset 0 1px 0 var(--bm-rim);
-}
-html[data-brand="bossmaker-wsp"] [data-nav-icon] {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
+/* What it does goes on a small round plate, and moves first. */
+:is([data-slot="button"], .group\/button).bg-primary:not(.size-6, .size-7, .size-8, .size-9, .size-10) > svg:first-of-type:not(.animate-spin) {
+  box-sizing: content-box;
+  margin: -4px -2px -4px -8px;
+  padding: 4px;
   border-radius: 50%;
-  background-color: color-mix(in srgb, var(--bm-ink) 6%, transparent);
-  color: #f2f3f5b3;
+  background-color: color-mix(in srgb, var(--primary-foreground) 13%, transparent);
+  transition: transform 400ms var(--spring);
 }
-html[data-brand="bossmaker-wsp"] [data-nav-item][data-active="true"] [data-nav-icon] {
-  background-color: rgb(196 248 42 / 0.15);
-  color: var(--bm-lima);
-}
-html[data-brand="bossmaker-wsp"] [data-nav-label] {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 500;
+:is([data-slot="button"], .group\/button).bg-primary:hover > svg:first-of-type { transform: translate(2px, -1px) scale(1.06); }
+/* One ring slides from tab to tab. */
+[data-slot="tabs-indicator"] {
+  inset: var(--active-tab-top) auto auto 0;
+  box-sizing: border-box;
+  width: var(--active-tab-width);
+  height: var(--active-tab-height);
+  border-radius: 8px;
+  transform: translateX(var(--active-tab-left));
+  transition: transform 320ms var(--out), width 320ms var(--out);
 }
 
-/* The home headline (see `Hero` in overview-header.tsx). */
-.bm-eyebrow {
+/* The menu. The light goes where the pointer goes;
+ * where you are, the icon is drawn with the brand's light and a bar of it
+ * stands at the edge of the window. Never a filled plate. */
+aside[data-nav] {
+  background-color: var(--sidebar);
+  border-right-color: var(--rim);
+}
+@media (width >= 64rem) {
+  aside[data-nav] { background-color: color-mix(in srgb, var(--background) 55%, transparent); }
+}
+[data-nav-light] {
+  background-color: var(--fill-2);
+  transition: transform 260ms var(--out), width 260ms var(--out), height 200ms var(--out), opacity 160ms;
+}
+aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
+  background-color: var(--rim-2);
+}
+[data-nav-group],
+[data-nav-item] {
+  color: var(--ink-2);
+}
+[data-nav-item] {
+  transition: color 200ms, background-color 200ms;
+}
+[data-nav-count] {
+  color: var(--ink-3);
+  transition: color 200ms;
+}
+[data-nav-icon],
+[data-nav-text] {
+  transition: transform 260ms var(--out), width 240ms var(--spring), height 240ms var(--spring);
+}
+[data-nav-item]:is(:hover, :focus-visible, [data-active="true"]) { color: var(--foreground); }
+[data-nav-item]:is(:hover, :focus-visible, [data-active="true"]) [data-nav-count] { color: var(--ink-2); }
+[data-nav-item]:is(:hover, :focus-visible) [data-nav-icon] { transform: scale(1.14); }
+[data-nav-item]:is(:hover, :focus-visible) [data-nav-text] { transform: translateX(2px); }
+[data-nav-item][data-active="true"] { background-color: var(--fill); }
+[data-nav-item][data-active="true"] [data-nav-icon] { stroke: url(#aurora-still) currentColor; }
+/* Only in a menu. A card with colour down its side is what we never draw. */
+:is([data-nav-item][data-active="true"], nav [data-here])::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 11px;
+  bottom: 11px;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--loop)) 0 0 / 100% 300%;
+  animation: bar-in 280ms var(--out), bar-run 14s steps(140) infinite;
+}
+[data-nav-item][data-active="true"]::before { left: -0.75rem; top: 7px; bottom: 7px; border-radius: 0 3px 3px 0; }
+@keyframes bar-in { from { opacity: 0; transform: scaleY(0.2); } }
+@keyframes bar-run { to { background-position: 0 100%; } }
+@media (width >= 64rem) {
+  [data-menu="rail"] [data-nav-item][data-active="true"]::before { left: -1.125rem; top: 9px; bottom: 9px; }
+  /* Folded there are no figures: a point of light says somebody waits. */
+  [data-menu="rail"] [data-nav-item][data-live]::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--aurora);
+    animation: pulse-out 1.8s ease-out infinite;
+  }
+}
+@keyframes pulse-out {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--flow-2) 40%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 7px transparent; }
+}
+[data-menu="open"] [data-nav-search] {
+  background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rim);
+}
+
+/* The names of the pages, and the home headline (`Title` in title.tsx,
+ * `Hero` in overview-header.tsx). */
+.hero-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -751,37 +1053,113 @@ html[data-brand="bossmaker-wsp"] [data-nav-label] {
   font: 500 10.5px/1.5 var(--font-mono);
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #f2f3f5b3;
-  background: var(--bm-fill);
-  box-shadow: inset 0 0 0 1px var(--bm-rim);
+  color: color-mix(in srgb, var(--foreground) 70%, transparent);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--rim);
 }
-.bm-eyebrow i {
+.hero-eyebrow i {
   flex: none;
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--bm-aurora);
+  background: var(--aurora);
 }
-html[data-brand="bossmaker-wsp"] .bm-h1 {
-  margin-top: 12px;
+.hero-title { margin-top: 12px; }
+:is(.hero-title, .page-title) {
   font-weight: 300;
-  font-size: clamp(30px, 4.2vw, 46px);
+  font-size: clamp(30px, 3.1vw, 44px);
   line-height: 1.04;
   letter-spacing: -0.035em;
   color: var(--foreground);
   text-wrap: balance;
 }
-.bm-aurora-text {
+/* The first word, or how many: the only text the light touches unasked. */
+.hero-count {
   display: inline-block;
   font-weight: 400;
-  background: var(--bm-aurora);
+  /* Room for the tail of a g or a j. */
+  padding-bottom: 0.16em;
+  margin-bottom: -0.16em;
+  background: var(--aurora-loop) 0 0 / 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: aurora-run 14s steps(140) infinite;
 }
 @media (forced-colors: active) {
-  .bm-aurora-text {
+  .hero-count {
     background: none;
     color: inherit;
   }
+}
+
+/* ============================================================
+ * BRAND: Bossmaker WSP — the first one
+ *
+ * Token values are the Bossmaker One app's own (`[data-skin="bossmaker"]`
+ * and the `.bm3` block in its stylesheet): copy tokens, never loose
+ * colours. A brand is tokens and nothing else.
+ *
+ * It pins dark mode, so its colours carry `[data-mode]` and outrank the
+ * MODE and ACCENT blocks above whatever they say.
+ * ============================================================ */
+
+html[data-brand="bossmaker-wsp"] {
+  --font-sans: var(--font-outfit), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-plex-mono: var(--font-jetbrains), ui-monospace, Menlo, monospace;
+  /* Outfit is drawn light: 500 is its bold. */
+  --strong: 500;
+  --flow-1: #c4f82a;
+  --flow-2: #6ee7c8;
+  --flow-3: #5bd1ff;
+}
+
+html[data-brand="bossmaker-wsp"][data-mode] {
+  color-scheme: dark;
+
+  --background: #0b0c0e;
+  --foreground: #d6d9df;
+  --card: #16181d;
+  --card-2: #1b1e24;
+  --card-foreground: #d6d9df;
+  --popover: #16181d;
+  --popover-foreground: #d6d9df;
+  --secondary: #1b1e24;
+  --secondary-foreground: #d6d9df;
+  --muted: #1b1e24;
+  /* The app's supporting ink (69%), flattened on graphite so it stays
+   * one colour on every surface: 7.3:1 on the page, 6.6:1 on a card. */
+  --muted-foreground: #9b9ea3;
+  --accent: #242830;
+  --accent-foreground: #d6d9df;
+  --destructive: #ea6360;
+  --border: #25282e;
+  --input: #2f343d;
+
+  --primary: #c4f82a;
+  --primary-foreground: #12140a;
+  --primary-hover: #d9ff4d;
+  --primary-soft: rgb(196 248 42 / 0.12);
+  --primary-soft-2: rgb(196 248 42 / 0.2);
+  --ring: #6ee7c8;
+
+  --chart-1: #c4f82a;
+  --chart-2: #6ee7c8;
+  --chart-3: #5bd1ff;
+  --chart-4: #8a65cd;
+  --chart-5: #e5a83b;
+
+  --sidebar: #121418;
+  --sidebar-foreground: #d6d9df;
+  --sidebar-accent: #1b1e24;
+  --sidebar-accent-foreground: #d6d9df;
+  --sidebar-border: #1d2025;
+  --sidebar-primary: #c4f82a;
+  --sidebar-primary-foreground: #12140a;
+  --sidebar-ring: #6ee7c8;
+
+  --status-good: #c4f82a;
+  --status-warning: #e5a83b;
+  --status-serious: #e5634e;
+  --status-critical: #ea6360;
 }

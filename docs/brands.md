@@ -1,19 +1,30 @@
 # Two brands, one app
 
-The same deployment shows itself under two names:
+Bossmaker WSP is the product. A client can run the same one under its own
+brand, and WSP Commerce is the first that does:
 
-| | WSP Commerce | Bossmaker WSP |
+| | Bossmaker WSP | WSP Commerce |
 | --- | --- | --- |
-| What it is | The campaign brand | The same CRM as a module of Bossmaker One |
-| Look | White, mint and green; light by default, dark available; six accents | One look, dark: graphite night, glass boxes, a single lime accent, aurora on what is alive |
-| Type | Archivo + IBM Plex Mono | Outfit + JetBrains Mono |
-| Mark | Green isotype | The Bossmaker isotype: two strokes, in line, never on a plate |
-| Sign-in lockup | Mark above the name | Mark and name in one line — never stacked |
-| Sidebar | One line per page | Round plates for the icons, a second line saying what each page is for |
-| Home | "Good afternoon, Mario" | The date in a pill, then "Cinco chats te esperan." with the count in the aurora |
+| What it is | The CRM as a module of Bossmaker One, and the default | The same CRM under a client's brand |
+| Look | One look, dark: graphite night, glass boxes, the aurora | White, mint and green; light by default, dark available; six accents |
+| Type | Outfit + JetBrains Mono | Archivo + IBM Plex Mono |
+| Mark | The Bossmaker isotype: two strokes, in line, never on a plate | Green isotype |
+| Sign-in lockup | Mark and name in one line, never stacked | Mark above the name |
 
-Data, accounts, agents and permissions are identical. The brand changes
-names and colours, never what anyone may see or do.
+The interface is one: the layout, the menu, the lines and the motion are
+the same under every brand. Data, accounts, agents and permissions are
+identical too. A brand brings its name, mark, faces and colours, never
+what anyone may see or do.
+
+## What the interface keeps to
+
+- The brand colour is a gradient that moves, on what advances or is in
+  hand: a stroke, a ring, a word. It fills only primary buttons and
+  toggles. Everything else is neutral, amber warns and red is a failure.
+- A menu row is one line: icon, name and how many wait there.
+- One line per person is how a pipeline is seen live. The funnel is for
+  reports.
+- No colour stands for a stage or for where somebody came from.
 
 ## Switching
 
@@ -34,8 +45,8 @@ Picking a brand reloads the page. The choice is kept in the browser:
 
 It is per browser, not per account in the database: a teammate on
 another computer starts on the deployment's default and can switch for
-themselves. `NEXT_PUBLIC_APP_BRAND` sets that default (`wsp-commerce`
-unless set).
+themselves. `NEXT_PUBLIC_APP_BRAND` sets that default (`bossmaker-wsp`
+unless set): a client's own deployment sets it to its brand.
 
 Under Bossmaker WSP the light/dark toggle and the accent picker step
 aside — the brand is one look. Your stored mode and accent are not
@@ -45,12 +56,12 @@ touched and are back the moment you return to WSP Commerce.
 
 | File | Role |
 | --- | --- |
-| `src/lib/brand.ts` | The registry: names, marks, title, flags (`forcedMode`, `navLines`, `hero`); `applyBrandToMessages` |
+| `src/lib/brand.ts` | The registry: names, marks, title, `forcedMode`; `applyBrandToMessages` |
 | `src/lib/brand-request.ts` | The brand of a request (cookie → brand), server only |
 | `src/lib/brand-choice.ts` | Cookie string and the business → brand memory |
 | `src/hooks/use-brand.tsx` | `BrandProvider`, `useBrand`, and the per-business sync |
 | `src/components/brand/` | `BrandMark`, `BrandWordmark`, `BrandLockup`, `BrandSwitch` |
-| `src/app/globals.css` | The `html[data-brand="bossmaker-wsp"]` block at the end |
+| `src/app/globals.css` | The interface for all, and the `html[data-brand="bossmaker-wsp"]` colours at the end |
 | `src/app/layout.tsx` | `data-brand` on `<html>`, title, icons, theme colour, fonts |
 
 The Bossmaker WSP tokens are the Bossmaker One app's own

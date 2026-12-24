@@ -6,12 +6,15 @@ import Script from "next/script";
 import "./globals.css";
 import { BrandProvider } from "@/hooks/use-brand";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { Light } from "@/components/layout/light";
+import { LivingLight } from "@/components/layout/living-light";
 import { ThemedToaster } from "@/components/themed-toaster";
 import { BRAND_IDS, BRANDS, brandOf } from "@/lib/brand";
 import { getRequestBrandId } from "@/lib/brand-request";
 import {
   DEFAULT_MODE,
   DEFAULT_THEME,
+  MENU_STORAGE_KEY,
   MODE_STORAGE_KEY,
   MODES,
   STORAGE_KEY,
@@ -125,6 +128,9 @@ const THEME_BOOT_SCRIPT = `
     var forced = FORCED[d.dataset.brand];
     var savedMode = localStorage.getItem(MODE_KEY);
     d.dataset.mode = forced || (MODES.indexOf(savedMode) !== -1 ? savedMode : MODE_DEFAULT);
+
+    // The menu: open, unless somebody folded it.
+    d.dataset.menu = localStorage.getItem(${JSON.stringify(MENU_STORAGE_KEY)}) === "rail" ? "rail" : "open";
   } catch (_e) {
     d.dataset.theme = ${JSON.stringify(DEFAULT_THEME)};
     d.dataset.mode = ${JSON.stringify(FORCED_MODES)}[d.dataset.brand] || ${JSON.stringify(DEFAULT_MODE)};
@@ -168,7 +174,9 @@ export default async function RootLayout({
         <NextIntlClientProvider messages={messages} locale={locale}>
           <BrandProvider brandId={brand.id}>
             <ThemeProvider>
+              <LivingLight />
               {children}
+              <Light />
               <ThemedToaster />
             </ThemeProvider>
           </BrandProvider>

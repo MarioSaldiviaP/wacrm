@@ -1,13 +1,11 @@
 /**
  * Brands of this deployment.
  *
- * The codebase is wacrm; this fork ships under two names that share
- * one app and one database:
- *
- *   • WSP Commerce  — the campaign brand (white, mint, green).
- *   • Bossmaker WSP — the same CRM as a module of Bossmaker One, in
- *     that app's own look ("Cabina": graphite night, one lime accent,
- *     Outfit + JetBrains Mono).
+ * The codebase is wacrm; this fork is Bossmaker WSP, the WhatsApp CRM of
+ * Bossmaker One, and that is its first brand. A client can run the same
+ * product under its own: WSP Commerce is one. The interface is one for
+ * all of them (globals.css); a brand brings its name, its mark, its
+ * faces and its colours, and nothing else.
  *
  * Which one a visitor sees is a per-browser choice, kept in a cookie so
  * the server renders the right name, title, icon and catalogue from the
@@ -16,14 +14,14 @@
  *
  * Everything brand-specific a screen needs — the name, the mark, the
  * catalogue overrides — comes from here, so staying in sync with
- * upstream is a matter of keeping this file and the brand CSS blocks.
+ * upstream is a matter of keeping this file and the brand's tokens in CSS.
  *
  * `applyBrandToMessages` runs once per catalogue load (see
  * src/i18n/request.ts and src/lib/i18n/translate.ts). The JSON
  * catalogues keep saying "wacrm", which keeps upstream merges clean.
  */
 
-export const BRAND_IDS = ['wsp-commerce', 'bossmaker-wsp'] as const;
+export const BRAND_IDS = ['bossmaker-wsp', 'wsp-commerce'] as const;
 export type BrandId = (typeof BRAND_IDS)[number];
 
 export function isBrandId(value: unknown): value is BrandId {
@@ -62,36 +60,10 @@ export interface BrandDef {
    * ignores the accent picker. `null` leaves both to the user.
    */
   forcedMode: 'dark' | 'light' | null;
-  /** Sidebar rows carry a second line saying what each page is for. */
-  navLines: boolean;
-  /** The dashboard opens with the "N things are waiting" headline. */
-  hero: boolean;
   descriptions: Record<string, string>;
 }
 
 export const BRANDS: Record<BrandId, BrandDef> = {
-  'wsp-commerce': {
-    id: 'wsp-commerce',
-    name: 'WSP Commerce',
-    wordmark: { lead: 'WSP Commerce', tail: '' },
-    byline: 'by Bossmaker One',
-    title: 'WSP Commerce by Bossmaker One',
-    iconSrc: '/brand/wsp-icon.svg',
-    markSrc: '/brand/wsp-icon.svg',
-    markRatio: 1,
-    appleIconSrc: '/brand/apple-touch-icon.png',
-    themeColor: '#ffffff',
-    lockup: 'stacked',
-    forcedMode: null,
-    navLines: false,
-    hero: false,
-    descriptions: {
-      en: 'WSP Commerce — your team’s WhatsApp CRM: shared inbox, contacts, pipelines and broadcasts.',
-      es: 'WSP Commerce: el CRM de WhatsApp de tu equipo. Bandeja compartida, contactos, pipelines y difusiones.',
-      pt: 'WSP Commerce: o CRM de WhatsApp da sua equipe. Caixa de entrada compartilhada, contatos, pipelines e transmissões.',
-      ko: 'WSP Commerce — 팀을 위한 WhatsApp CRM: 공유 받은편지함, 연락처, 파이프라인, 브로드캐스트.',
-    },
-  },
   'bossmaker-wsp': {
     id: 'bossmaker-wsp',
     name: 'Bossmaker WSP',
@@ -107,8 +79,6 @@ export const BRANDS: Record<BrandId, BrandDef> = {
     themeColor: '#0b0c0e',
     lockup: 'inline',
     forcedMode: 'dark',
-    navLines: true,
-    hero: true,
     descriptions: {
       en: 'Bossmaker WSP — your WhatsApp CRM with a sales agent that answers around the clock. Part of Bossmaker One.',
       es: 'Bossmaker WSP: tu CRM de WhatsApp con un agente vendedor que atiende las 24 horas. Parte de Bossmaker One.',
@@ -116,18 +86,40 @@ export const BRANDS: Record<BrandId, BrandDef> = {
       ko: 'Bossmaker WSP — 24시간 응대하는 영업 에이전트를 갖춘 WhatsApp CRM. Bossmaker One의 일부입니다.',
     },
   },
+  'wsp-commerce': {
+    id: 'wsp-commerce',
+    name: 'WSP Commerce',
+    wordmark: { lead: 'WSP Commerce', tail: '' },
+    byline: 'by Bossmaker One',
+    title: 'WSP Commerce by Bossmaker One',
+    iconSrc: '/brand/wsp-icon.svg',
+    markSrc: '/brand/wsp-icon.svg',
+    markRatio: 1,
+    appleIconSrc: '/brand/apple-touch-icon.png',
+    themeColor: '#ffffff',
+    lockup: 'stacked',
+    forcedMode: null,
+    descriptions: {
+      en: 'WSP Commerce — your team’s WhatsApp CRM: shared inbox, contacts, pipelines and broadcasts.',
+      es: 'WSP Commerce: el CRM de WhatsApp de tu equipo. Bandeja compartida, contactos, pipelines y difusiones.',
+      pt: 'WSP Commerce: o CRM de WhatsApp da sua equipe. Caixa de entrada compartilhada, contatos, pipelines e transmissões.',
+      ko: 'WSP Commerce — 팀을 위한 WhatsApp CRM: 공유 받은편지함, 연락처, 파이프라인, 브로드캐스트.',
+    },
+  },
 };
 
 /**
- * The brand a visitor gets before they have chosen one. A deployment
- * sold under the other name sets NEXT_PUBLIC_APP_BRAND.
+ * The brand a visitor gets before they have chosen one. A deployment for
+ * a client that brings its own sets NEXT_PUBLIC_APP_BRAND.
  */
 export const DEFAULT_BRAND_ID: BrandId = isBrandId(process.env.NEXT_PUBLIC_APP_BRAND)
   ? process.env.NEXT_PUBLIC_APP_BRAND
-  : 'wsp-commerce';
+  : 'bossmaker-wsp';
 
 /** Cookie the server reads; localStorage mirrors it under the same name. */
 export const BRAND_COOKIE = 'wacrm.brand';
+/** Header the middleware writes on a client's sheet: whose page it is. */
+export const SHEET_HEADER = 'x-sheet';
 /** localStorage: `{ [accountId]: BrandId }` — the brand last picked in each business. */
 export const BRAND_BY_ACCOUNT_KEY = 'wacrm.brand.accounts';
 

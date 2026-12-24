@@ -214,7 +214,9 @@ export type NotificationType =
   // stored ready to show — see `notificationText`.
   | 'ai_agent_handoff'
   | 'ai_agent_demo'
-  | 'ai_agent_hot_lead';
+  | 'ai_agent_hot_lead'
+  // Somebody opened the sheet of a call, or left something on it (084).
+  | 'sheet_opened';
 
 export interface Notification {
   id: string;
@@ -224,6 +226,8 @@ export interface Notification {
   type: NotificationType;
   conversation_id?: string;
   contact_id?: string;
+  /** The call whose sheet it is about. */
+  call_id?: string;
   /** Who triggered it. Null when an automation/system assigned it. */
   actor_user_id?: string;
   title: string;
@@ -419,6 +423,8 @@ export interface Deal {
   notes?: string;
   expected_close_date?: string;
   status?: DealStatus;
+  /** Why they don't buy, in two or three words. Said while still open, or picked when it is lost. */
+  lost_reason?: string | null;
   created_at: string;
   updated_at?: string;
   contact?: Contact;

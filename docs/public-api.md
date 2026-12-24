@@ -205,30 +205,40 @@ or phone) and `?tag=<tagId>`.
 
 `referral_source` is the contact's first-touch lead source: the
 `referral` object Meta attaches to the first inbound message that came
-from a Click-to-WhatsApp ad or a post. Only the first one is kept, so
-later referrals never overwrite it. Possible keys are `source_type`
-(`ad` or `post`), `source_id`, `source_url`, `headline`, `body`,
+from a Click-to-WhatsApp ad or a post, or the medium that first message
+names («Hi, I saw you on LinkedIn»). Only the first one is kept, so
+later referrals never overwrite it. Possible keys are `medium` (see
+below), `source_type` (`ad` or `post`), `source_id`, `source_url`, `headline`, `body`,
 `media_type`, `image_url`, `video_url`, `thumbnail_url` and `ctwa_clid`;
 absent ones are omitted. `referral_received_at` is when that message
 was sent. Both are `null` for contacts that did not arrive through a
-referral, and both are read-only.
+referral.
+
+A form, an ads platform or another CRM can say where it got somebody:
+send `medium` and, optionally, `campaign` when you create or update the
+contact. `medium` is one of `instagram`, `facebook`, `linkedin`,
+`youtube`, `google`, `ad`, `social`, `web`, `direct` (inbound),
+`broadcast`, `email`, `call`, `team` (outbound) or `automation`; the
+usual names work too («LinkedIn», «Google Ads»). They come back as
+`referral_source.medium` and `referral_source.headline`.
 
 ### `POST /api/v1/contacts`
 
 Create a contact. Scope: `contacts:write`. `phone` (E.164, leading `+`
 and country code required — same rule as `POST /api/v1/messages`) is
-required; `name`, `email`, `company`, and `tags` (an array of tag names,
-created if missing) are optional. **Find-or-create by phone:** an existing
+required; `name`, `email`, `company`, `medium`, `campaign`, and `tags`
+(an array of tag names, created if missing) are optional. **Find-or-create by phone:** an existing
 match returns `200` with the existing contact; a new contact returns
-`201`. For an existing contact, `name`, `email` and `company` are left
-unchanged and `tags` are **added** to the tags it already has (none are
+`201`. For an existing contact, `name`, `email`, `company`, `medium` and
+`campaign` are left unchanged and `tags` are **added** to the tags it already has (none are
 removed); use `PATCH` to replace its tags. The response body is the serialized contact (same shape as the
 list rows above).
 
 ### `GET` / `PATCH /api/v1/contacts/{id}`
 
 Read or update one contact. Scopes: `contacts:read` / `contacts:write`.
-`PATCH` updates only the fields you send (`name`, `email`, `company`);
+`PATCH` updates only the fields you send (`name`, `email`, `company`,
+`medium`, `campaign`; `null` clears one);
 pass `tags` (an array of tag names) to replace the contact's tags. A
 contact in another account returns `404`.
 

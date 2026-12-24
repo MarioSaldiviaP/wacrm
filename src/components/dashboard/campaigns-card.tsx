@@ -28,7 +28,7 @@ const STATUS_ICON = {
 } as const
 
 const STATUS_CLASS: Record<Tone, string> = {
-  good: 'text-status-good',
+  good: 'text-primary',
   warning: 'text-status-warning',
   critical: 'text-status-critical',
   muted: 'text-muted-foreground',
@@ -69,7 +69,7 @@ export function CampaignsCard() {
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
+        <CardTitle className="text-[11px] text-(--ink-2) uppercase">{t('title')}</CardTitle>
         <CardDescription>{tRange('30')}</CardDescription>
       </CardHeader>
       <CardContent>

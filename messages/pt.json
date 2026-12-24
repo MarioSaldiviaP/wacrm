@@ -84,19 +84,12 @@
       "customers": "Quem já comprou"
     },
     "calls": "Ligações",
-    "views": {
-      "title": "Visão",
-      "real": "Minha gestão",
-      "realHint": "Sua conta real",
-      "completa": "Demo completa",
-      "completaHint": "Tudo integrado ao ERP",
-      "cliente": "Cliente",
-      "clienteHint": "Demo com o caso de um cliente"
-    },
+    "demo": "Modo demo",
+    "demoOn": "Ativar o modo demo: chamadas de exemplo",
+    "demoOff": "Sair do modo demo",
     "customers": "Clientes"
   },
   "Header": {
-    "sampleData": "Dados de exemplo",
     "control": "Controle",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",

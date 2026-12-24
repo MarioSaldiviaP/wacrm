@@ -1,18 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
-import { useDemoClient, useDemoView } from "@/hooks/use-demo-mode";
-import { DEMO_WORLDS } from "@/lib/demo/worlds";
-import { ViewSwitcher } from "@/components/demo/view-switcher";
+import { useDemoMode } from "@/hooks/use-demo-mode";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import {
   Bell,
   Bot,
+  Clapperboard,
   Crown,
   Handshake,
   GitBranch,
@@ -127,15 +126,11 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const { brand } = useBrand();
   const pathname = usePathname();
-  const [view] = useDemoView();
-  const demo = view !== "real";
-  const client = useDemoClient();
+  const router = useRouter();
+  const [demo, setDemo] = useDemoMode();
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
-  // In a demo view the badges would be about real customers.
-  const unread = useTotalUnread();
-  const unreadAlerts = useUnreadNotifications();
-  const totalUnread = demo ? 0 : unread;
-  const unreadNotifications = demo ? 0 : unreadAlerts;
+  const totalUnread = useTotalUnread();
+  const unreadNotifications = useUnreadNotifications();
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -384,7 +379,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               match, so we hide it to avoid duplicating the user name
               below; for renamed or shared accounts it tells the user
               which account they're acting in. */}
-          {demo ? null : accountRole === "owner" ? (
+          {accountRole === "owner" ? (
             // Owners can run several business accounts: the strip
             // becomes the switcher (current account, the others with
             // what's waiting in each, and "new account").
@@ -439,7 +434,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                     {profile?.full_name ?? t("defaultUser")}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {demo ? (view === "cliente" && client) || DEMO_WORLDS[view].company : (profile?.email ?? "")}
+                    {profile?.email ?? ""}
                   </p>
                 </div>
               </DropdownMenuTrigger>
@@ -483,7 +478,24 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <ViewSwitcher />
+            <button
+              type="button"
+              aria-pressed={demo}
+              title={t(demo ? "demoOff" : "demoOn")}
+              onClick={() => {
+                setDemo(!demo);
+                if (!demo && pathname !== "/calls") router.push("/calls");
+              }}
+              className={cn(
+                "flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                demo
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+              )}
+            >
+              <Clapperboard className="size-4" />
+              <span className="sr-only">{t("demo")}</span>
+            </button>
           </div>
         </div>
       </aside>

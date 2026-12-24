@@ -25,7 +25,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useCan } from '@/hooks/use-can';
-import { useDemoView } from '@/hooks/use-demo-mode';
+import { useDemoMode } from '@/hooks/use-demo-mode';
 import { useVoiceConfig } from '@/hooks/use-voice-config';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -67,7 +67,7 @@ function Calls() {
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<string | null>(asked);
   const [launching, setLaunching] = useState(false);
-  const demo = useDemoView()[0] !== 'real';
+  const [demo] = useDemoMode();
   // Demo mode: sample calls; nothing is saved and no call goes out.
   const [sample] = useState(() => demoCalls());
 

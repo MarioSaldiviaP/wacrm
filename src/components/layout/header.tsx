@@ -48,15 +48,13 @@ interface HeaderProps {
   /** Opens or closes the control chat. */
   onToggleControl?: () => void;
   controlOpen?: boolean;
-  /** Demo view: search and control read the real account, so they go. */
-  demo?: boolean;
   /** Opens the search-and-go menu (also Ctrl+K). */
   onOpenSearch?: () => void;
 }
 
 import { useTranslations } from "next-intl";
 
-export function Header({ onOpenSidebar, onToggleControl, controlOpen, demo, onOpenSearch }: HeaderProps) {
+export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSearch }: HeaderProps) {
   const t = useTranslations("Header");
   const tSearch = useTranslations("CommandMenu");
   const pathname = usePathname();
@@ -86,12 +84,6 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, demo, onOp
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
-        {demo ? (
-          <span className="shrink-0 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs whitespace-nowrap font-medium text-primary">
-            {t("sampleData")}
-          </span>
-        ) : (
-          <>
         <button
           type="button"
           onClick={onOpenSearch}
@@ -113,8 +105,6 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, demo, onOp
           <MessageSquareCode className="size-4 text-primary" />
           <span className="hidden sm:inline">{t("control")}</span>
         </button>
-          </>
-        )}
         <ModeToggle />
 
         <DropdownMenu>
@@ -147,7 +137,7 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, demo, onOp
               {profile?.full_name ?? t("defaultUser")}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {demo ? "" : (profile?.email ?? "")}
+              {profile?.email ?? ""}
             </p>
           </div>
           <DropdownMenuSeparator className="bg-border" />

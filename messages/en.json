@@ -84,19 +84,12 @@
       "customers": "Who already bought"
     },
     "calls": "Calls",
-    "views": {
-      "title": "View",
-      "real": "My accounts",
-      "realHint": "Your real account",
-      "completa": "Full demo",
-      "completaHint": "Everything connected to the ERP",
-      "cliente": "Client",
-      "clienteHint": "Demo with a client's case"
-    },
+    "demo": "Demo mode",
+    "demoOn": "Turn on demo mode: sample calls",
+    "demoOff": "Leave demo mode",
     "customers": "Customers"
   },
   "Header": {
-    "sampleData": "Sample data",
     "control": "Control",
     "dashboard": "Dashboard",
     "inbox": "Inbox",

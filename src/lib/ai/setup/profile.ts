@@ -13,6 +13,7 @@ import { normalizeSalesProfile, SALES_PROFILE_LIMITS } from '../agent/profile'
 import { AiError, type AiUsage } from '../types'
 import type { PageContacts } from './html'
 import { callStructured, type SetupTool, type StructuredCallArgs } from './model'
+import { cleanStages, STAGE_LIMITS } from './stages'
 import {
   INDUSTRIES,
   SELLS_TO,
@@ -35,6 +36,10 @@ Reglas:
 - «siguiente_paso»: la acción comercial natural para este negocio (agendar una hora, pedir una cotización, visitar el local, coordinar una demostración, hacer el pedido).
 - «paso_nombre»: ese mismo paso como sustantivo corto, en minúsculas y sin artículo (hora de evaluación, cotización, visita al local, demostración, pedido).
 - «senales»: de 4 a 6 señales de que una persona es buen cliente para este negocio. Cada una es una afirmación que se responde con sí o no por lo que la persona cuenta en el chat («Necesita el servicio dentro de este mes», «Está dentro de la zona de atención», «Es quien decide la compra»). Propias de este negocio y de su rubro, sin repetirse entre sí y sin depender de datos que nadie daría por chat. Reparte 100 puntos entre ellas según cuánto pesa cada una.
+- «preguntas_clave»: lo que hay que saber de una persona para atenderla o cotizarle, de 2 a 5, si el material lo dice.
+- «etapas»: los pasos de una venta en este negocio, de ${STAGE_LIMITS.min} a ${STAGE_LIMITS.max}, en orden, con nombres cortos y las palabras del rubro. La primera es que alguien escribió; la segunda, que ya dio sus datos; la tercera, que está listo para que el equipo lo tome («Por cotizar», «Hora por confirmar»); las siguientes son lo que hace el equipo, hasta la venta. Sin etapas de descarte ni de clientes perdidos.
+- «limites»: solo lo que el dueño pidió expresamente que el agente no diga o no haga.
+- Si las notas traen etapas, preguntas o límites que el dueño ya vio, respétalos tal cual.
 - «falta»: lo que un vendedor necesita y el material no trae, en frases cortas.
 
 Entrega la ficha llamando a guardar_ficha una sola vez. No escribas nada más.`
@@ -86,6 +91,9 @@ export const PROFILE_TOOL: SetupTool = {
           required: ['senal', 'puntos'],
         },
       },
+      preguntas_clave: list('Lo que hay que saber de cada persona'),
+      etapas: list('Los pasos de una venta, en orden'),
+      limites: list('Lo que el dueño pidió no decir o no hacer'),
       horario: text('Horario de atención; vacío si no aparece'),
       direcciones: list('Direcciones o sucursales'),
       cobertura: text('Dónde atiende o despacha'),
@@ -123,6 +131,7 @@ export const PROFILE_TOOL: SetupTool = {
       'siguiente_paso',
       'paso_nombre',
       'senales',
+      'etapas',
       'falta',
     ],
   },
@@ -264,6 +273,9 @@ export function normalizeProfile(
     nextStep: clean(raw.siguiente_paso, 160),
     stepLabel: clean(raw.paso_nombre, SALES_PROFILE_LIMITS.stepLabelChars),
     signals: (qualification?.signals ?? []).map(({ label, points }) => ({ label, points })),
+    questions: cleanList(raw.preguntas_clave, 5, 160),
+    stages: cleanStages(raw.etapas),
+    rules: cleanList(raw.limites, 8, 160),
     hours: clean(raw.horario, 300),
     locations: cleanList(raw.direcciones, 6, 200),
     coverage: clean(raw.cobertura, 300),

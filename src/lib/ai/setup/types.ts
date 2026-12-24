@@ -61,6 +61,12 @@ export interface BusinessProfile {
   /** Yes/no signs of a good customer for this business; the points
    *  add up to 100. Absent or empty = no qualification proposed. */
   signals?: QualifySignal[]
+  /** What the owner needs to know from each person. */
+  questions?: string[]
+  /** The steps of a sale here, in order (see ./stages). */
+  stages?: string[]
+  /** What the owner asked the agent never to say or do. */
+  rules?: string[]
   hours: string
   locations: string[]
   /** Where it serves or delivers. */
@@ -110,7 +116,10 @@ export interface SetupRunView {
   /** How the agent would qualify with this proposal; null when it
    *  brought no usable signals (the built-in qualification stays). */
   qualification: AgentSalesProfile | null
+  /** The pipeline this proposal would create; empty = none. */
+  stages: string[]
   appliedScript: boolean
+  appliedPipeline: boolean
   appliedDocs: number
   appliedAt: string | null
   createdAt: string

@@ -1,10 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useRouter } from 'next/navigation'
+import { useFormatter, useLocale, useTranslations } from 'next-intl'
 import { Thinking } from '@/components/ui/thinking'
-import { ArrowUp, X } from 'lucide-react'
+import type { VoiceConversation } from '@elevenlabs/client'
+import { ArrowUp, ChevronDown, ChevronUp, Mic, Play, SkipForward, Square, X } from 'lucide-react'
 
 import { CallLauncher } from '@/components/contacts/call-launcher'
 import { PARTS } from '@/components/dashboard/engine-card'
@@ -12,7 +13,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/use-auth'
 import { useCan } from '@/hooks/use-can'
+import { useVoiceConfig } from '@/hooks/use-voice-config'
+import { isCustomerDeal, loadFiles, loadStages } from '@/lib/clients/file'
+import { isScreen, loadBriefing, SCREENS, stopsOf, type BriefingFacts, type StopKey } from '@/lib/control/briefing'
 import { pickOption } from '@/lib/control/pick'
+import { hush, speak } from '@/lib/control/speech'
+import { formatCurrency } from '@/lib/currency'
 import { browserTimeZone, loadOverview } from '@/lib/dashboard/overview'
 import type { EngineData } from '@/lib/engine/flow'
 import { createClient } from '@/lib/supabase/client'
@@ -21,7 +27,8 @@ import type { Contact } from '@/types'
 
 interface Option {
   label: string
-  run: () => Step | Promise<Step>
+  /** Null when what follows speaks for itself. */
+  run: () => Step | null | Promise<Step | null>
 }
 interface Step {
   text: string
@@ -45,26 +52,38 @@ async function call(path: string, method: string, body?: unknown) {
  * next. There is no model behind it: every step offers real options, and
  * each one uses the same endpoints and permissions as its own page.
  * Anything that changes how the system behaves asks first.
+ *
+ * It also tells how the business is going out loud while the screens
+ * follow: with the browser's own voice, or with the account's voice agent,
+ * which can be interrupted and asked. By voice it only reads and shows.
  */
 export function ControlChat({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations('Control')
   const pieceName = useTranslations('Engine.pieces')
   const format = useFormatter()
   const router = useRouter()
-  // The inbox already fills the width with its own columns: float over it.
-  const docks = !usePathname().startsWith('/inbox')
-  const { profile } = useAuth()
+  const locale = useLocale()
+  const { profile, defaultCurrency, canEditSettings } = useAuth()
   const canAct = useCan('send-messages')
+  const { config: voice } = useVoiceConfig()
+  const canTalk = canAct && !!voice?.has_control_agent
 
   const [lines, setLines] = useState<Line[]>([])
   const [options, setOptions] = useState<Option[]>([])
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const [calling, setCalling] = useState<Contact | null>(null)
+  /** Written small, to leave the screen to what is being shown. */
+  const [small, setSmall] = useState(false)
+  const [talking, setTalking] = useState<'off' | 'reading' | 'connecting' | 'listening' | 'speaking'>('off')
+  /** The current turn of voice: an older one that wakes up finds it changed. */
+  const turn = useRef(0)
+  const live = useRef<VoiceConversation | null>(null)
+  const facts = useRef<BriefingFacts | null>(null)
   const started = useRef(false)
   const nextId = useRef(0)
   const input = useRef<HTMLInputElement>(null)
-  const end = useRef<HTMLDivElement>(null)
+  const log = useRef<HTMLDivElement>(null)
 
   const say = useCallback((mine: boolean, text: string) => {
     const id = nextId.current++
@@ -87,6 +106,187 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
     },
   })
 
+  /** Opens a screen and lights up what it is being opened for. Resolves once it is in sight. */
+  function show(href: string) {
+    router.push(href)
+    const wanted = turn.current
+    return new Promise<void>((resolve) => {
+      let tries = 0
+      const look = setInterval(() => {
+        const there = window.location.pathname + window.location.search === href
+        if (there) resolve()
+        const spot = there && document.querySelector<HTMLElement>('main [data-spot], main [aria-pressed="true"]')
+        // ponytail: a page with nothing to light up is looked at for 5 s and left as it is.
+        if (!spot && ++tries <= 25 && wanted === turn.current) return
+        clearInterval(look)
+        resolve()
+        if (!spot) return
+        spot.scrollIntoView({ block: 'nearest' })
+        spot.classList.add('stage-lit')
+        setTimeout(() => spot.classList.remove('stage-lit'), 1800)
+      }, 200)
+    })
+  }
+
+  // ---- Voice --------------------------------------------------
+
+  const quiet = useCallback(() => {
+    turn.current++
+    hush()
+    const talk = live.current
+    live.current = null
+    void talk?.endSession().catch(() => {})
+    setTalking('off')
+  }, [])
+  // Closed or gone, it neither speaks nor listens.
+  useEffect(() => {
+    if (!open) quiet()
+  }, [open, quiet])
+  useEffect(() => quiet, [quiet])
+
+  const textOf = (key: StopKey, f: BriefingFacts): string => {
+    switch (key) {
+      case 'panel':
+        return t('brief.panel', { talked: f.talked, portfolio: f.portfolio })
+      case 'waiting':
+        return t('brief.waiting', { count: f.waiting, name: f.oldest!.name, since: format.relativeTime(new Date(f.oldest!.since), new Date()) })
+      case 'late':
+        return t('brief.late', { count: f.late!.count, title: f.late!.title, who: f.late!.who })
+      case 'lapsed': {
+        const { count, monthly, reason, reasonCount } = f.lapsed!
+        return [
+          t('brief.lapsed', { count }),
+          monthly > 0 && t('brief.lapsedValue', { value: formatCurrency(monthly, defaultCurrency) }),
+          reason && t('brief.lapsedReason', { reason, count: reasonCount }),
+        ].filter(Boolean).join(' ')
+      }
+      case 'pipelines':
+        return t('brief.pipelines', { count: f.deals.count, value: formatCurrency(f.deals.value, defaultCurrency) })
+    }
+  }
+
+  /** What to do first: whoever is waiting, then what is late, then who left. */
+  const advice = (f: BriefingFacts) =>
+    t(f.oldest ? 'brief.firstWaiting' : f.late ? 'brief.firstLate' : f.lapsed ? 'brief.firstLapsed' : 'brief.firstNone', {
+      name: f.oldest?.name ?? f.late?.who ?? '',
+    })
+
+  /** Tells it with the browser's voice, one screen at a time. */
+  async function read() {
+    quiet()
+    const mine = turn.current
+    const going = () => turn.current === mine
+    setTalking('reading')
+    setOptions([])
+    try {
+      const f = (facts.current = await loadBriefing(createClient(), browserTimeZone()))
+      const stops = stopsOf(f)
+      for (const { href } of stops) router.prefetch(href)
+      for (const { key, href } of stops) {
+        if (!going()) return
+        await show(href)
+        if (!going()) return
+        const text = textOf(key, f)
+        say(false, text)
+        await speak(text, locale, going)
+      }
+      if (!going()) return
+      const last = advice(f)
+      say(false, last)
+      setOptions((await home()).options)
+      await speak(last, locale, going)
+    } catch (err) {
+      console.error('[control] briefing:', err)
+      if (going()) {
+        say(false, t('failed'))
+        setOptions([{ label: t('brief.start'), run: brief }, back()])
+      }
+    } finally {
+      if (going()) setTalking('off')
+    }
+  }
+
+  /** What the voice agent can do here: read, show and find. */
+  const tools = {
+    get_briefing: async () => {
+      const f = (facts.current = await loadBriefing(createClient(), browserTimeZone()))
+      return JSON.stringify({ stops: stopsOf(f).map(({ key }) => ({ screen: key, text: textOf(key, f) })), do_first: advice(f) })
+    },
+    show_screen: async ({ screen }: { screen?: unknown }) => {
+      const chat = facts.current?.oldest?.chat
+      const href = isScreen(screen) ? SCREENS[screen] : screen === 'waiting' ? (chat ? `/inbox?c=${chat}` : SCREENS.inbox) : null
+      if (!href) return 'There is no such screen.'
+      await show(href)
+      return 'Shown.'
+    },
+    find_customer: async ({ name }: { name?: unknown }) => {
+      const found = await people(String(name ?? '').slice(0, 80))
+      if (found.length === 0) return 'Nobody with that name.'
+      if (found.length > 1) return `Several: ${found.map((c) => [c.name, c.company].filter(Boolean).join(', ')).join('; ')}. Ask which one.`
+      const [[file], stages, step] = await Promise.all([
+        loadFiles(createClient(), [found[0].id]), loadStages(createClient()), client({ contactId: found[0].id })])
+      const bought = file && (file.customer_care || file.deals.some((d) => isCustomerDeal(d, stages)))
+      const chat = file?.conversations[0]?.id
+      if (bought) await show(`/customers?open=${file.id}`)
+      else if (chat) await show(`/inbox?c=${chat}`)
+      setOptions(step.options)
+      return JSON.stringify({
+        known: step.text,
+        care: file?.customer_care,
+        pending: file?.care_items.filter((i) => i.status !== 'done').map(({ title, due_at }) => ({ title, due_at })),
+      })
+    },
+  }
+
+  /** A conversation with the account's voice agent. It spends the account's credits while it is open. */
+  async function converse(opening?: string) {
+    quiet()
+    const mine = turn.current
+    const going = () => turn.current === mine
+    setTalking('connecting')
+    setOptions([])
+    try {
+      const [{ url }, { VoiceConversation }] = await Promise.all([
+        call('/api/voice/control', 'GET'),
+        import('@elevenlabs/client'),
+      ])
+      if (!going()) return
+      const talk = await VoiceConversation.startSession({
+        signedUrl: url,
+        clientTools: tools,
+        onMessage: ({ message, role }) => going() && say(role === 'user', message),
+        onModeChange: ({ mode }) => going() && setTalking(mode),
+        onDisconnect: () => {
+          if (!going()) return
+          live.current = null
+          setTalking('off')
+          setOptions([{ label: t('brief.start'), run: brief }, back()])
+        },
+        onError: (message) => console.error('[control] voice:', message),
+      })
+      if (!going()) return void talk.endSession()
+      live.current = talk
+      setTalking('listening')
+      if (opening) {
+        say(true, opening)
+        talk.sendUserMessage(opening)
+      }
+    } catch (err) {
+      console.error('[control] voice:', err)
+      if (!going()) return
+      const noMic = err instanceof DOMException && err.name === 'NotAllowedError'
+      say(false, noMic ? t('noMic') : (err instanceof Error && !('code' in err) && err.message) || t('failed'))
+      setTalking('off')
+      if (opening) void read()
+      else setOptions([back()])
+    }
+  }
+
+  function brief() {
+    void (canTalk ? converse(t('brief.start')) : read())
+    return null
+  }
+
   const engineData = () => call('/api/engine', 'GET') as Promise<EngineData>
 
   async function home(): Promise<Step> {
@@ -95,14 +295,16 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
       engineData(),
     ])
     const waiting = overview.attention.waiting
-    const missing = engine.pieces.filter((p) => !p.configured).length
+    // Only who can configure is told about it.
+    const missing = canEditSettings ? engine.pieces.filter((p) => !p.configured).length : 0
     return {
-      text: t('home', { name: firstName, waiting, missing }),
+      text: t(canEditSettings ? 'home' : 'homeTeam', { name: firstName, waiting, missing }),
       options: [
+        { label: t('brief.start'), run: brief },
         ...(waiting > 0 ? [{ label: t('waiting', { count: waiting }), run: waitingClients }] : []),
         { label: t('find'), run: () => ({ text: t('findHow'), options: [back()] }) },
         { label: t('sequences'), run: sequences },
-        { label: t('setup'), run: setup },
+        ...(canEditSettings ? [{ label: t('setup'), run: setup }] : []),
         { label: t('week'), run: week },
       ],
     }
@@ -136,13 +338,14 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
     if (error) throw error
     const chat = found?.[0]
     const contactId: string = chat?.contact_id ?? ('contactId' in by ? by.contactId : '')
-    const [person, calls, deals, engine] = await Promise.all([
+    const [person, calls, deals, engine, care] = await Promise.all([
       db.from('contacts').select('*').eq('id', contactId).single(),
       db.from('voice_calls').select('next_step').eq('contact_id', contactId).eq('status', 'done')
         .order('started_at', { ascending: false }).limit(1),
       db.from('deals').select('stage:pipeline_stages(name)').eq('contact_id', contactId).eq('status', 'open')
         .order('updated_at', { ascending: false }).limit(1),
       engineData(),
+      db.from('customer_care').select('contact_id').eq('contact_id', contactId).maybeSingle(),
     ])
     if (person.error) throw person.error
     const contact = person.data as Contact
@@ -157,7 +360,7 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
         (!!chat.ai_paused_until && Date.parse(chat.ai_paused_until) > Date.now()))
     const same: Option = { label: t('sameClient'), run: () => client({ contactId }) }
 
-    const facts = [
+    const known = [
       contact.company ? t('clientOf', { name, company: contact.company }) : name,
       stage && t('stage', { stage }),
       step && t('nextStep', { step }),
@@ -165,6 +368,7 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
     ].filter(Boolean)
 
     const choices: Option[] = []
+    if (care.data) choices.push(go(t('openFile'), `/customers?open=${contactId}`))
     if (chat) choices.push(go(t('openChat'), `/inbox?c=${chat.id}`))
     if (canAct) {
       choices.push({
@@ -189,7 +393,7 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
           ),
       })
     }
-    return { text: `${facts.join('\n')}\n${t('whatWith', { name: name.split(' ')[0] })}`, options: [...choices, back()] }
+    return { text: `${known.join('\n')}\n${t('whatWith', { name: name.split(' ')[0] })}`, options: [...choices, back()] }
   }
 
   function confirm(text: string, yes: Option['run'], no: Option['run']): Step {
@@ -246,7 +450,7 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
     return { text: t('weekText', { ...counts }), options: [go(t('openPanel'), '/dashboard'), back()] }
   }
 
-  async function search(text: string): Promise<Step> {
+  async function people(text: string) {
     const db = createClient()
     const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`
     const [byName, byCompany] = await Promise.all(
@@ -254,13 +458,17 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
         db.from('contacts').select('id, name, company, phone').ilike(column, like).limit(6)),
     )
     if (byName.error) throw byName.error
-    const found = new Map([...(byName.data ?? []), ...(byCompany.data ?? [])].map((c) => [c.id as string, c]))
-    if (found.size === 0) return { text: t('notFound', { text }), options: (await home()).options }
-    if (found.size === 1) return client({ contactId: [...found.keys()][0] })
+    return [...new Map([...(byName.data ?? []), ...(byCompany.data ?? [])].map((c) => [c.id as string, c])).values()].slice(0, 6)
+  }
+
+  async function search(text: string): Promise<Step> {
+    const found = await people(text)
+    if (found.length === 0) return { text: t('notFound', { text }), options: (await home()).options }
+    if (found.length === 1) return client({ contactId: found[0].id })
     return {
       text: t('pickClient'),
       options: [
-        ...[...found.values()].slice(0, 6).map((c) => ({
+        ...found.map((c) => ({
           label: [c.name || c.phone, c.company].filter(Boolean).join(' · '),
           run: () => client({ contactId: c.id }),
         })),
@@ -273,6 +481,8 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
 
   async function take(run: Option['run'], said?: string) {
     if (busy) return
+    // Doing something by hand ends the briefing, not a conversation.
+    if (!live.current) quiet()
     if (said) say(true, said)
     setBusy(true)
     setTyped('')
@@ -280,6 +490,7 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
     setOptions([])
     try {
       const step = await run()
+      if (!step) return
       say(false, step.text)
       setOptions(step.options)
     } catch (err) {
@@ -305,17 +516,26 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
   }, [open])
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' })
-  }, [lines, options])
+    // Side by side the text scrolls alone; stacked, with its options.
+    for (const box of [log.current, log.current?.parentElement]) box?.scrollTo({ top: box.scrollHeight })
+  }, [lines, options, small, open])
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
     const text = typed.trim()
     if (!text || busy) return
+    if (live.current) {
+      say(true, text)
+      live.current.sendUserMessage(text)
+      setTyped('')
+      return
+    }
     const picked = pickOption(text, options.map((o) => o.label))
     if (picked !== null) void take(options[picked].run, options[picked].label)
     else void take(() => search(text), text)
   }
+
+  const moving = talking === 'reading' || talking === 'speaking'
 
   return (
     <>
@@ -323,63 +543,112 @@ export function ControlChat({ open, onClose }: { open: boolean; onClose: () => v
         aria-label={t('title')}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
         className={cn(
-          'fixed inset-y-0 right-0 z-40 w-full flex-col border-l border-border bg-background shadow-lg sm:w-96',
-          docks && 'xl:static xl:shrink-0 xl:shadow-none',
+          'control-dock relative z-30 mx-auto mb-3 w-[calc(100%-1.5rem)] max-w-5xl shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg',
           open ? 'flex' : 'hidden',
+          small ? 'h-32' : options.length || busy ? 'h-[46dvh] max-h-[30rem]' : 'h-[34dvh] max-h-[22rem]',
         )}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
-          <h2 className="text-sm font-semibold">{t('title')}</h2>
-          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('close')}>
-            <X className="size-4" />
-          </Button>
+        <div className="flex h-14 shrink-0 items-center gap-2 px-3 sm:px-4">
+          <span aria-hidden className={cn('flex h-7 w-9 shrink-0 items-center justify-center gap-[3px] text-primary', moving && 'voice-wave')}>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className={cn('h-5 w-[3px] rounded-full bg-current', !moving && 'scale-y-[.3]')} style={{ animationDelay: `${i * 110}ms` }} />
+            ))}
+          </span>
+          <h2 className="hidden text-sm font-semibold sm:block">{t('title')}</h2>
+          <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">{talking !== 'off' && t(`voice.${talking}`)}</p>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {talking === 'off' ? (
+              <>
+                <Button size="sm" onClick={brief} disabled={busy}>
+                  <Play className="size-4" />
+                  {t('brief.button')}
+                </Button>
+                {canTalk && (
+                  <Button variant="outline" size="sm" onClick={() => void converse()} disabled={busy}>
+                    <Mic className="size-4" />
+                    {t('talk')}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                {talking === 'reading' && (
+                  <Button variant="ghost" size="icon-sm" onClick={hush} aria-label={t('skip')} title={t('skip')}>
+                    <SkipForward className="size-4" />
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    quiet()
+                    setOptions([{ label: t('brief.start'), run: brief }, back()])
+                  }}
+                >
+                  <Square className="size-3.5" />
+                  {t('stop')}
+                </Button>
+              </>
+            )}
+            <Button variant="ghost" size="icon-sm" onClick={() => setSmall(!small)} aria-expanded={!small} aria-label={t(small ? 'grow' : 'shrink')} title={t(small ? 'grow' : 'shrink')}>
+              {small ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+            </Button>
+            <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('close')}>
+              <X className="size-4" />
+            </Button>
+          </div>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          <div role="log" aria-live="polite" className="space-y-3">
-            {lines.map((l) => (
+        <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 pb-3 sm:px-5', !small && options.length > 0 && 'md:grid md:grid-cols-[1fr_20rem] md:gap-6 md:overflow-hidden')}>
+          <div role="log" aria-live="polite" className={cn('space-y-3', !small && options.length > 0 && 'md:overflow-y-auto')} ref={log}>
+            {(small ? lines.slice(-1) : lines).map((l, i, all) => (
               <p
                 key={l.id}
                 className={cn(
-                  'w-fit max-w-[90%] rounded-lg px-3 py-2 text-sm break-words whitespace-pre-line rise',
-                  l.mine ? 'ml-auto bg-primary text-primary-foreground' : 'bg-muted',
+                  'w-fit max-w-[42rem] text-base leading-relaxed break-words whitespace-pre-line transition-colors rise',
+                  !small && i === all.length - 1 && !l.mine && 'text-lg',
+                  small && 'line-clamp-2 leading-snug',
+                  l.mine ? 'ml-auto rounded-xl bg-primary px-3 py-1.5 text-primary-foreground' : i < all.length - 1 && 'text-muted-foreground',
                 )}
               >
                 {l.text}
               </p>
             ))}
+            {busy && <Thinking label={t('working')} />}
           </div>
-          {busy && <Thinking label={t('working')} />}
-          <ol className="space-y-1.5">
-            {options.map((o, i) => (
-              <li key={`${i}-${o.label}`} className="rise" style={{ animationDelay: `${i * 40}ms` }}>
-                <button
-                  type="button"
-                  onClick={() => void take(o.run, o.label)}
-                  className="flex w-full items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm transition-colors hover:border-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  <span className="font-medium text-primary tabular-nums">{i + 1}</span>
-                  <span className="min-w-0 break-words">{o.label}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-          <div ref={end} />
+          {!small && options.length > 0 && (
+            <ol className="mt-3 space-y-1.5 md:mt-0 md:overflow-y-auto">
+              {options.map((o, i) => (
+                <li key={`${i}-${o.label}`} className="rise" style={{ animationDelay: `${i * 40}ms` }}>
+                  <button
+                    type="button"
+                    onClick={() => void take(o.run, o.label)}
+                    className="flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <span className="font-medium text-primary tabular-nums">{i + 1}</span>
+                    <span className="min-w-0 break-words">{o.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
 
-        <form onSubmit={submit} className="flex shrink-0 gap-2 border-t border-border p-3">
-          <Input
-            ref={input}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            placeholder={t('placeholder')}
-            aria-label={t('placeholder')}
-            maxLength={80}
-          />
-          <Button type="submit" size="icon" disabled={busy || !typed.trim()} aria-label={t('send')}>
-            <ArrowUp className="size-4" />
-          </Button>
-        </form>
+        {!small && (
+          <form onSubmit={submit} className="flex shrink-0 gap-2 px-3 pb-3 sm:px-4">
+            <Input
+              ref={input}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder={t('placeholder')}
+              aria-label={t('placeholder')}
+              maxLength={200}
+            />
+            <Button type="submit" size="icon" disabled={busy || !typed.trim()} aria-label={t('send')}>
+              <ArrowUp className="size-4" />
+            </Button>
+          </form>
+        )}
       </aside>
 
       {calling && (

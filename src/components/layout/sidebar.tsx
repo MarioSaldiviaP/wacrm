@@ -14,6 +14,7 @@ import {
   Clapperboard,
   Crown,
   Handshake,
+  HeartHandshake,
   GitBranch,
   LayoutDashboard,
   LogOut,
@@ -94,20 +95,29 @@ interface NavItem {
    * Purely informational — doesn't affect routing or access.
    */
   beta?: boolean;
+  /** Opens a group of the menu with this heading. */
+  opens?: "sell" | "care" | "tools";
 }
 
 export const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
-  { href: "/calls", labelKey: "calls", icon: Phone },
-  { href: "/notifications", labelKey: "notifications", icon: Bell },
-  { href: "/contacts", labelKey: "contacts", icon: Users },
-  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
-  { href: "/customers", labelKey: "customers", icon: Handshake },
+  // Turning people into customers.
+  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, opens: "sell" },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio },
+  { href: "/calls", labelKey: "calls", icon: Phone },
+  // Looking after them.
+  { href: "/customers", labelKey: "customers", icon: Handshake, opens: "care" },
+  { href: "/service", labelKey: "service", icon: HeartHandshake },
+  { href: "/contacts", labelKey: "contacts", icon: Users, opens: "tools" },
   { href: "/automations", labelKey: "automations", icon: Zap },
-  { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
+];
+
+/** Pages reached from another one: the dashboard and the automations. */
+export const innerNavItems: NavItem[] = [
+  { href: "/notifications", labelKey: "notifications", icon: Bell },
+  { href: "/flows", labelKey: "flows", icon: Workflow },
 ];
 
 export const bottomNavItems: NavItem[] = [
@@ -257,15 +267,17 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               const showUnreadDot =
                 item.href === "/inbox" && totalUnread > 0 && !isActive;
 
-              // Unlike the inbox dot, the notifications count stays visible
-              // even while the page is active — it reflects unread state
-              // (cleared by marking notifications read), not "currently
-              // viewing this section".
+              // Notifications are read on the dashboard. Unlike the inbox
+              // dot, the count stays visible even while the page is active:
+              // it reflects unread state, not "currently viewing this".
               const showNotificationBadge =
-                item.href === "/notifications" && unreadNotifications > 0;
+                item.href === "/dashboard" && unreadNotifications > 0;
 
               return (
                 <li key={item.href}>
+                  {item.opens && (
+                    <p className="px-3 pt-4 pb-1.5 text-xs font-medium text-muted-foreground/80">{t(`groups.${item.opens}`)}</p>
+                  )}
                   <Link
                     href={item.href}
                     title={index < 10 ? `Alt+${(index + 1) % 10}` : undefined}

@@ -541,3 +541,90 @@ describe('what the settings screen is told about the qualification', () => {
     expect(JSON.stringify(view)).not.toContain('Tiene flota')
   })
 })
+
+describe('the pipeline a proposal brings', () => {
+  const STAGES = ['Falla', 'Datos del auto', 'Por cotizar', 'En taller', 'Entregado']
+  const SIGNALS = ['A', 'B', 'C'].map((label) => ({ label, points: 40 }))
+  const withStages = { ...PROFILE, signals: SIGNALS, stages: STAGES }
+  const start = (runs = [runRow('run-1', { profile: withStages })]) => {
+    const db = setup(OLD_SCRIPT, runs)
+    Object.assign(db.tables, { pipelines: [{ id: 'mine', account_id: ACCOUNT, name: 'Ventas' }], pipeline_stages: [] })
+    db.tables.ai_configs[0].agent_pipeline_id = 'mine'
+    return db
+  }
+  const config = (db: MemoryDb) => db.tables.ai_configs[0] as { agent_pipeline_id: string; agent_profile: { stageIds?: Record<string, string> } | null }
+  /** A stage with deals refuses to be deleted. */
+  const withDeals = (db: MemoryDb) => { db.failOn = (table, op) => table === 'pipeline_stages' && op === 'delete' }
+
+  it('creates it, points the agent at it and says which stages are the agent’s', async () => {
+    const db = start()
+    expect((await apply(db, 'run-1', { applyStages: true })).ok).toBe(true)
+    const made = db.tables.pipelines.find((p) => p.id !== 'mine')!
+    expect(made).toMatchObject({ account_id: ACCOUNT, user_id: USER, name: 'Taller Rápido' })
+    expect(config(db).agent_pipeline_id).toBe(made.id)
+    const stages = db.tables.pipeline_stages
+    expect(stages.slice(0, 5).map((s) => s.name)).toEqual(STAGES)
+    expect(config(db).agent_profile?.stageIds).toEqual({ nuevo: stages[0].id, tibio: stages[1].id, demo: stages[2].id })
+    expect(toRunView(run(db, 'run-1'))).toMatchObject({ appliedPipeline: true, stages: STAGES })
+  })
+
+  it('undo gives the agent its pipeline back and removes the empty one', async () => {
+    const db = start()
+    await apply(db, 'run-1', { applyStages: true })
+    expect((await undoRun(db.client, ACCOUNT, run(db, 'run-1'))).ok).toBe(true)
+    expect(config(db).agent_pipeline_id).toBe('mine')
+    expect(db.tables.pipelines.map((p) => p.id)).toEqual(['mine'])
+    expect(db.tables.pipeline_stages).toEqual([])
+  })
+
+  it('undo never deletes a pipeline that holds deals', async () => {
+    const db = start()
+    await apply(db, 'run-1', { applyStages: true })
+    withDeals(db)
+    expect((await undoRun(db.client, ACCOUNT, run(db, 'run-1'))).ok).toBe(true)
+    expect(config(db).agent_pipeline_id).toBe('mine')
+    expect(db.tables.pipelines).toHaveLength(2)
+  })
+
+  it('undo leaves a pipeline chosen by hand since then', async () => {
+    const db = start()
+    await apply(db, 'run-1', { applyStages: true })
+    config(db).agent_pipeline_id = 'other'
+    await undoRun(db.client, ACCOUNT, run(db, 'run-1'))
+    expect(config(db).agent_pipeline_id).toBe('other')
+  })
+
+  it('a second proposal takes over, and undoing it goes back to the first of all', async () => {
+    const db = start([runRow('run-1', { profile: withStages }), runRow('run-2', { profile: withStages })])
+    await apply(db, 'run-1', { applyStages: true })
+    await apply(db, 'run-2', { applyStages: true })
+    expect(db.tables.pipelines).toHaveLength(2)
+    expect(run(db, 'run-1').applied_pipeline_id).toBeNull()
+    await undoRun(db.client, ACCOUNT, run(db, 'run-2'))
+    expect(config(db).agent_pipeline_id).toBe('mine')
+    expect(db.tables.pipelines.map((p) => p.id)).toEqual(['mine'])
+  })
+
+  it('adding only documents later keeps the pipeline and its way back', async () => {
+    const db = start([runRow('run-1', { profile: withStages }), runRow('run-2', { profile: withStages })])
+    await apply(db, 'run-1', { applyStages: true })
+    const made = config(db).agent_pipeline_id
+    await apply(db, 'run-2', { applyScript: false, applyStages: true })
+    expect(config(db).agent_pipeline_id).toBe(made)
+    expect(run(db, 'run-2')).toMatchObject({ applied_pipeline_id: made, previous_pipeline_id: 'mine' })
+  })
+
+  it('leaves the pipeline alone when not asked, or when the stages cannot be saved', async () => {
+    const untouched = start()
+    await apply(untouched, 'run-1')
+    expect(config(untouched).agent_pipeline_id).toBe('mine')
+    expect(untouched.tables.pipelines).toHaveLength(1)
+
+    const failing = start()
+    failing.failOn = (table, op) => table === 'pipeline_stages' && op === 'insert'
+    expect(await apply(failing, 'run-1', { applyStages: true })).toEqual({ ok: false, reason: 'apply_failed' })
+    expect(script(failing)).toBe(OLD_SCRIPT)
+    expect(failing.tables.pipelines).toHaveLength(1)
+    expect(setupDocs(failing)).toEqual([])
+  })
+})

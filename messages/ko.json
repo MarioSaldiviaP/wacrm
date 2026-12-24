@@ -81,13 +81,20 @@
       "aiAgents": "24시간 영업 담당",
       "settings": "계정, 팀, 채널",
       "calls": "음성, 요약 및 합의",
-      "customers": "이미 구매한 고객"
+      "customers": "이미 구매한 고객",
+      "service": "고객별 처리할 일"
     },
     "calls": "통화",
     "demo": "데모 모드",
     "demoOn": "데모 모드 켜기: 예시 통화",
     "demoOff": "데모 모드 끄기",
-    "customers": "고객"
+    "customers": "고객",
+    "service": "서비스",
+    "groups": {
+      "sell": "판매",
+      "care": "고객 관리",
+      "tools": "도구"
+    }
   },
   "Header": {
     "control": "제어",
@@ -109,7 +116,8 @@
     "menuSettings": "설정",
     "menuSignOut": "로그아웃",
     "calls": "통화",
-    "customers": "고객"
+    "customers": "고객",
+    "service": "서비스"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"
@@ -397,7 +405,8 @@
         "totalPartial": "일부만 합산: {missing} 누락",
         "ai": "인공지능",
         "aiFoot": "추정치 · 응답 {calls}건"
-      }
+      },
+      "toDo": "처리할 일"
     }
   },
   "Inbox": {
@@ -1096,7 +1105,17 @@
       "lostThisMonthTooltip": "이번 달 1일 이후 실패로 표시된 딜입니다.",
       "howCalculated": "{label} 계산 방법",
       "funnel": "퍼널",
-      "funnelHint": "각 단계에 도달한 딜 수입니다. 실패한 딜은 제외됩니다."
+      "funnelHint": "각 단계에 도달한 딜 수입니다. 실패한 딜은 제외됩니다.",
+      "idle": "움직임 없음",
+      "idleTooltip": "7일 넘게 이동하거나 수정하지 않은 진행 중인 거래입니다."
+    },
+    "people": {
+      "summary": "{reached}명이 여기까지 도달 · {still}명이 아직 이 단계에 있음",
+      "board": "보드에서 보기",
+      "close": "닫기",
+      "failed": "불러오지 못했습니다.",
+      "retry": "다시 시도",
+      "nobody": "이 단계에 도달한 사람이 없습니다."
     }
   },
   "Broadcasts": {
@@ -1384,7 +1403,8 @@
         "duplicateError": "복제하지 못했습니다",
         "deleteError": "삭제하지 못했습니다"
       },
-      "loadFailed": "자동화를 불러오지 못했습니다"
+      "loadFailed": "자동화를 불러오지 못했습니다",
+      "flows": "플로우"
     },
     "edit": {
       "loading": "불러오는 중...",
@@ -2553,7 +2573,7 @@
         "humanPauseDesc": "팀원이 채팅에 글을 쓰면 에이전트는 이 시간 동안 해당 채팅에서 답하지 않습니다. 0이면 중지하지 않습니다.",
         "pipeline": "거래를 등록할 파이프라인",
         "pipelineAuto": "“WhatsApp 영업” 파이프라인 자동 생성",
-        "pipelineDesc": "에이전트가 잠재 고객마다 거래를 만들고 평가에 따라 단계를 올립니다. 단계는 이름으로 인식합니다: 신규, 관심, 데모.",
+        "pipelineDesc": "에이전트가 잠재 고객마다 거래를 만들고 평가에 따라 단계를 올립니다. Sophie와 만든 단계를 사용하며, 다른 파이프라인에서는 이름으로 인식합니다: 신규, 관심, 데모.",
         "timezone": "시간대",
         "timezoneDesc": "에이전트에게 오늘 날짜를 알려 주어 “내일 오후”가 올바른 날이 되도록 합니다. 예: America/Santiago.",
         "alertsToDesc": "에이전트가 팀에 알리거나, 데모 요청이 들어오거나, 잠재 고객이 자격을 충족할 때 알림을 받을 사람입니다. 어느 경우든 에이전트는 계속 응대합니다.",
@@ -2621,7 +2641,7 @@
     },
     "aiSetup": {
       "title": "자동 설정",
-      "description": "비즈니스 웹사이트를 입력하세요. 시스템이 사이트를 읽고 프로필, 에이전트 스크립트, 좋은 고객을 평가하는 기준, 지식 베이스를 제안합니다. 검토하고 적용하기 전에는 아무것도 바뀌지 않습니다.",
+      "description": "Sophie에게 판매 방식을 이야기하거나 웹사이트를 알려 주세요. 프로필, 에이전트 스크립트, 판매 단계, 지식 베이스를 만들어 드립니다. 검토하고 적용하기 전에는 아무것도 바뀌지 않습니다.",
       "urlLabel": "비즈니스 웹사이트",
       "urlPlaceholder": "www.yourbusiness.com",
       "extraToggle": "사이트에 없는 정보 추가",
@@ -2686,7 +2706,7 @@
       "undo": "되돌리기",
       "undoing": "되돌리는 중…",
       "undoConfirmTitle": "자동 설정을 되돌릴까요?",
-      "undoConfirmDesc": "에이전트가 이전 스크립트와 평가 기준으로 돌아가고 자동 설정이 추가한 문서가 삭제됩니다. 적용한 뒤 스크립트를 수정했다면 그 변경 사항은 사라집니다.",
+      "undoConfirmDesc": "에이전트가 이전 스크립트, 평가 기준, 파이프라인으로 돌아가고 설정에서 추가한 문서는 삭제됩니다. 새 파이프라인은 비어 있을 때만 삭제됩니다. 적용 후 스크립트를 수정했다면 그 변경 내용은 사라집니다.",
       "cancel": "취소",
       "showProposal": "제안 보기",
       "hideProposal": "제안 숨기기",
@@ -2727,7 +2747,31 @@
       "qualifyPoints": "{points}점",
       "qualifyStep": "다음 단계: {step}",
       "qualifyNone": "이 제안에는 자체 신호가 없습니다. 에이전트는 기본 평가 기준(기업 대상 판매, 데모로 마무리)을 계속 사용합니다.",
-      "appliedQualification": "자체 평가 기준"
+      "appliedQualification": "자체 평가 기준",
+      "modeTalk": "Sophie와 대화하기",
+      "modeSite": "내 웹사이트 읽기",
+      "applyStages": "이 단계로 파이프라인 만들기",
+      "applyStagesHint": "새 파이프라인을 만들고 에이전트가 이를 사용합니다. 기존 파이프라인은 그대로 유지됩니다.",
+      "appliedStages": "전용 파이프라인",
+      "sophie": {
+        "opening": "안녕하세요, AI 어시스턴트 Sophie입니다. 판매 방식에 맞춰 만들어 드릴게요. 무엇을 판매하시고, 누가 메시지를 보내나요?",
+        "conversation": "Sophie와의 대화",
+        "sophieSays": "Sophie:",
+        "youSay": "나:",
+        "thinking": "Sophie가 입력 중…",
+        "answerLabel": "답변",
+        "answerPlaceholder": "편하게 이야기해 주세요",
+        "send": "보내기",
+        "build": "내 도구 만들기",
+        "again": "처음부터 다시",
+        "failed": "보내지 못했습니다. 다시 시도해 주세요.",
+        "draftTitle": "만들어지는 내용",
+        "draftEmpty": "대화하면 여기에 표시됩니다.",
+        "questions": "에이전트가 물어볼 내용",
+        "stages": "판매 단계",
+        "rules": "말하거나 하지 않을 일",
+        "costNote": "내 AI 키를 사용합니다. 답변마다 요청 1회, 대화당 최대 8회이며 도구를 만들 때 2회가 추가됩니다."
+      }
     },
     "quickReplies": {
       "nameRequired": "빠른 답장의 이름을 입력하세요.",
@@ -2811,6 +2855,12 @@
       "note_voice_id": {
         "label": "음성 메시지 목소리",
         "hint": "채팅에 “텍스트를 음성으로 변환”을 추가합니다. 보내기 전에 들어 볼 수 있습니다."
+      },
+      "control": {
+        "title": "음성 컨트롤",
+        "description": "시스템과 대화하면 현황을 알려주고 화면을 엽니다. 읽고 보여주기만 합니다. 대화하는 동안 ElevenLabs가 분당 요금을 부과합니다.",
+        "create": "음성 컨트롤 켜기",
+        "on": "켜져 있습니다. 컨트롤 버튼으로 여세요."
       }
     }
   },
@@ -2916,7 +2966,10 @@
     "retry": "다시 시도",
     "emptyTitle": "아직 알림이 없습니다",
     "emptyDesc": "누군가 대화를 배정하면 여기에 알림이 표시됩니다.",
-    "unread": "읽지 않음"
+    "unread": "읽지 않음",
+    "panelTitle": "알림",
+    "panelHint": "읽지 않음 {count}개. 다음 단계를 요청한 사람이 먼저 표시됩니다.",
+    "seeAll": "모두 보기"
   },
   "Agents": {
     "title": "AI 에이전트",
@@ -3091,7 +3144,8 @@
     "NGN": "나이지리아 나이라",
     "SGD": "싱가포르 달러",
     "MXN": "멕시코 페소",
-    "COP": "콜롬비아 페소"
+    "COP": "콜롬비아 페소",
+    "CLP": "칠레 페소"
   },
   "TemplateStatus": {
     "DRAFT": "초안",
@@ -3562,7 +3616,8 @@
         "notApplied": "이 설정은 적용되어 있지 않습니다.",
         "undoFailed": "되돌리지 못했습니다. 다시 시도하세요.",
         "appliedCannotDelete": "먼저 적용된 설정을 되돌리세요.",
-        "deleteFailed": "삭제하지 못했습니다."
+        "deleteFailed": "삭제하지 못했습니다.",
+        "interviewInvalid": "대화를 읽을 수 없습니다. 다시 시작해 주세요."
       },
       "agentAlertPhoneInvalid": "알림 번호는 +와 국가 코드를 포함한 국제 형식이어야 합니다. 예: +82 10 1234 5678."
     },
@@ -3690,7 +3745,11 @@
       "callUncertain": "ElevenLabs가 제때 응답하지 않았습니다. 전화가 걸렸을 수 있으니 다시 시도하기 전에 확인하세요.",
       "authorizationAdmin": "관리자만 고객 승인을 기록할 수 있습니다.",
       "recordFailed": "기록을 저장하지 못했습니다.",
-      "callNotFound": "통화를 찾을 수 없습니다."
+      "callNotFound": "통화를 찾을 수 없습니다.",
+      "controlOff": "관리자가 설정 → 음성에서 음성 컨트롤을 켤 수 있습니다.",
+      "controlNeedsKey": "먼저 ElevenLabs 키를 저장하세요.",
+      "controlFailed": "ElevenLabs가 에이전트를 만들지 못했습니다. 다시 시도하세요.",
+      "controlName": "음성 컨트롤"
     },
     "demoAccess": {
       "invalid": "이름을 입력하고 기간을 선택하세요",
@@ -3804,6 +3863,7 @@
     "aiOn": "이 채팅에서는 AI가 응답합니다.",
     "aiPaused": "이 채팅에서는 AI가 일시정지되었습니다.",
     "whatWith": "{name}님에 대해 무엇을 할까요?",
+    "openFile": "고객 카드 보기",
     "openChat": "채팅 열기",
     "callThem": "통화 준비",
     "callCard": "통화 카드를 열었습니다. 거기서 확인하기 전에는 전화를 걸지 않습니다.",
@@ -3833,7 +3893,35 @@
     "setupAll": "모두 설정되었습니다. 무엇을 조정할까요?",
     "weekText": "최근 7일:\n받은 메시지: {received}\n응답: {answered}\n후속 연락: {followUp}\n통화: {call}\n진행된 거래: {deal}",
     "openPanel": "대시보드 열기",
-    "failed": "완료하지 못했습니다. 다시 시도하세요."
+    "failed": "완료하지 못했습니다. 다시 시도하세요.",
+    "talk": "대화하기",
+    "stop": "중지",
+    "skip": "다음으로 넘기기",
+    "grow": "전체 대화 보기",
+    "shrink": "마지막 문장만 보기",
+    "noMic": "대화하려면 마이크가 필요합니다. 우선 읽어 드리겠습니다.",
+    "voice": {
+      "reading": "현황을 보여드리는 중",
+      "connecting": "연결 중",
+      "listening": "듣는 중",
+      "speaking": "말하는 중"
+    },
+    "brief": {
+      "button": "브리핑",
+      "start": "전체 현황을 알려줘",
+      "panel": "현재 현황입니다. 지난 24시간 동안 고객 {talked}명과 대화했고, 관리 중인 고객은 {portfolio}명입니다.",
+      "waiting": "고객 {count}명이 답변을 기다립니다. 가장 오래 기다린 고객은 {name}이며, {since}에 메시지를 보냈습니다.",
+      "late": "지연된 약속이 {count}건 있습니다. 첫 번째는 {who}의 {title}입니다.",
+      "lapsed": "고객 {count}명이 평소 주기대로 구매하지 않고 있습니다.",
+      "lapsedValue": "되찾을 금액은 월 {value}입니다.",
+      "lapsedReason": "가장 많은 이유는 「{reason}」, {count}건입니다.",
+      "pipelines": "진행 중인 거래는 {count}건, 금액은 {value}입니다.",
+      "firstWaiting": "{name}에게 먼저 답변하는 것이 좋겠습니다. 다음은 무엇을 할까요?",
+      "firstLate": "{name} 건을 먼저 해결하는 것이 좋겠습니다. 다음은 무엇을 할까요?",
+      "firstLapsed": "구매를 멈춘 고객에게 먼저 연락하는 것이 좋겠습니다. 다음은 무엇을 할까요?",
+      "firstNone": "급한 일은 없습니다. 다음은 무엇을 할까요?"
+    },
+    "homeTeam": "안녕하세요{name}. 답변을 기다리는 고객은 {waiting}명입니다. 무엇부터 할까요?"
   },
   "CommandMenu": {
     "title": "검색 또는 이동",
@@ -3899,18 +3987,103 @@
       "all": "고객",
       "value": "판매 금액",
       "waiting": "답변 대기",
-      "quiet": "30일간 연락 없음"
+      "quiet": "30일간 연락 없음",
+      "monthly": "월 구매액",
+      "lapsed": "되찾을 고객"
     },
     "state": {
       "waiting": "답변 대기",
-      "quiet": "연락 없음"
+      "quiet": "연락 없음",
+      "lapsed": "구매 중단"
     },
     "moments": {
       "first": "첫 접촉",
       "message": "마지막 메시지",
       "call": "통화",
       "missed": "부재중 통화",
-      "customer": "고객 전환"
+      "customer": "고객 전환",
+      "bought": "마지막 구매",
+      "solved": "해결됨"
+    },
+    "more": "더 보기",
+    "seller": "담당자",
+    "allSellers": "모든 담당자",
+    "whyNot": "구매하지 않는 이유"
+  },
+  "Care": {
+    "title": "서비스",
+    "subtitle": "고객마다 처리할 일과 진행 상황입니다.",
+    "empty": "처리할 일이 없습니다",
+    "emptyHint": "주문, 방문, 불만, 배송 요청이 여기에 모입니다. 고객 파일에서 추가하거나 어시스턴트가 남깁니다.",
+    "late": "지연",
+    "onCustomer": "고객 확인 필요",
+    "byAgent": "어시스턴트가 등록",
+    "failed": "저장하지 못했습니다.",
+    "buying": "구매 패턴",
+    "edit": "수정",
+    "fill": "입력",
+    "seller": "담당자",
+    "zone": "지역",
+    "monthly": "월 구매액",
+    "last": "마지막 구매",
+    "rhythm": "마지막 구매 후 {days}일 · 보통 {every}일마다 구매",
+    "rhythmHint": "평소 주기의 1.5배가 지나면 되찾을 고객으로 표시됩니다",
+    "why": "구매하지 않는 이유",
+    "pending": "할 일",
+    "add": "추가",
+    "kind": "유형",
+    "what": "무엇을 해야 하나요?",
+    "due": "날짜",
+    "nothing": "이 고객에게 남은 일이 없습니다.",
+    "cancel": "취소",
+    "save": "저장",
+    "start": "시작",
+    "finish": "해결",
+    "none": "없음",
+    "today": "최근 24시간 고객 현황",
+    "goService": "서비스로 이동",
+    "fields": {
+      "seller": "담당자",
+      "zone": "지역",
+      "last_order_at": "마지막 구매",
+      "order_every_days": "구매 주기(일)",
+      "monthly_value": "월 구매액",
+      "no_buy_reason": "구매하지 않는 이유"
+    },
+    "kinds": {
+      "order": "주문",
+      "visit": "방문",
+      "claim": "불만",
+      "delivery": "배송",
+      "task": "작업"
+    },
+    "tiles": {
+      "order": "주문",
+      "visit": "방문",
+      "claim": "불만",
+      "delivery": "배송",
+      "late": "지연"
+    },
+    "status": {
+      "todo": "할 일",
+      "doing": "진행 중",
+      "done": "해결됨"
+    },
+    "day": {
+      "customers": "관리 고객",
+      "talked": "대화",
+      "orders": "주문",
+      "visits": "방문 요청",
+      "claims": "불만"
+    },
+    "sheet": {
+      "open": "고객 불러오기",
+      "hint": "전화, 회사, 담당자, 지역, 마지막 구매, 월 구매액, 이유가 있는 CSV",
+      "found": "고객 {count}명을 불러올 수 있습니다.",
+      "none": "국가 번호가 포함된 전화번호 열을 찾지 못했습니다.",
+      "skipped": "{count}개 행 제외: 국가 번호가 없습니다.",
+      "save": "불러오기",
+      "done": "고객 {count}명을 불러왔습니다."
     }
   }
 }

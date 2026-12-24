@@ -59,7 +59,8 @@ const SECURITY_HEADERS = [
       // server-side, so graph.facebook.com does not belong here.
       // The Facebook hosts are the SDK's own calls during Embedded
       // Signup; the code exchange itself is server-side.
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.facebook.com https://web.facebook.com https://graph.facebook.com",
+      // ElevenLabs: talking to the voice control, straight from the browser.
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.facebook.com https://web.facebook.com https://graph.facebook.com https://api.elevenlabs.io wss://api.elevenlabs.io",
       // Embedded Signup opens a popup, but the SDK also keeps a hidden
       // facebook.com frame for its login-status channel.
       "frame-src https://www.facebook.com https://web.facebook.com",

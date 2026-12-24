@@ -18,6 +18,7 @@ import { ingestDocument } from '../knowledge'
 import { profileToDocs } from './docs'
 import { salesProfileOf } from './qualification'
 import { SETUP_RUN_COLUMNS, type SetupRunRow } from './runs'
+import { createPipeline, dropPipeline, stagesOf } from './stages'
 import { SETUP_LIMITS } from './types'
 
 export type ApplyFailure =
@@ -36,6 +37,9 @@ export interface ApplyInput {
   script: string | null
   applyScript: boolean
   applyDocs: boolean
+  /** Create the proposed pipeline. Goes with the script: what ties its
+   *  stages to the agent is part of the qualification. */
+  applyStages?: boolean
 }
 
 export type ApplyOutcome =
@@ -84,7 +88,7 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
 
   const { data: config, error: configErr } = await db
     .from('ai_configs')
-    .select('id, system_prompt, agent_profile')
+    .select('id, system_prompt, agent_profile, agent_pipeline_id')
     .eq('account_id', accountId)
     .maybeSingle()
   if (configErr) throw configErr
@@ -127,6 +131,25 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
     }
   }
 
+  // Nor does a new pipeline change anything until the agent uses it.
+  const stages = applyScript && input.applyStages ? stagesOf(run.profile) : []
+  const pipeline = stages.length
+    ? await createPipeline(db, { accountId, userId }, run.profile?.name ?? '', stages)
+    : null
+  const discardNew = async () => {
+    await deleteDocs(db, accountId, newDocIds)
+    if (pipeline) await dropPipeline(db, accountId, pipeline.id)
+  }
+  if (stages.length && !pipeline) {
+    await discardNew()
+    return { ok: false, reason: 'apply_failed' }
+  }
+  // The pipeline somebody chose, as opposed to one an earlier run made.
+  const ownPipeline =
+    prior?.applied_pipeline_id && config?.agent_pipeline_id === prior.applied_pipeline_id
+      ? (prior.previous_pipeline_id ?? null)
+      : (config?.agent_pipeline_id ?? null)
+
   // 2. Record the baseline on the run BEFORE the script changes, so
   //    the old script and qualification are never held only in memory.
   const scriptOwned = applyScript || (prior?.applied_script ?? false)
@@ -145,13 +168,16 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
     .update({
       previous_script: baseline,
       previous_agent_profile: baselineProfile,
+      previous_pipeline_id: applyScript
+        ? (pipeline ? ownPipeline : null)
+        : (prior?.previous_pipeline_id ?? null),
       script: script || run.script,
     })
     .eq('account_id', accountId)
     .eq('id', run.id)
   if (stageErr) {
     console.error('[ai/setup] stage error:', stageErr)
-    await deleteDocs(db, accountId, newDocIds)
+    await discardNew()
     return { ok: false, reason: 'apply_failed' }
   }
 
@@ -161,11 +187,17 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
   if (applyScript && config) {
     const { error: scriptErr } = await db
       .from('ai_configs')
-      .update({ system_prompt: script, agent_profile: salesProfileOf(run.profile) })
+      .update({
+        system_prompt: script,
+        agent_profile: pipeline
+          ? { ...salesProfileOf(run.profile), stageIds: pipeline.stageIds }
+          : salesProfileOf(run.profile),
+        agent_pipeline_id: pipeline?.id ?? ownPipeline,
+      })
       .eq('account_id', accountId)
     if (scriptErr) {
       console.error('[ai/setup] script update error:', scriptErr)
-      await deleteDocs(db, accountId, newDocIds)
+      await discardNew()
       return { ok: false, reason: 'apply_failed' }
     }
   }
@@ -182,6 +214,8 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
         applied_script: false,
         previous_script: null,
         previous_agent_profile: null,
+        applied_pipeline_id: null,
+        previous_pipeline_id: null,
         applied_doc_ids: [],
         applied_at: null,
         applied_by: null,
@@ -189,6 +223,9 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
       .eq('account_id', accountId)
       .eq('id', prior.id)
     if (priorErr) console.error('[ai/setup] release prior run error:', priorErr)
+    if (applyScript && prior.applied_pipeline_id) {
+      await dropPipeline(db, accountId, prior.applied_pipeline_id)
+    }
   }
 
   // 5. Mark this run as the one in use.
@@ -197,6 +234,7 @@ export async function applyRun(input: ApplyInput): Promise<ApplyOutcome> {
     .update({
       status: 'applied',
       applied_script: scriptOwned,
+      applied_pipeline_id: applyScript ? (pipeline?.id ?? null) : (prior?.applied_pipeline_id ?? null),
       applied_doc_ids: docIds,
       applied_at: new Date().toISOString(),
       applied_by: userId,
@@ -240,6 +278,20 @@ export async function undoRun(
       return { ok: false }
     }
   }
+  if (run.applied_pipeline_id) {
+    // Only if the agent still uses it: a pipeline chosen by hand since
+    // then stays chosen.
+    const { error } = await db
+      .from('ai_configs')
+      .update({ agent_pipeline_id: run.previous_pipeline_id ?? null })
+      .eq('account_id', accountId)
+      .eq('agent_pipeline_id', run.applied_pipeline_id)
+    if (error) {
+      console.error('[ai/setup] restore pipeline error:', error)
+      return { ok: false }
+    }
+    await dropPipeline(db, accountId, run.applied_pipeline_id)
+  }
   await deleteDocs(db, accountId, run.applied_doc_ids ?? [])
 
   const { data, error } = await db
@@ -249,6 +301,8 @@ export async function undoRun(
       applied_script: false,
       previous_script: null,
       previous_agent_profile: null,
+      applied_pipeline_id: null,
+      previous_pipeline_id: null,
       applied_doc_ids: [],
       applied_at: null,
       applied_by: null,

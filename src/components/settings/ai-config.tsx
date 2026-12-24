@@ -167,6 +167,16 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
     }
   }, []);
 
+  // Pipelines populate the "file deals in" picker. Best-effort — with
+  // none loaded the picker just offers the automatic one.
+  const fetchPipelines = useCallback(async () => {
+    const { data } = await createClient()
+      .from('pipelines')
+      .select('id, name')
+      .order('created_at', { ascending: true });
+    setPipelines(data ?? []);
+  }, []);
+
   useEffect(() => {
     if (!accountId || loadedAccountIdRef.current === accountId) return;
     loadedAccountIdRef.current = accountId;
@@ -175,14 +185,8 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
     // older deployment without the endpoint the picker just shows the
     // queue option.
     void fetchAccountMembers().then(setMembers);
-    // Pipelines populate the "file deals in" picker. Best-effort — with
-    // none loaded the picker just offers the automatic one.
-    void createClient()
-      .from('pipelines')
-      .select('id, name')
-      .order('created_at', { ascending: true })
-      .then(({ data }) => setPipelines(data ?? []));
-  }, [accountId, fetchConfig]);
+    void fetchPipelines();
+  }, [accountId, fetchConfig, fetchPipelines]);
 
   // Swap the model default when the provider changes, unless the user
   // typed a custom model.
@@ -347,7 +351,8 @@ export function AiConfig({ onSaved }: AiConfigProps = {}) {
             accountId={accountId}
             configVersion={configVersion}
             onChanged={() => {
-              void fetchConfig(true);
+              // The list first: the picker shows the id of a pipeline it doesn't know.
+              void fetchPipelines().then(() => fetchConfig(true));
               setKbVersion((v) => v + 1);
             }}
           />

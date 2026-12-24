@@ -36,6 +36,7 @@ export async function GET() {
       outbound_enabled: c.outbound_enabled,
       transcribe_enabled: c.transcribe_enabled,
       note_voice_id: c.note_voice_id,
+      has_control_agent: !!c.control_agent_id,
     })
   } catch (err) {
     return toErrorResponse(err)
@@ -98,6 +99,8 @@ export async function POST(request: Request) {
         return bad(t(refused ? 'voice.keyRefused' : 'voice.unreachable'))
       }
       patch.api_key = encrypt(key)
+      // It lives in the workspace of the old key.
+      patch.control_agent_id = null
     }
 
     const next = { ...current, ...patch }

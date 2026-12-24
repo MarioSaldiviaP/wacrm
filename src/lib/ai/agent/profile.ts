@@ -25,6 +25,10 @@ export interface AgentSignal {
   points: number
 }
 
+/** Which stage of the account's own pipeline plays each of the agent's
+ *  three moments, when setup created it. */
+export type AgentStageIds = Record<'nuevo' | 'tibio' | 'demo', string>
+
 export interface AgentSalesProfile {
   /** The next commercial step as a short noun: "hora de evaluación". */
   stepLabel: string
@@ -32,6 +36,8 @@ export interface AgentSalesProfile {
   nextStep: string
   sellsTo: AgentSellsTo
   signals: AgentSignal[]
+  /** Absent = stages are recognised by their name. */
+  stageIds?: AgentStageIds
 }
 
 export const SALES_PROFILE_LIMITS = {
@@ -43,6 +49,14 @@ export const SALES_PROFILE_LIMITS = {
   /** No signal weighs less than this after rescaling. */
   minPoints: 5,
 } as const
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+function stageIdsOf(raw: unknown): AgentStageIds | null {
+  const { nuevo, tibio, demo } = (raw ?? {}) as Partial<Record<keyof AgentStageIds, unknown>>
+  const id = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
+  return id(nuevo) && id(tibio) && id(demo) ? { nuevo, tibio, demo } : null
+}
 
 function clean(value: unknown, max: number): string {
   if (typeof value !== 'string' && typeof value !== 'number') return ''
@@ -131,6 +145,7 @@ export function normalizeSalesProfile(raw: unknown): AgentSalesProfile | null {
   const sellsTo = (SELLS_TO_VALUES as readonly string[]).includes(String(o.sellsTo ?? o.vende_a))
     ? ((o.sellsTo ?? o.vende_a) as AgentSellsTo)
     : 'ambos'
+  const stageIds = stageIdsOf(o.stageIds)
 
   return {
     stepLabel,
@@ -139,5 +154,6 @@ export function normalizeSalesProfile(raw: unknown): AgentSalesProfile | null {
     // Keys are positional and regenerated here, so a stored profile can
     // never smuggle in a field name of its own.
     signals: labels.map((label, i) => ({ key: `senal_${i + 1}`, label, points: points[i] })),
+    ...(stageIds ? { stageIds } : {}),
   }
 }

@@ -212,6 +212,7 @@ describe('the texts the second brand needs', () => {
     'contacts',
     'pipelines',
     'customers',
+    'service',
     'broadcasts',
     'automations',
     'flows',

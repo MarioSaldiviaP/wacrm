@@ -47,6 +47,7 @@ export const CURRENCIES: CurrencyOption[] = [
   { code: "NGN", label: t("NGN"), symbol: "₦" },
   { code: "SGD", label: t("SGD"), symbol: "S$" },
   { code: "MXN", label: t("MXN"), symbol: "$" },
+  { code: "CLP", label: t("CLP"), symbol: "$" },
   { code: "COP", label: t("COP"), symbol: "$" },
 ];
 
@@ -70,7 +71,9 @@ export function formatCurrency(
   const code = (currency || DEFAULT_CURRENCY).trim();
   const amount = Number(value) || 0;
   try {
-    return new Intl.NumberFormat(APP_FORMAT_LOCALE, {
+    // Pesos are written the way Chile writes them, "$340.000", whatever the
+    // app's language: elsewhere the same amount reads "340.000 CLP".
+    return new Intl.NumberFormat(code === "CLP" ? "es-CL" : APP_FORMAT_LOCALE, {
       style: "currency",
       currency: code,
       minimumFractionDigits: 0,

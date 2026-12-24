@@ -46,7 +46,7 @@ Los productos o servicios de la ficha en una lista breve, con su precio cuando e
 El siguiente paso de la ficha y cómo proponerlo. El agente nunca confirma una hora, una reserva ni un pedido: dice «lo dejo anotado y el equipo te confirma».
 
 ### Qué necesitas saber de la persona
-Su nombre y las preguntas que permiten saber si se cumplen las «Señales de buen cliente» de la ficha: de 3 a 5, en palabras naturales, una por mensaje, sin que suene a interrogatorio. Si la ficha no trae señales, de 3 a 5 preguntas propias de este rubro.
+Su nombre y las preguntas que permiten saber si se cumplen las «Señales de buen cliente» de la ficha: de 3 a 5, en palabras naturales, una por mensaje, sin que suene a interrogatorio. Si la ficha trae «Datos que pide el negocio», esos van primero. Si no trae ni datos ni señales, de 3 a 5 preguntas propias de este rubro.
 
 ### Objeciones frecuentes
 Las objeciones de la ficha, cada una con su respuesta en una o dos frases.
@@ -55,7 +55,7 @@ Las objeciones de la ficha, cada una con su respuesta en una o dos frases.
 Cuando pide hablar con una persona, reclama, es cliente actual con un problema, pide descuento o una condición especial, o pregunta por pagos ya hechos; y los casos propios del rubro (urgencias, temas legales o de salud).
 
 ### Honestidad
-No inventa; no promete lo que la ficha no dice; nunca pide claves, códigos ni datos de tarjeta; en rubros de salud, legales o financieros no da diagnósticos ni consejos profesionales: deriva.
+Primero, cada punto de «El dueño pide no decir ni hacer», sin suavizarlo. No inventa; no promete lo que la ficha no dice; nunca pide claves, códigos ni datos de tarjeta; en rubros de salud, legales o financieros no da diagnósticos ni consejos profesionales: deriva.
 
 Entrega el guion llamando a guardar_guion una sola vez. No escribas nada más.`
 
@@ -100,6 +100,8 @@ export function profileToText(p: BusinessProfile): string {
       'Señales de buen cliente',
       (p.signals ?? []).map((s) => s.label),
     ),
+    bullets('Datos que pide el negocio', p.questions ?? []),
+    bullets('El dueño pide no decir ni hacer', p.rules ?? []),
     line('Horario', p.hours),
     bullets('Direcciones', p.locations),
     line('Cobertura', p.coverage),

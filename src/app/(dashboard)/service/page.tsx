@@ -1,0 +1,166 @@
+'use client'
+
+import { useSearchParams } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { ArrowRight, Clock, HeartHandshake } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { toast } from 'sonner'
+
+import { DueLine, KIND_ICON } from '@/components/clients/care-panel'
+import { ClientFiles } from '@/components/clients/client-files'
+import { EmptyState } from '@/components/dashboard/empty-state'
+import { Skeleton } from '@/components/dashboard/skeleton'
+import { StatTile } from '@/components/dashboard/stat-tile'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/hooks/use-auth'
+import { CARE_STATUS, isOverdue, moveItem, type CareItem, type CareKind } from '@/lib/clients/care'
+import { loadService, type ClientFile } from '@/lib/clients/file'
+import { morph } from '@/lib/morph'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
+
+const TILES = ['order', 'visit', 'claim', 'delivery'] as const
+type View = CareKind | 'late'
+
+export default function ServicePage() {
+  return (
+    <Suspense fallback={null}>
+      <AtAddress />
+    </Suspense>
+  )
+}
+
+/** Going to another view of this page starts it over. */
+const AtAddress = () => <Service key={useSearchParams().toString()} />
+
+/** What is owed to every customer, and how it is going. */
+function Service() {
+  const t = useTranslations('Care')
+  const tClients = useTranslations('Clients')
+  const params = useSearchParams()
+  const { canSendMessages: canWrite } = useAuth()
+  const [data, setData] = useState<(Awaited<ReturnType<typeof loadService>> & { now: number }) | null>(null)
+  const [failed, setFailed] = useState(false)
+  const asked = params.get('kind')
+  const [view, setView] = useState<View | null>(asked === 'late' ? 'late' : (TILES.find((k) => k === asked) ?? null))
+  const [openId, setOpenId] = useState<string | null>(params.get('open'))
+
+  // The list changes place in sight: a card travels to its next column.
+  const load = useCallback(
+    (moving = false) =>
+      loadService(createClient())
+        .then((d) => {
+          const put = () => {
+            setData({ ...d, now: Date.now() })
+            setFailed(false)
+          }
+          if (moving) morph(put)
+          else put()
+        })
+        .catch((err) => {
+          console.error('[service]', err)
+          setFailed(true)
+        }),
+    [],
+  )
+  useEffect(() => void load(), [load])
+
+  if (!data) {
+    return failed ? (
+      <div className="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
+        {tClients('loadFailed')}
+        <Button variant="outline" size="sm" onClick={() => void load()}>{tClients('retry')}</Button>
+      </div>
+    ) : (
+      <div className="space-y-6">
+        <Skeleton className="h-14 w-72" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
+        <div className="grid gap-3 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-64 rounded-xl" />)}</div>
+      </div>
+    )
+  }
+
+  const { files, stages, now } = data
+  const all = files.flatMap((file) => file.care_items.map((item) => ({ file, item })))
+  const open = all.filter(({ item }) => item.status !== 'done')
+  const late = open.filter(({ item }) => isOverdue(item, now))
+  const shown = all.filter(({ item }) => (!view ? true : view === 'late' ? isOverdue(item, now) : item.kind === view))
+  const pick = (next: View) => morph(() => setView(view === next ? null : next))
+
+  const move = async (item: CareItem) => {
+    try {
+      await moveItem(createClient(), item.id, item.status === 'todo' ? 'doing' : 'done')
+      await load(true)
+    } catch (err) {
+      console.error('[service]', err)
+      toast.error(t('failed'))
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
+      </div>
+      {all.length === 0 ? (
+        <EmptyState icon={HeartHandshake} title={t('empty')} hint={t('emptyHint')} />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {TILES.map((k, i) => (
+              <StatTile key={k} index={i} icon={KIND_ICON[k]} title={t(`tiles.${k}`)} value={open.filter(({ item }) => item.kind === k).length} warn={k === 'claim' && open.some(({ item }) => item.kind === 'claim')} pressed={view === k} onSelect={() => pick(k)} />
+            ))}
+            <StatTile index={4} icon={Clock} title={t('tiles.late')} value={late.length} warn={late.length > 0} pressed={view === 'late'} onSelect={() => pick('late')} />
+          </div>
+          <div className="grid items-start gap-3 lg:grid-cols-3">
+            {CARE_STATUS.map((status) => {
+              const column = shown
+                .filter(({ item }) => item.status === status)
+                .sort((a, b) => status === 'done'
+                  ? (b.item.done_at ?? '').localeCompare(a.item.done_at ?? '')
+                  : (a.item.due_at ?? '9').localeCompare(b.item.due_at ?? '9'))
+              return (
+                <section key={status} className="rounded-xl bg-muted/40 p-3">
+                  <h2 className="mb-3 flex items-center justify-between text-sm font-medium">{t(`status.${status}`)}<span className="text-muted-foreground tabular-nums">{column.length}</span></h2>
+                  <ul className="space-y-2">
+                    {column.map(({ file, item }) => <ItemCard key={item.id} file={file} item={item} now={now} onOpen={() => morph(() => setOpenId(file.id))} onMove={canWrite ? () => void move(item) : undefined} />)}
+                  </ul>
+                  {column.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t('none')}</p>}
+                </section>
+              )
+            })}
+          </div>
+        </>
+      )}
+      <ClientFiles files={files} stages={stages} now={now} openId={openId} setOpenId={setOpenId} onChanged={() => void load()} />
+    </div>
+  )
+}
+
+function ItemCard({ file, item, now, onOpen, onMove }: { file: ClientFile; item: CareItem; now: number; onOpen: () => void; onMove?: () => void }) {
+  const t = useTranslations('Care')
+  const Icon = KIND_ICON[item.kind]
+  return (
+    <li
+      style={{ viewTransitionName: `care-${item.id}` }}
+      className={cn('relative rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md', item.status === 'done' && 'opacity-70')}
+    >
+      <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-md text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
+        <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', item.kind === 'claim' && item.status !== 'done' ? 'bg-status-warning/14 text-status-warning' : 'bg-primary-soft text-primary')} title={t(`kinds.${item.kind}`)}>
+          <Icon className="size-4" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-foreground">{item.title}</span>
+          <span className="block truncate text-xs text-muted-foreground">{[file.company ?? file.name, file.customer_care?.seller].filter(Boolean).join(' · ')}</span>
+          <DueLine item={item} now={now} />
+        </span>
+      </button>
+      {onMove && item.status !== 'done' && (
+        <div className="mt-2 flex justify-end">
+          <Button size="sm" variant="outline" className="relative z-10" onClick={onMove}>{t(item.status === 'todo' ? 'start' : 'finish')}<ArrowRight /></Button>
+        </div>
+      )}
+    </li>
+  )
+}

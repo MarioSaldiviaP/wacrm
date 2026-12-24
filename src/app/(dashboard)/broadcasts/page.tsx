@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table';
 import Link from 'next/link';
 import { CheckCheck, Eye, MessageCircle, Plus, Radio, Users } from 'lucide-react';
+import { CampaignsCard } from '@/components/dashboard/campaigns-card';
 import { Skeleton } from '@/components/dashboard/skeleton';
 import { Bar, StatTile } from '@/components/dashboard/stat-tile';
 import { useCan } from '@/hooks/use-can';
@@ -325,6 +326,7 @@ export default function BroadcastsPage() {
             </TableBody>
           </Table>
         </div>
+        <CampaignsCard />
         </>
       )}
     </div>

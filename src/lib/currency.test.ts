@@ -7,6 +7,10 @@ import {
 } from "./currency";
 
 describe("formatCurrency", () => {
+  it("writes Chilean pesos the Chilean way", () => {
+    expect(formatCurrency(340_000, "CLP")).toBe("$340.000");
+  });
+
   it("formats whole amounts with no minor units", () => {
     // Use a non-breaking-space-tolerant check: Intl may insert NBSP.
     const out = formatCurrency(1234, "USD");

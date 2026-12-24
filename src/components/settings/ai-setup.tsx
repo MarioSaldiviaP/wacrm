@@ -46,6 +46,7 @@ import {
   type SetupRunView,
 } from '@/lib/ai/setup/types';
 import type { AgentSalesProfile } from '@/lib/ai/agent/profile';
+import { SetupList, SophieInterview } from './sophie-interview';
 
 type Blocker = 'not_configured' | 'not_anthropic' | 'key_unreadable' | null;
 type Step = 'read' | 'profile' | 'script';
@@ -97,6 +98,10 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
   const [scriptDraft, setScriptDraft] = useState('');
   const [applyScript, setApplyScript] = useState(true);
   const [applyDocs, setApplyDocs] = useState(true);
+  const [applyStages, setApplyStages] = useState(true);
+  const [mode, setMode] = useState<'talk' | 'site'>('talk');
+  // What the last run started from, so a retry reads the same thing.
+  const material = useRef({ url: '', text: '' });
   const [showProposal, setShowProposal] = useState(false);
   const [undoOpen, setUndoOpen] = useState(false);
   // Which run the script box was last filled from: a fresh proposal
@@ -159,13 +164,11 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
     setBusy(null);
   };
 
-  const start = async () => {
+  const start = async (from: { url: string; text: string }) => {
+    material.current = from;
     setStepError(null);
     setBusy('read');
-    const res = await call('/api/ai/setup', 'POST', {
-      url: url.trim(),
-      text: showExtra ? extra.trim() : '',
-    });
+    const res = await call('/api/ai/setup', 'POST', from);
     if (!res.run) {
       setStepError({ step: 'read', message: res.error || t('failed') });
       setBusy(null);
@@ -173,6 +176,7 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
     }
     setApplyScript(true);
     setApplyDocs(true);
+    setApplyStages(true);
     setShowProposal(false);
     adopt(res.run);
     await advance(res.run);
@@ -182,7 +186,7 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
     if (!stepError) return;
     const failed = stepError.step;
     setStepError(null);
-    if (failed === 'read' || !run) await start();
+    if (failed === 'read' || !run) await start(material.current);
     else await advance(run);
   };
 
@@ -193,6 +197,7 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
       script: scriptDraft,
       applyScript,
       applyDocs,
+      applyStages: applyScript && applyStages,
     });
     setBusy(null);
     if (!res.run) {
@@ -242,6 +247,9 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
   const showSteps = working || stepError !== null || interrupted;
   const canStart =
     !blocker && !busy && (url.trim().length > 0 || (showExtra && extra.trim().length > 0));
+
+  const startFromSite = () =>
+    void start({ url: url.trim(), text: showExtra ? extra.trim() : '' });
 
   const stepState = (step: Step): 'done' | 'active' | 'error' | 'pending' => {
     if (stepError?.step === step) return 'error';
@@ -296,7 +304,31 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
               </p>
             )}
 
-            <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {(['talk', 'site'] as const).map((m) => (
+                <Button
+                  key={m}
+                  size="sm"
+                  variant={mode === m ? 'secondary' : 'ghost'}
+                  aria-pressed={mode === m}
+                  onClick={() => setMode(m)}
+                >
+                  {t(m === 'talk' ? 'modeTalk' : 'modeSite')}
+                </Button>
+              ))}
+            </div>
+
+            {/* Hidden, not removed: looking at the other way in must not
+                lose the conversation. */}
+            <div className={cn('space-y-3', mode !== 'talk' && 'hidden')}>
+              <SophieInterview
+                disabled={busy !== null || blocker !== null}
+                onBuild={(text) => void start({ url: '', text })}
+              />
+              <p className="text-xs text-muted-foreground">{t('sophie.costNote')}</p>
+            </div>
+
+            <div className={cn('space-y-3', mode !== 'site' && 'hidden')}>
               <div className="space-y-2">
                 <Label htmlFor="ai-setup-url">{t('urlLabel')}</Label>
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -310,14 +342,14 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && canStart) void start();
+                      if (e.key === 'Enter' && canStart) startFromSite();
                     }}
                     placeholder={t('urlPlaceholder')}
                     disabled={busy !== null || blocker !== null}
                     maxLength={500}
                   />
                   <Button
-                    onClick={() => void start()}
+                    onClick={startFromSite}
                     disabled={!canStart}
                     className="shrink-0"
                   >
@@ -429,7 +461,7 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
                     size="sm"
                     className="mt-3"
                     onClick={() => void retry()}
-                    disabled={busy !== null || (stepError.step === 'read' && !canStart)}
+                    disabled={busy !== null}
                   >
                     <RotateCcw className="mr-2 h-3.5 w-3.5" /> {t('retryStep')}
                   </Button>
@@ -474,6 +506,11 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
                   {run.appliedScript && run.qualification && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-foreground">
                       <Check className="h-3 w-3 text-primary" /> {t('appliedQualification')}
+                    </span>
+                  )}
+                  {run.appliedPipeline && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-foreground">
+                      <Check className="h-3 w-3 text-primary" /> {t('appliedStages')}
                     </span>
                   )}
                   {run.appliedDocs > 0 && (
@@ -524,6 +561,19 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
                   <ProfileView profile={run.profile} />
 
                   <QualificationView qualification={run.qualification} />
+
+                  {[
+                    { title: t('sophie.stages'), items: run.stages, ordered: true },
+                    { title: t('sophie.questions'), items: run.profile.questions ?? [] },
+                    { title: t('sophie.rules'), items: run.profile.rules ?? [] },
+                  ].map(({ title, items, ordered }) =>
+                    items.length === 0 ? null : (
+                      <div key={title} className="rounded-md border border-border px-3 py-2.5">
+                        <p className="text-sm font-medium text-foreground">{title}</p>
+                        <SetupList items={items} ordered={ordered} />
+                      </div>
+                    ),
+                  )}
 
                   {run.profile.missing.length > 0 && (
                     <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
@@ -645,6 +695,22 @@ export function AiSetupCard({ accountId, configVersion, onChanged }: AiSetupCard
                           </span>
                         </span>
                       </label>
+                      {run.stages.length > 0 && (
+                        <label className="flex cursor-pointer items-start gap-2 text-sm text-foreground">
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={applyScript && applyStages}
+                            onCheckedChange={(v) => setApplyStages(v === true)}
+                            disabled={busy !== null || !applyScript}
+                          />
+                          <span>
+                            {t('applyStages')}
+                            <span className="block text-xs text-muted-foreground">
+                              {t('applyStagesHint')}
+                            </span>
+                          </span>
+                        </label>
+                      )}
                       {run.docs.length > 0 && (
                         <label className="flex cursor-pointer items-start gap-2 text-sm text-foreground">
                           <Checkbox

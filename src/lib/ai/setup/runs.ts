@@ -9,6 +9,7 @@ import type { ScanPage } from './crawl'
 import type { PageContacts } from './html'
 import { profileToDocs } from './docs'
 import { salesProfileOf } from './qualification'
+import { stagesOf } from './stages'
 import type {
   BusinessProfile,
   SetupRunStatus,
@@ -32,6 +33,9 @@ export interface SetupRunRow {
   previous_script: string | null
   /** `ai_configs.agent_profile` as it was before setup replaced it. */
   previous_agent_profile: unknown
+  /** The pipeline this run created, and the one the agent used before. */
+  applied_pipeline_id: string | null
+  previous_pipeline_id: string | null
   applied_doc_ids: string[] | null
   applied_at: string | null
   usage: SetupUsage | null
@@ -39,7 +43,7 @@ export interface SetupRunRow {
 }
 
 export const SETUP_RUN_COLUMNS =
-  'id, account_id, source_url, extra_text, status, site_title, pages, contacts, corpus, profile, script, applied_script, previous_script, previous_agent_profile, applied_doc_ids, applied_at, usage, created_at'
+  'id, account_id, source_url, extra_text, status, site_title, pages, contacts, corpus, profile, script, applied_script, previous_script, previous_agent_profile, applied_pipeline_id, previous_pipeline_id, applied_doc_ids, applied_at, usage, created_at'
 
 /** What the settings screen gets: everything but the raw corpus. */
 export function toRunView(row: SetupRunRow): SetupRunView {
@@ -55,7 +59,9 @@ export function toRunView(row: SetupRunRow): SetupRunView {
     script: row.script,
     docs: row.profile ? profileToDocs(row.profile) : [],
     qualification: salesProfileOf(row.profile),
+    stages: stagesOf(row.profile),
     appliedScript: row.applied_script,
+    appliedPipeline: Boolean(row.applied_pipeline_id),
     appliedDocs: row.applied_doc_ids?.length ?? 0,
     appliedAt: row.applied_at,
     createdAt: row.created_at,

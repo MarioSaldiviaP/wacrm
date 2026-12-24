@@ -1,17 +1,12 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useState, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import { useTranslations } from 'next-intl';
 import { Clock, ListTodo, Phone } from 'lucide-react';
 
 import { Sparkline } from '@/components/dashboard/sparkline';
 import { StatTile } from '@/components/dashboard/stat-tile';
-import { buttonVariants } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { OrbitRings } from '@/components/ui/orbit-rings';
-import { useVoiceConfig } from '@/hooks/use-voice-config';
-import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { callStats, callsPerDay, type CallFigures } from '@/lib/voice/stats';
 
@@ -48,38 +43,5 @@ export function CallFiguresGrid({
         <StatTile key={key} index={i + 1} flat={flat} {...tile} />
       ))}
     </div>
-  );
-}
-
-/** The dashboard's calls row. Hidden until the account has voice. */
-export function CallsStrip({ days }: { days: number }) {
-  const t = useTranslations('Calls');
-  const { config } = useVoiceConfig();
-  const [calls, setCalls] = useState<CallFigures[] | null>(null);
-
-  useEffect(() => {
-    if (!config?.configured) return;
-    // Same calendar days as the rest of the overview.
-    const since = new Date();
-    since.setHours(0, 0, 0, 0);
-    since.setDate(since.getDate() - (days - 1));
-    void createClient()
-      .from('voice_calls')
-      .select('status, answered, interest, next_step, outcome, duration_secs, cost_usd, started_at, accepts_whatsapp')
-      .gte('started_at', since.toISOString())
-      .then(({ data }) => setCalls(data as CallFigures[] | null));
-  }, [config?.configured, days]);
-
-  if (!calls) return null;
-  return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-medium">{t('title')}</h2>
-        <Link href="/calls" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-          {t('openAll')}
-        </Link>
-      </div>
-      <CallFiguresGrid calls={calls} days={days} flat />
-    </Card>
   );
 }

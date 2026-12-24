@@ -9,7 +9,7 @@ import { Briefcase, MessageSquare, MessageSquareCode, Radio, Search, UserPlus, Z
 import { digitIndex, likeTerm, matches } from '@/lib/command/match'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
-import { bottomNavItems, navItems } from './sidebar'
+import { bottomNavItems, innerNavItems, navItems } from './sidebar'
 
 // One place to search a client or go anywhere, without the mouse:
 // Ctrl+K or "/" opens it, Alt+number goes straight to a section.
@@ -160,12 +160,12 @@ function Palette({ close, onOpenControl }: { close: () => void; onOpenControl: (
     }
     const person = (group: Group) => (p: Person): Item => ({ ...p, id: `${group}-${p.id}`, group, icon: MessageSquare, run: go(p.href) })
     const fixed: Item[] = [
-      ...[...navItems, ...bottomNavItems].map((n, i): Item => ({
+      ...[...navItems, ...bottomNavItems, ...innerNavItems].map((n, i): Item => ({
         id: n.href,
         group: 'go',
         label: tNav(n.labelKey as string),
         icon: n.icon,
-        kbd: i < 10 ? `Alt ${(i + 1) % 10}` : undefined,
+        kbd: i < Math.min(navItems.length, 10) ? `Alt ${(i + 1) % 10}` : undefined,
         run: go(n.href),
       })),
       { id: 'control', group: 'go', label: t('control'), icon: MessageSquareCode, run: () => (close(), onOpenControl()) },

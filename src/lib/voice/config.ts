@@ -12,6 +12,7 @@ export interface VoiceConfigRow {
   outbound_enabled: boolean
   transcribe_enabled: boolean
   note_voice_id: string | null
+  control_agent_id: string | null
 }
 
 /** Needs the service-role client: no browser session can read this table. */

@@ -81,13 +81,20 @@
       "aiAgents": "Seu vendedor 24/7",
       "settings": "Conta, equipe e canal",
       "calls": "Voz e acordos",
-      "customers": "Quem já comprou"
+      "customers": "Quem já comprou",
+      "service": "O que você deve a cada"
     },
     "calls": "Ligações",
     "demo": "Modo demo",
     "demoOn": "Ativar o modo demo: chamadas de exemplo",
     "demoOff": "Sair do modo demo",
-    "customers": "Clientes"
+    "customers": "Clientes",
+    "service": "Atendimento",
+    "groups": {
+      "sell": "Vender",
+      "care": "Atender",
+      "tools": "Ferramentas"
+    }
   },
   "Header": {
     "control": "Controle",
@@ -109,7 +116,8 @@
     "menuSettings": "Configurações",
     "menuSignOut": "Sair",
     "calls": "Ligações",
-    "customers": "Clientes"
+    "customers": "Clientes",
+    "service": "Atendimento"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"
@@ -397,7 +405,8 @@
         "totalPartial": "Parcial: falta {missing}",
         "ai": "Inteligência artificial",
         "aiFoot": "Estimativa · {calls} respostas"
-      }
+      },
+      "toDo": "Para atender"
     }
   },
   "Inbox": {
@@ -1096,7 +1105,17 @@
       "lostThisMonthTooltip": "Negócios marcados como perdidos desde o primeiro dia do mês atual.",
       "howCalculated": "Como {label} é calculado",
       "funnel": "Funil",
-      "funnelHint": "Quantos negócios chegaram a cada etapa. Os perdidos não contam."
+      "funnelHint": "Quantos negócios chegaram a cada etapa. Os perdidos não contam.",
+      "idle": "Sem movimento",
+      "idleTooltip": "Negócios abertos que ninguém moveu nem editou há mais de 7 dias."
+    },
+    "people": {
+      "summary": "{reached, plural, =1 {1 pessoa chegou} other {# pessoas chegaram}} até aqui · {still, plural, =0 {nenhuma continua} =1 {1 continua} other {# continuam}} nesta etapa",
+      "board": "Ver no quadro",
+      "close": "Fechar",
+      "failed": "Não foi possível carregar.",
+      "retry": "Tentar de novo",
+      "nobody": "Ninguém chegou a esta etapa."
     }
   },
   "Broadcasts": {
@@ -1384,7 +1403,8 @@
         "duplicateError": "Falha ao duplicar",
         "deleteError": "Falha ao excluir"
       },
-      "loadFailed": "Falha ao carregar as automações"
+      "loadFailed": "Falha ao carregar as automações",
+      "flows": "Fluxos"
     },
     "edit": {
       "loading": "Carregando...",
@@ -2553,7 +2573,7 @@
         "humanPauseDesc": "Quando alguém da equipe escreve em uma conversa, o agente fica em silêncio ali durante esse tempo. 0 significa que ele nunca pausa.",
         "pipeline": "Registrar negócios em",
         "pipelineAuto": "Criar automaticamente o pipeline «Vendas WhatsApp»",
-        "pipelineDesc": "O agente abre um negócio por prospecto e o avança à medida que o qualifica. As etapas são reconhecidas pelo nome: Novo, Morno, Demo.",
+        "pipelineDesc": "O agente abre um negócio por prospecto e o avança à medida que o qualifica. Usa as etapas que você montou com a Sophie; em outro funil são reconhecidas pelo nome: Novo, Morno, Demo.",
         "timezone": "Fuso horário",
         "timezoneDesc": "Serve para dizer ao agente a data de hoje, para que «amanhã à tarde» seja o dia certo. Exemplo: America/Santiago.",
         "alertsToDesc": "Quem é notificado quando o agente avisa a equipe, pedem uma demo ou um prospecto se qualifica. O agente continua atendendo em todos os casos.",
@@ -2621,7 +2641,7 @@
     },
     "aiSetup": {
       "title": "Pré-configuração automática",
-      "description": "Digite o site do negócio. O sistema lê e propõe o perfil, o roteiro do agente, como qualificar um bom cliente e a base de conhecimento. Nada muda até você revisar e aplicar.",
+      "description": "Conte à Sophie como você vende, ou informe o site. O sistema monta o perfil, o roteiro do agente, as etapas da sua venda e a base de conhecimento. Nada muda até você revisar e aplicar.",
       "urlLabel": "Site do negócio",
       "urlPlaceholder": "www.seunegocio.com.br",
       "extraToggle": "Adicionar informações que não estão no site",
@@ -2686,7 +2706,7 @@
       "undo": "Desfazer",
       "undoing": "Desfazendo…",
       "undoConfirmTitle": "Desfazer a pré-configuração?",
-      "undoConfirmDesc": "O agente volta ao roteiro e à qualificação que tinha antes, e os documentos adicionados pela pré-configuração são removidos. Se você editou o roteiro depois de aplicar, essas mudanças se perdem.",
+      "undoConfirmDesc": "O agente volta ao roteiro, à qualificação e ao funil que tinha antes, e os documentos adicionados são removidos. O funil novo só é apagado se estiver vazio. Se você editou o roteiro depois de aplicar, essas mudanças se perdem.",
       "cancel": "Cancelar",
       "showProposal": "Ver a proposta",
       "hideProposal": "Ocultar a proposta",
@@ -2727,7 +2747,31 @@
       "qualifyPoints": "{points} pts",
       "qualifyStep": "Próximo passo: {step}",
       "qualifyNone": "Esta proposta não traz sinais próprios: o agente continua com a qualificação padrão (venda para empresas, fechamento em demo).",
-      "appliedQualification": "Qualificação própria"
+      "appliedQualification": "Qualificação própria",
+      "modeTalk": "Conversar com a Sophie",
+      "modeSite": "Ler meu site",
+      "applyStages": "Criar um funil com estas etapas",
+      "applyStagesHint": "Um novo é criado e o agente passa a usá-lo. O que você tem hoje não muda.",
+      "appliedStages": "Funil próprio",
+      "sophie": {
+        "opening": "Olá, sou a Sophie, uma assistente de IA. Vou montar isto de acordo com o jeito que você vende. Conte: o que você vende e quem escreve para você?",
+        "conversation": "Conversa com a Sophie",
+        "sophieSays": "Sophie:",
+        "youSay": "Você:",
+        "thinking": "A Sophie está escrevendo…",
+        "answerLabel": "Sua resposta",
+        "answerPlaceholder": "Conte com suas palavras",
+        "send": "Enviar",
+        "build": "Montar minha ferramenta",
+        "again": "Começar de novo",
+        "failed": "Não foi possível enviar. Tente de novo.",
+        "draftTitle": "O que está sendo montado",
+        "draftEmpty": "Aparece aqui conforme vocês conversam.",
+        "questions": "O que o agente vai perguntar",
+        "stages": "Etapas da sua venda",
+        "rules": "O que ele não dirá nem fará",
+        "costNote": "Usa sua chave de IA: cada resposta é uma consulta, até 8 por conversa, e montar a ferramenta soma mais duas."
+      }
     },
     "quickReplies": {
       "nameRequired": "Dê um nome à resposta rápida.",
@@ -2811,6 +2855,12 @@
       "note_voice_id": {
         "label": "Voz para notas de voz",
         "hint": "Adiciona “Converter texto em áudio” ao chat. Você ouve antes de enviar."
+      },
+      "control": {
+        "title": "Controle por voz",
+        "description": "Fale com o sistema: ele conta como vai o negócio e abre as telas. Só lê e mostra. Enquanto você conversa, a ElevenLabs cobra por minuto.",
+        "create": "Ativar controle por voz",
+        "on": "Ativado. Abra com o botão «Controle»."
       }
     }
   },
@@ -2916,7 +2966,10 @@
     "retry": "Tentar novamente",
     "emptyTitle": "Nenhuma notificação ainda",
     "emptyDesc": "Você verá um alerta aqui quando alguém atribuir uma conversa a você.",
-    "unread": "Não lidas"
+    "unread": "Não lidas",
+    "panelTitle": "Avisos",
+    "panelHint": "{count, plural, =1 {1 não lido} other {# não lidos}}. Primeiro quem pediu o próximo passo.",
+    "seeAll": "Ver todos"
   },
   "Agents": {
     "title": "Agentes de IA",
@@ -3091,7 +3144,8 @@
     "NGN": "Naira nigeriana",
     "SGD": "Dólar de Singapura",
     "MXN": "Peso mexicano",
-    "COP": "Peso colombiano"
+    "COP": "Peso colombiano",
+    "CLP": "Peso chileno"
   },
   "TemplateStatus": {
     "DRAFT": "Rascunho",
@@ -3562,7 +3616,8 @@
         "notApplied": "Esta pré-configuração não está aplicada.",
         "undoFailed": "Não foi possível desfazer. Tente de novo.",
         "appliedCannotDelete": "Primeiro desfaça a pré-configuração aplicada.",
-        "deleteFailed": "Não foi possível descartar."
+        "deleteFailed": "Não foi possível descartar.",
+        "interviewInvalid": "Não foi possível ler a conversa. Comece de novo."
       },
       "agentAlertPhoneInvalid": "O número para avisos deve estar em formato internacional, com + e código do país. Exemplo: +55 11 91234 5678."
     },
@@ -3690,7 +3745,11 @@
       "callUncertain": "A ElevenLabs não respondeu a tempo. A chamada pode ter saído: verifique antes de tentar de novo.",
       "authorizationAdmin": "Só um administrador pode registrar a autorização do cliente.",
       "recordFailed": "Não foi possível salvar o registro.",
-      "callNotFound": "Chamada não encontrada."
+      "callNotFound": "Chamada não encontrada.",
+      "controlOff": "Um administrador pode ativar o controle por voz em Configurações → Voz.",
+      "controlNeedsKey": "Primeiro salve a chave da ElevenLabs.",
+      "controlFailed": "A ElevenLabs não conseguiu criar o agente. Tente de novo.",
+      "controlName": "Controle por voz"
     },
     "demoAccess": {
       "invalid": "Digite um nome e escolha uma duração",
@@ -3804,6 +3863,7 @@
     "aiOn": "A IA responde neste chat.",
     "aiPaused": "A IA está em pausa neste chat.",
     "whatWith": "O que fazemos com {name}?",
+    "openFile": "Ver a ficha",
     "openChat": "Abrir o chat",
     "callThem": "Preparar uma chamada",
     "callCard": "Abri a ficha da chamada. Nada é discado até você confirmar ali.",
@@ -3833,7 +3893,35 @@
     "setupAll": "Tudo está configurado. O que você quer ajustar?",
     "weekText": "Nos últimos 7 dias:\nMensagens recebidas: {received}\nRespostas: {answered}\nAcompanhamentos: {followUp}\nChamadas: {call}\nNegócios com movimento: {deal}",
     "openPanel": "Abrir o Painel",
-    "failed": "Não foi possível concluir. Tente de novo."
+    "failed": "Não foi possível concluir. Tente de novo.",
+    "talk": "Falar",
+    "stop": "Parar",
+    "skip": "Passar para o próximo",
+    "grow": "Ver toda a conversa",
+    "shrink": "Deixar só a última frase",
+    "noMic": "Para conversar preciso do microfone. Enquanto isso, leio para você.",
+    "voice": {
+      "reading": "Mostrando como vai",
+      "connecting": "Conectando",
+      "listening": "Ouvindo",
+      "speaking": "Falando"
+    },
+    "brief": {
+      "button": "Briefing",
+      "start": "Me conte como vai tudo",
+      "panel": "Assim vai o negócio. Nas últimas 24 horas falamos com {talked, plural, =0 {ninguém} one {um cliente} other {# clientes}}{portfolio, plural, =0 {.} one {, e você tem um cliente na carteira.} other {, e você tem # clientes na carteira.}}",
+      "waiting": "{count, plural, one {Um cliente espera resposta: {name}, que escreveu {since}.} other {# clientes esperam resposta. Quem espera há mais tempo é {name}, que escreveu {since}.}}",
+      "late": "{count, plural, one {Há um compromisso atrasado: {title}, de {who}.} other {Há # compromissos atrasados. O primeiro: {title}, de {who}.}}",
+      "lapsed": "{count, plural, one {Um cliente deixou de comprar no seu ritmo.} other {# clientes deixaram de comprar no seu ritmo.}}",
+      "lapsedValue": "São {value} por mês a recuperar.",
+      "lapsedReason": "O motivo mais comum é «{reason}», em {count, plural, one {um caso} other {# casos}}.",
+      "pipelines": "{count, plural, one {Há um negócio aberto} other {Há # negócios abertos}} no valor de {value}.",
+      "firstWaiting": "Eu começaria respondendo a {name}. Com o que seguimos?",
+      "firstLate": "Eu começaria resolvendo o caso de {name}. Com o que seguimos?",
+      "firstLapsed": "Eu começaria escrevendo a quem deixou de comprar. Com o que seguimos?",
+      "firstNone": "Não há nada urgente. Com o que seguimos?"
+    },
+    "homeTeam": "Olá{name}. {waiting, plural, =0 {Ninguém espera resposta} one {Um cliente espera resposta} other {# clientes esperam resposta}}. Por onde começamos?"
   },
   "CommandMenu": {
     "title": "Buscar ou ir para",
@@ -3899,18 +3987,103 @@
       "all": "Clientes",
       "value": "Valor vendido",
       "waiting": "Esperam resposta",
-      "quiet": "30 dias sem contato"
+      "quiet": "30 dias sem contato",
+      "monthly": "Compra por mês",
+      "lapsed": "A recuperar"
     },
     "state": {
       "waiting": "Espera resposta",
-      "quiet": "Sem contato"
+      "quiet": "Sem contato",
+      "lapsed": "Parou de comprar"
     },
     "moments": {
       "first": "Primeiro contato",
       "message": "Última mensagem",
       "call": "Ligação",
       "missed": "Ligação não atendida",
-      "customer": "Virou cliente"
+      "customer": "Virou cliente",
+      "bought": "Última compra",
+      "solved": "Resolvido"
+    },
+    "more": "Ver mais",
+    "seller": "Vendedor",
+    "allSellers": "Todos os vendedores",
+    "whyNot": "Por que não compram"
+  },
+  "Care": {
+    "title": "Atendimento",
+    "subtitle": "O que você deve a cada cliente e como está.",
+    "empty": "Nada pendente",
+    "emptyHint": "Aqui chega o que cada cliente pede: pedidos, visitas, reclamações e entregas. Anote na ficha ou o assistente deixa.",
+    "late": "Atrasado",
+    "onCustomer": "Depende do cliente",
+    "byAgent": "Deixado pelo assistente",
+    "failed": "Não foi possível salvar.",
+    "buying": "Como compra",
+    "edit": "Editar",
+    "fill": "Completar",
+    "seller": "Vendedor",
+    "zone": "Zona",
+    "monthly": "Compra por mês",
+    "last": "Última compra",
+    "rhythm": "{days, plural, =0 {Comprou hoje} =1 {1 dia desde a última compra} other {# dias desde a última compra}} · costuma comprar a cada {every}",
+    "rhythmHint": "A recuperar quando passa uma vez e meia do ritmo normal",
+    "why": "Por que não compra",
+    "pending": "Pendências",
+    "add": "Adicionar",
+    "kind": "Tipo",
+    "what": "O que precisa ser feito?",
+    "due": "Data",
+    "nothing": "Nada pendente com este cliente.",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "start": "Começar",
+    "finish": "Resolver",
+    "none": "Nada aqui",
+    "today": "Sua carteira, últimas 24 horas",
+    "goService": "Ir para Atendimento",
+    "fields": {
+      "seller": "Vendedor",
+      "zone": "Zona",
+      "last_order_at": "Última compra",
+      "order_every_days": "Compra a cada (dias)",
+      "monthly_value": "Compra por mês",
+      "no_buy_reason": "Por que não compra"
+    },
+    "kinds": {
+      "order": "Pedido",
+      "visit": "Visita",
+      "claim": "Reclamação",
+      "delivery": "Entrega",
+      "task": "Tarefa"
+    },
+    "tiles": {
+      "order": "Pedidos",
+      "visit": "Visitas",
+      "claim": "Reclamações",
+      "delivery": "Entregas",
+      "late": "Atrasados"
+    },
+    "status": {
+      "todo": "A fazer",
+      "doing": "Em andamento",
+      "done": "Resolvido"
+    },
+    "day": {
+      "customers": "Clientes na carteira",
+      "talked": "Conversaram",
+      "orders": "Pedidos",
+      "visits": "Visitas pedidas",
+      "claims": "Reclamações"
+    },
+    "sheet": {
+      "open": "Carregar carteira",
+      "hint": "Planilha CSV com telefone, empresa, vendedor, zona, última compra, compra mensal e motivo",
+      "found": "{count, plural, =1 {1 cliente pronto} other {# clientes prontos}} para carregar.",
+      "none": "Não encontrei uma coluna de telefone com números completos, com código do país.",
+      "skipped": "{count, plural, =1 {1 linha fica} other {# linhas ficam}} de fora: o número não tem código do país.",
+      "save": "Carregar",
+      "done": "{count, plural, =1 {1 cliente carregado} other {# clientes carregados}}."
     }
   }
 }

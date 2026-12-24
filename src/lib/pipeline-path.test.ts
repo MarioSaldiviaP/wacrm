@@ -14,3 +14,8 @@ it('never counts cold or discarded deals as customers', () => {
 it('counts a won deal in every stage, wherever it sits', () => {
   expect(pathFunnel(stages, [at('Demo', 'won')]).map((s) => s.count)).toEqual([1, 1, 1, 1])
 })
+
+it('says who is behind each stage, those still in it first', () => {
+  const deals = [{ ...at('Demo'), contact_id: 'ana' }, { ...at('Tibio'), contact_id: 'leo' }, { ...at('Nuevo'), contact_id: 'eva' }, at('Tibio')]
+  expect(pathFunnel(stages, deals).map((s) => s.people)).toEqual([['eva', 'leo', 'ana'], ['leo', 'ana'], ['ana'], []])
+})

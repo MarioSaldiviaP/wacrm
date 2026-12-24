@@ -1,20 +1,19 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
-import { buttonVariants } from '@/components/ui/button'
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { ratio, type DashboardOverview } from '@/lib/dashboard/overview'
+import { browserTimeZone, loadOverview, ratio, type DashboardOverview } from '@/lib/dashboard/overview'
+import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
@@ -48,8 +47,16 @@ function HealthRow({ label, status, tone }: { label: ReactNode; status: string; 
   )
 }
 
-export function CampaignsCard({ data }: { data: DashboardOverview | null }) {
+/** How sending on its own is going: the latest broadcast and what runs by itself, over a month. */
+export function CampaignsCard() {
+  const [data, setData] = useState<DashboardOverview | null>(null)
+  useEffect(() => {
+    loadOverview(createClient(), 30, browserTimeZone())
+      .then(setData)
+      .catch((err) => console.error('[campaigns]', err))
+  }, [])
   const t = useTranslations('Dashboard.overview.campaigns')
+  const tRange = useTranslations('Dashboard.overview.header.range')
   const format = useFormatter()
   const formatDuration = useFormatDuration()
   const percent = (v: number | null) =>
@@ -63,12 +70,7 @@ export function CampaignsCard({ data }: { data: DashboardOverview | null }) {
     <Card className="h-full">
       <CardHeader>
         <CardTitle>{t('title')}</CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
-        <CardAction>
-          <Link href="/broadcasts" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            {t('link')}
-          </Link>
-        </CardAction>
+        <CardDescription>{tRange('30')}</CardDescription>
       </CardHeader>
       <CardContent>
         {!data || !c ? (

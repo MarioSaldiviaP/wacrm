@@ -1,12 +1,15 @@
 'use client'
 
-import { useCallback, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { useTranslations } from 'next-intl'
 
-import { ContactDetailView } from '@/components/contacts/contact-detail-view'
+import { Button } from '@/components/ui/button'
 import type { ClientFile, Stage } from '@/lib/clients/file'
 import { morph } from '@/lib/morph'
 import { ClientCard } from './client-card'
-import { ClientFileDialog } from './client-file'
+import { ClientFiles } from './client-files'
+
+const PAGE = 60
 
 /** People as cards; each one opens into its file. */
 export function ClientGrid({
@@ -15,48 +18,33 @@ export function ClientGrid({
   now,
   side,
   onChanged,
+  initialOpen = null,
 }: {
   files: ClientFile[]
   stages: Stage[]
   now: number
   side: (file: ClientFile) => ReactNode
   onChanged: () => void
+  initialOpen?: string | null
 }) {
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [editing, setEditing] = useState<string | null>(null)
-  const at = files.findIndex((f) => f.id === openId)
-
-  const step = useCallback(
-    (by: 1 | -1) => setOpenId((id) => {
-      const i = files.findIndex((f) => f.id === id)
-      return i < 0 ? id : files[(i + by + files.length) % files.length].id
-    }),
-    [files],
-  )
-
+  const t = useTranslations('Clients')
+  const [openId, setOpenId] = useState<string | null>(initialOpen)
+  const [pages, setPages] = useState(1)
   return (
     <>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {files.map((f, i) => (
+        {files.slice(0, pages * PAGE).map((f, i) => (
           <li key={f.id}>
             <ClientCard file={f} now={now} index={i} open={f.id === openId} onOpen={() => morph(() => setOpenId(f.id))} side={side(f)} />
           </li>
         ))}
       </ul>
-      {at >= 0 && (
-        <ClientFileDialog
-          file={files[at]}
-          stages={stages}
-          now={now}
-          onClose={() => morph(() => setOpenId(null))}
-          onStep={step}
-          onEdit={() => {
-            setEditing(openId)
-            setOpenId(null)
-          }}
-        />
+      {files.length > pages * PAGE && (
+        <div className="mt-4 text-center">
+          <Button variant="outline" onClick={() => setPages(pages + 1)}>{t('more')}</Button>
+        </div>
       )}
-      <ContactDetailView open={!!editing} onOpenChange={(open) => !open && setEditing(null)} contactId={editing} onUpdated={onChanged} />
+      <ClientFiles files={files} stages={stages} now={now} openId={openId} setOpenId={setOpenId} onChanged={onChanged} />
     </>
   )
 }

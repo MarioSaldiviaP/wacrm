@@ -5,7 +5,6 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { formatCurrency } from '@/lib/currency'
 import {
   compare,
-  ratio,
   seriesValues,
   type DashboardOverview,
 } from '@/lib/dashboard/overview'
@@ -26,8 +25,8 @@ export function KpiRow({
 
   if (!data) {
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, i) => (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, i) => (
           <KpiTileSkeleton key={i} />
         ))}
       </div>
@@ -36,12 +35,9 @@ export function KpiRow({
 
   const { kpis, replies, volume } = data
   const comparisonLabel = t(`vsPrevious.${data.days}`)
-  const readRate = ratio(kpis.broadcastRead, kpis.broadcastDelivered)
-  const readRatePrevious = ratio(kpis.broadcastReadPrevious, kpis.broadcastDeliveredPrevious)
-  const percent = (v: number) => format.number(v, { style: 'percent', maximumFractionDigits: 0 })
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <KpiTile
         href="/inbox"
         title={t('newConversations')}
@@ -61,15 +57,6 @@ export function KpiRow({
         footer={<TargetBar value={replies.medianHuman} target={data.replyTargetMinutes} />}
       />
       <KpiTile
-        href="/inbox?filter=closed"
-        title={t('resolved')}
-        info={t('resolvedInfo')}
-        value={format.number(kpis.resolved)}
-        change={compare(kpis.resolved, kpis.resolvedPrevious)}
-        comparisonLabel={comparisonLabel}
-        footer={<Sparkline values={seriesValues(volume.series, 'resolved')} />}
-      />
-      <KpiTile
         href="/customers"
         title={t('dealsWon')}
         info={t('dealsWonInfo')}
@@ -78,24 +65,6 @@ export function KpiRow({
         change={compare(kpis.dealsWon, kpis.dealsWonPrevious)}
         comparisonLabel={comparisonLabel}
         footer={<Sparkline values={seriesValues(volume.series, 'dealsWon')} />}
-      />
-      <KpiTile
-        href="/broadcasts"
-        title={t('readRate')}
-        info={t('readRateInfo')}
-        value={readRate == null ? t('none') : percent(readRate)}
-        change={compare(readRate, readRatePrevious)}
-        comparisonLabel={comparisonLabel}
-        footer={
-          <p className="pt-3 text-xs text-muted-foreground tabular-nums">
-            {kpis.broadcastDelivered
-              ? t('readOfDelivered', {
-                  read: format.number(kpis.broadcastRead),
-                  delivered: format.number(kpis.broadcastDelivered),
-                })
-              : t('noBroadcasts')}
-          </p>
-        }
       />
     </div>
   )

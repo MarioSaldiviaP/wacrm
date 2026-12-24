@@ -75,9 +75,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           <AccountAccessAlert />
           {children}
         </main>
+        {/* Below the page, not over it: what it tells is seen above. */}
+        <ControlChat key={accountId} open={controlOpen} onClose={() => setControlOpen(false)} />
       </div>
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} onOpenControl={openControl} />
-      <ControlChat key={accountId} open={controlOpen} onClose={() => setControlOpen(false)} />
     </div>
   );
 }

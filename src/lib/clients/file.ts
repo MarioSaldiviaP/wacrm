@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { isAsideStage } from '@/lib/pipeline-path'
+import { isLapsed, type Care, type CareItem } from './care'
 
 // A person's file: who they are, how far they got and what happened with
 // them. Built from what the account already stores.
@@ -51,6 +52,9 @@ export interface ClientFile {
   conversations: FileChat[]
   deals: FileDeal[]
   voice_calls: FileCall[]
+  /** How they buy. A person with this is a customer, pipeline or not. */
+  customer_care: Care | null
+  care_items: CareItem[]
 }
 
 const time = (iso: string | null | undefined) => (iso ? Date.parse(iso) : 0)
@@ -82,7 +86,7 @@ export const lastContact = (f: ClientFile) =>
   Math.max(time(latestChat(f)?.last_message_at), time(latestCall(f)?.started_at))
 
 export const QUIET_DAYS = 30
-export type ClientState = 'waiting' | 'quiet' | 'ok'
+export type ClientState = 'waiting' | 'lapsed' | 'quiet' | 'ok'
 
 /** What a person needs from us now. */
 export function clientState(f: ClientFile, now: number): ClientState {
@@ -90,15 +94,20 @@ export function clientState(f: ClientFile, now: number): ClientState {
     (c) => c.status !== 'closed' && c.last_inbound_at && time(c.last_reply_at) < time(c.last_inbound_at),
   )
   if (waits) return 'waiting'
+  if (isLapsed(f.customer_care, now)) return 'lapsed'
+  // Somebody who keeps buying is fine even if nobody writes.
+  if (f.customer_care?.last_order_at) return 'ok'
   return now - lastContact(f) > QUIET_DAYS * 86_400_000 ? 'quiet' : 'ok'
 }
 
+/** What a customer is worth: a usual month when it is known, what was sold otherwise. */
 export const customerValue = (f: ClientFile, stages: Stage[]) =>
+  f.customer_care?.monthly_value != null ? Number(f.customer_care.monthly_value) :
   f.deals.filter((d) => isCustomerDeal(d, stages)).reduce((sum, d) => sum + Number(d.value || 0), 0)
 
 export interface Moment {
   id: string
-  kind: 'first' | 'call' | 'missed' | 'customer' | 'message'
+  kind: 'first' | 'call' | 'missed' | 'customer' | 'message' | 'bought' | 'solved'
   at: string
   text?: string | null
   href?: string
@@ -119,8 +128,16 @@ export function story(f: ClientFile, stages: Stage[]): Moment[] {
       .filter((d) => isCustomerDeal(d, stages))
       .map((d): Moment => ({ id: d.id, kind: 'customer', at: d.closed_at ?? d.updated_at ?? d.created_at, text: d.title, href: `/pipelines?deal=${d.id}` })),
   ]
+  if (f.customer_care?.last_order_at) moments.push({ id: 'bought', kind: 'bought', at: `${f.customer_care.last_order_at}T00:00:00` })
+  for (const i of f.care_items) {
+    if (i.done_at) moments.push({ id: i.id, kind: 'solved', at: i.done_at, text: i.title, href: `/service?open=${f.id}` })
+  }
   // A chat can be loaded after the person arrived: the earliest date wins.
-  moments.push({ id: 'first', kind: 'first', at: newest([f, ...f.conversations], (x) => x.created_at).at(-1)!.created_at, href: chat && `/inbox?c=${chat.id}` })
+  const first = newest([f, ...f.conversations], (x) => x.created_at).at(-1)!.created_at
+  // Somebody loaded from a sheet was buying before we met them here.
+  if (!f.customer_care?.last_order_at || time(`${f.customer_care.last_order_at}T00:00:00`) >= time(first)) {
+    moments.push({ id: 'first', kind: 'first', at: first, href: chat && `/inbox?c=${chat.id}` })
+  }
   if (chat?.last_message_at) {
     moments.push({ id: `m-${chat.id}`, kind: 'message', at: chat.last_message_at, text: chat.last_message_text, href: `/inbox?c=${chat.id}` })
   }
@@ -130,11 +147,15 @@ export function story(f: ClientFile, stages: Stage[]): Moment[] {
 const COLUMNS = `id, name, phone, company, created_at,
   conversations(id, status, created_at, last_message_text, last_message_at, last_inbound_at, last_reply_at),
   deals(id, title, value, currency, status, stage_id, pipeline_id, created_at, updated_at, closed_at),
-  voice_calls(id, started_at, answered, summary, pain, agreement, next_step, interest)`
+  voice_calls(id, started_at, answered, summary, pain, agreement, next_step, interest),
+  customer_care(seller, zone, last_order_at, order_every_days, monthly_value, no_buy_reason),
+  care_items(id, kind, title, status, waits_on, source, due_at, created_at, done_at)`
 
 /** How many files one screen loads. */
-// ponytail: the newest 100; page it when an account outgrows that.
-export const FILES_MAX = 100
+// ponytail: read whole so the figures are right; add them up in the database past this.
+export const FILES_MAX = 1000
+/** Ids travel in the address, so they go in parts. */
+const PART = 100
 
 export async function loadStages(db: SupabaseClient): Promise<Stage[]> {
   const { data, error } = await db.from('pipeline_stages').select('id, name, position, pipeline_id')
@@ -146,9 +167,14 @@ export async function loadStages(db: SupabaseClient): Promise<Stage[]> {
 export async function loadFiles(db: SupabaseClient, ids: string[]): Promise<ClientFile[]> {
   const wanted = ids.slice(0, FILES_MAX)
   if (wanted.length === 0) return []
-  const { data, error } = await db.from('contacts').select(COLUMNS).in('id', wanted)
-  if (error) throw new Error(`files: ${error.message}`)
-  const byId = new Map((data as unknown as ClientFile[]).map((f) => [f.id, f]))
+  const parts = await Promise.all(
+    Array.from({ length: Math.ceil(wanted.length / PART) }, async (_, i) => {
+      const { data, error } = await db.from('contacts').select(COLUMNS).in('id', wanted.slice(i * PART, (i + 1) * PART))
+      if (error) throw new Error(`files: ${error.message}`)
+      return data as unknown as ClientFile[]
+    }),
+  )
+  const byId = new Map(parts.flat().map((f) => [f.id, f]))
   return wanted.flatMap((id) => byId.get(id) ?? [])
 }
 
@@ -166,8 +192,25 @@ export async function loadCustomers(db: SupabaseClient) {
   query = last.length
     ? query.or(`status.eq.won,stage_id.in.(${last.map((s) => s.id).join(',')})`)
     : query.eq('status', 'won')
-  const { data, error } = await query
-  if (error) throw new Error(`customers: ${error.message}`)
-  const ids = [...new Set((data ?? []).map((d) => d.contact_id as string))]
+  const [{ data, error }, care] = await Promise.all([
+    query,
+    db.from('customer_care').select('contact_id').order('updated_at', { ascending: false }).limit(FILES_MAX),
+  ])
+  if (error || care.error) throw new Error(`customers: ${(error ?? care.error)!.message}`)
+  const ids = [...new Set([...care.data!, ...data!].map((d) => d.contact_id as string))]
   return { stages, total: ids.length, files: await loadFiles(db, ids) }
+}
+
+/** Everybody with something owed to them, or solved this last month. */
+export async function loadService(db: SupabaseClient) {
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString()
+  const { data, error } = await db
+    .from('care_items')
+    .select('contact_id')
+    .or(`status.neq.done,done_at.gte.${since}`)
+    .order('created_at', { ascending: false })
+    .limit(1000)
+  if (error) throw new Error(`service: ${error.message}`)
+  const [stages, files] = await Promise.all([loadStages(db), loadFiles(db, [...new Set(data.map((d) => d.contact_id as string))])])
+  return { stages, files }
 }

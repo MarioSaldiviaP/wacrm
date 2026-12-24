@@ -312,6 +312,21 @@ describe('pasar_a_humano', () => {
     expect(f.of('ai_agent_actions', 'insert')).toHaveLength(1)
   })
 
+  it('leaves what a customer asked for on the service board, once', async () => {
+    const run = async (open: Rows, customer = true) => {
+      const f = fakeDb((op) =>
+        op.kind !== 'select' ? []
+        : op.table === 'customer_care' && customer ? [{ contact_id: 'contact-1' }]
+        : op.table === 'care_items' ? open
+        : [])
+      await createAgentExecutor(ctx(f.db))('pasar_a_humano', { motivo: 'Reclamo: llegó vencido' })
+      return f.of('care_items', 'insert').map((o) => o.payload)
+    }
+    expect(await run([])).toMatchObject([{ kind: 'claim', source: 'agent', contact_id: 'contact-1', account_id: 'acct-1' }])
+    expect(await run([{ id: 'i1' }])).toEqual([])
+    expect(await run([], false)).toEqual([])
+  })
+
   it('checks for an earlier alert before logging this one', async () => {
     const f = fakeDb(withPipeline(null))
     await createAgentExecutor(ctx(f.db))('pasar_a_humano', { motivo: 'x' })
@@ -566,6 +581,28 @@ describe('calificar', () => {
     expect(patch).not.toHaveProperty('stage_id')
     expect(patch.notes).toContain('Score 25/100')
     expect(f.of('notifications', 'insert')).toHaveLength(0)
+  })
+
+  it('follows the stages setup tied to it, whatever they are called', async () => {
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
+    const names = ['Falla', 'Datos del auto', 'Por cotizar', 'Demo agendada']
+    const profile = {
+      stepLabel: 'cotización', nextStep: 'Cotizar', sellsTo: 'personas' as const,
+      signals: [1, 2, 3].map((n) => ({ key: `senal_${n}`, label: `S${n}`, points: [40, 30, 30][n - 1] })),
+      stageIds: { nuevo: id(1), tibio: id(2), demo: id(3) },
+    }
+    const file = async (deal: Record<string, unknown> | null) => {
+      const rows = withPipeline(deal)
+      const f = fakeDb((op) => op.table === 'pipeline_stages' && op.kind === 'select'
+        ? names.map((name, i) => ({ id: id(i + 1), name, position: i })) : rows(op))
+      await createAgentExecutor({ ...ctx(f.db), profile })('calificar', { senal_1: true, senal_2: true, senal_3: true, resumen: 'x' })
+      return f
+    }
+    expect((await file(null)).of('deals', 'insert')[0].payload).toMatchObject({ stage_id: id(3) })
+    const deal = { id: 'deal-1', title: 'Ana', notes: null }
+    expect((await file({ ...deal, stage_id: id(1) })).of('deals', 'update')[0].payload).toMatchObject({ stage_id: id(3) })
+    // The team's own stage, even with a name the agent would know elsewhere.
+    expect((await file({ ...deal, stage_id: id(4) })).of('deals', 'update')[0].payload).not.toHaveProperty('stage_id')
   })
 
   it('leaves a deal alone in a stage a person put it in', async () => {

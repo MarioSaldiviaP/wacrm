@@ -15,6 +15,8 @@ export interface FunnelStage {
   /** Where the stage leads: a page, or something to do on this one. */
   href?: string
   onSelect?: () => void
+  /** What it leads to is open. */
+  selected?: boolean
 }
 
 const HIT = 'peer absolute inset-0 z-10 cursor-pointer rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset'
@@ -58,12 +60,13 @@ export function FunnelBands({ stages, flow }: { stages: FunnelStage[]; flow?: 'r
               className={cn(
                 'group/stage relative flex h-64 flex-col items-center justify-between overflow-hidden rounded-lg px-2 py-3 text-center transition-colors duration-200 hover:bg-muted',
                 i % 2 === 0 && 'bg-muted/50',
+                s.selected && 'bg-muted ring-2 ring-primary ring-inset',
               )}
             >
               {s.href ? (
                 <Link href={s.href} className={HIT} aria-label={`${s.label}: ${s.value}`} />
               ) : s.onSelect ? (
-                <button type="button" onClick={s.onSelect} className={HIT} aria-label={`${s.label}: ${s.value}`} />
+                <button type="button" onClick={s.onSelect} aria-pressed={s.selected} className={HIT} aria-label={`${s.label}: ${s.value}`} />
               ) : null}
               {(s.href || s.onSelect) && (
                 <ArrowUpRight aria-hidden className="absolute top-2 right-2 size-4 translate-y-1 text-foreground opacity-0 transition duration-200 group-hover/stage:translate-y-0 group-hover/stage:opacity-100 peer-focus-visible:opacity-100" />

@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { ArrowUpRight, Clock, MoonStar } from 'lucide-react'
+import { ArrowUpRight, Clock, MoonStar, TrendingDown } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
 import { initialsOf } from '@/components/dashboard/initials'
@@ -14,12 +14,12 @@ export function StateChip({ file, now }: { file: ClientFile; now: number }) {
   const t = useTranslations('Clients')
   const state = clientState(file, now)
   if (state === 'ok') return null
-  const Icon = state === 'waiting' ? Clock : MoonStar
+  const Icon = state === 'waiting' ? Clock : state === 'lapsed' ? TrendingDown : MoonStar
   return (
     <span
       className={cn(
         'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-        state === 'waiting' ? 'bg-status-warning/14 text-status-warning' : 'bg-muted text-muted-foreground',
+        state !== 'quiet' ? 'bg-status-warning/14 text-status-warning' : 'bg-muted text-muted-foreground',
       )}
     >
       <Icon className="size-3" aria-hidden />

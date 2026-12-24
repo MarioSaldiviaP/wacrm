@@ -8,8 +8,6 @@ import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
-import { loadActivity } from '@/lib/dashboard/queries'
-import type { ActivityItem } from '@/lib/dashboard/types'
 import {
   browserTimeZone,
   loadOverview,
@@ -20,19 +18,15 @@ import {
 } from '@/lib/dashboard/overview'
 import { derivePresence } from '@/lib/presence'
 
-import { CallsStrip } from '@/components/calls/calls-strip'
-import { ActivityFeed } from '@/components/dashboard/activity-feed'
 import { AttentionRow } from '@/components/dashboard/attention-row'
-import { CampaignsCard } from '@/components/dashboard/campaigns-card'
+import { CareStrip } from '@/components/dashboard/care-strip'
 import { EngineCard } from '@/components/dashboard/engine-card'
 import { KpiRow } from '@/components/dashboard/kpi-row'
-import { MessageVolumeCard } from '@/components/dashboard/message-volume-card'
 import { OverviewHeader } from '@/components/dashboard/overview-header'
-import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
-import { SpendCard } from '@/components/dashboard/spend-card'
 import { TeamCard } from '@/components/dashboard/team-card'
+import { NotificationFeed } from '@/components/notifications/notification-feed'
 
 const POLL_MS = 60_000
 const REALTIME_DEBOUNCE_MS = 2_000
@@ -54,8 +48,6 @@ function DashboardPageInner() {
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
-  const [activity, setActivity] = useState<ActivityItem[] | null>(null)
-  const [activityLoading, setActivityLoading] = useState(true)
   const [now, setNow] = useState(() => Date.now())
   const requestRef = useRef(0)
   const debounceRef = useRef<number | null>(null)
@@ -79,13 +71,6 @@ function DashboardPageInner() {
   useEffect(() => {
     refresh(range)
   }, [range, refresh])
-
-  useEffect(() => {
-    loadActivity(createClient(), 50)
-      .then(setActivity)
-      .catch((err) => console.error('[dashboard] activity failed:', err))
-      .finally(() => setActivityLoading(false))
-  }, [])
 
   useEffect(() => {
     const tick = window.setInterval(() => {
@@ -158,26 +143,19 @@ function DashboardPageInner() {
         <SetupChecklist setup={data.setup} />
       ) : (
         <>
-          <EngineCard range={range} />
-          <AttentionRow data={data} now={now} onlineCount={onlineCount} />
-          <KpiRow data={data} currency={defaultCurrency} />
-          <CallsStrip days={range} />
-          <SpendCard />
-
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-            <MessageVolumeCard data={data} />
-            <ReplyQueueCard data={data} now={now} />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            <PipelineCard data={data} currency={defaultCurrency} />
-            <TeamCard data={data} now={now} />
-            <div className="lg:col-span-2 2xl:col-span-1">
-              <CampaignsCard data={data} />
+          {/* What needs somebody now. */}
+          <section aria-label={t('toDo')} className="space-y-3">
+            <h2 className="text-base font-medium">{t('toDo')}</h2>
+            <AttentionRow data={data} onlineCount={onlineCount} />
+            <div className="grid gap-4 xl:grid-cols-2 xl:[&>:only-child]:col-span-2">
+              <NotificationFeed panel />
+              <ReplyQueueCard data={data} now={now} />
             </div>
-          </div>
-
-          <ActivityFeed items={activity} loading={activityLoading} />
+          </section>
+          <EngineCard range={range} />
+          <KpiRow data={data} currency={defaultCurrency} />
+          <CareStrip />
+          {(data?.replies.team.length ?? 0) > 1 && <TeamCard data={data} now={now} />}
         </>
       )}
     </div>

@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect } from 'react'
-import { Check, ChevronLeft, ChevronRight, Handshake, MessageSquare, PencilLine, Phone, PhoneMissed, Sparkles, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, ChevronLeft, ChevronRight, CircleCheck, Handshake, MessageSquare, PencilLine, Phone, PhoneMissed, ShoppingBasket, Sparkles, type LucideIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
 import { InterestMeter } from '@/components/calls/call-card'
@@ -14,6 +14,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { latestCall, latestChat, mainDeal, pathOf, story, type ClientFile, type Moment, type Stage } from '@/lib/clients/file'
 import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/lib/utils'
+import { CarePanel } from './care-panel'
 import { StateChip } from './client-card'
 
 const ICONS: Record<Moment['kind'], LucideIcon> = {
@@ -22,6 +23,8 @@ const ICONS: Record<Moment['kind'], LucideIcon> = {
   call: Phone,
   missed: PhoneMissed,
   customer: Handshake,
+  bought: ShoppingBasket,
+  solved: CircleCheck,
 }
 
 /** The stages, lit one after the other up to where the person is. */
@@ -64,6 +67,7 @@ export function ClientFileDialog({
   onClose,
   onStep,
   onEdit,
+  onChanged,
 }: {
   file: ClientFile
   stages: Stage[]
@@ -72,7 +76,10 @@ export function ClientFileDialog({
   /** To the person before (-1) or after (1). */
   onStep: (by: 1 | -1) => void
   onEdit: () => void
+  onChanged: () => void
 }) {
+  // While the control is open the file sits above it, and both can be used.
+  const [beside] = useState(() => !!document.querySelector('.control-dock.flex'))
   const t = useTranslations('Clients')
   const format = useFormatter()
   const { defaultCurrency } = useAuth()
@@ -83,6 +90,8 @@ export function ClientFileDialog({
   useEffect(() => {
     // While capturing: the dialog keeps the arrows to itself.
     const onKey = (e: KeyboardEvent) => {
+      // Inside a field the arrows belong to the text.
+      if ((e.target as HTMLElement).closest('input, select, textarea')) return
       if (e.key === 'ArrowRight') onStep(1)
       if (e.key === 'ArrowLeft') onStep(-1)
     }
@@ -91,10 +100,13 @@ export function ClientFileDialog({
   }, [onStep])
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && onClose()} modal={!beside} disablePointerDismissal={beside}>
       <DialogContent
         style={{ viewTransitionName: `client-${file.id}` }}
-        className="client-morph flex max-h-[calc(100dvh-2rem)] animate-none! flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className={cn(
+          'client-morph flex max-h-[calc(100dvh-2rem)] animate-none! flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
+          beside && 'client-beside top-3 max-h-[calc(54dvh-1.75rem)] translate-y-0 shadow-lg',
+        )}
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-5 pr-12">
           <Avatar className="size-14">
@@ -125,6 +137,8 @@ export function ClientFileDialog({
               {call.pain && <p className="mt-2 text-sm text-muted-foreground">«{call.pain}»</p>}
             </div>
           )}
+
+          <CarePanel file={file} now={now} onChanged={onChanged} />
 
           <section>
             <h3 className="mb-3 text-sm font-medium">{t('story')}</h3>

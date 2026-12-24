@@ -27,7 +27,7 @@ const FAILURE: Record<ApplyFailure, { status: number; message: () => string }> =
 
 /**
  * POST /api/ai/setup/[id]/apply  (admin+)
- * { script?, applyScript, applyDocs }
+ * { script?, applyScript, applyDocs, applyStages }
  *
  * Put a reviewed proposal to work: replace the agent's script with the
  * (possibly edited) one and/or add the proposed documents to the
@@ -55,6 +55,7 @@ export async function POST(request: Request, { params }: Params) {
       script: typeof body?.script === 'string' ? body.script : null,
       applyScript: body?.applyScript === true,
       applyDocs: body?.applyDocs === true,
+      applyStages: body?.applyStages === true,
     })
     if (!outcome.ok) {
       const failure = FAILURE[outcome.reason]

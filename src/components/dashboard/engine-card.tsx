@@ -155,35 +155,21 @@ export function EngineCard({ range }: { range: number }) {
         </div>
       )}
 
-      <div className="p-4">
-        <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-          <ListChecks className="size-4" aria-hidden />
-          <span>{t('parts', { ready, total: data.pieces.length })}</span>
-        </div>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-          {data.pieces.map((p) => {
+      {/* What is set up needs nobody: only what is missing shows. */}
+      {ready < data.pieces.length && (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-xs">
+          <span className="flex items-center gap-1.5 text-muted-foreground"><ListChecks className="size-4" aria-hidden />{t('toSet')}</span>
+          {data.pieces.filter((p) => !p.configured).map((p) => {
             const { icon: Icon, href } = PARTS[p.key]
             return (
-              <li key={p.key}>
-                <Link href={href} className={cn('flex h-full items-start gap-2 rounded-lg border p-3 hover:bg-muted', p.configured ? 'border-border' : 'border-dashed border-primary')}>
-                  <Icon className={cn('mt-0.5 size-4 shrink-0', p.configured ? 'text-primary' : 'text-muted-foreground')} aria-hidden />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">
-                      {t(`pieces.${p.key}`)}
-                      {p.configured && p.count ? <span className="font-normal text-muted-foreground"> · {p.count}</span> : null}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {!p.configured ? t('toSet')
-                        : p.setBy && p.setAt ? t('setBy', { name: p.setBy.split(' ')[0], when: ago(p.setAt) })
-                        : t('running')}
-                    </span>
-                  </span>
-                </Link>
-              </li>
+              <Link key={p.key} href={href} className="flex items-center gap-1.5 rounded-full border border-dashed border-primary px-2.5 py-1 font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+                {t(`pieces.${p.key}`)}
+              </Link>
             )
           })}
-        </ul>
-      </div>
+        </div>
+      )}
     </Card>
   )
 }

@@ -111,6 +111,23 @@ export async function startOutboundCall(
   return data.conversation_id
 }
 
+async function create(apiKey: string, path: string, body: unknown) {
+  const res = await request(apiKey, path, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body), timeoutMs: 30_000 })
+  return res.json()
+}
+
+export const createTool = async (apiKey: string, tool: unknown): Promise<string> =>
+  (await create(apiKey, '/convai/tools', { tool_config: tool })).id
+
+export const createAgent = async (apiKey: string, agent: unknown): Promise<string> =>
+  (await create(apiKey, '/convai/agents/create', agent)).agent_id
+
+/** The address one browser can use to talk to a private agent. Good for a few minutes. */
+export async function getSignedUrl(apiKey: string, agentId: string): Promise<string> {
+  const res = await request(apiKey, `/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`)
+  return ((await res.json()) as { signed_url: string }).signed_url
+}
+
 export function getCallAudio(apiKey: string, conversationId: string): Promise<Response> {
   return request(
     apiKey,

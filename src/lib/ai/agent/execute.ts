@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { kindOf } from '@/lib/clients/care'
 import { getT } from '@/lib/i18n/translate'
 import {
   actionDetail,
@@ -359,8 +360,13 @@ async function upsertDeal(
   const pipeline = await resolvePipeline(ctx)
   if (!pipeline) return { reachedDemo: false }
 
-  const stageFor = (key: AgentStageKey) =>
-    pipeline.stages.find((s) => stageKeyOf(s.name) === key) ?? null
+  // A pipeline setup built says which stages are the agent's; in it, a
+  // name that happens to look like one ("Interesados") means nothing.
+  const ids = ctx.profile?.stageIds
+  const mapped = ids && pipeline.stages.some((s) => Object.values(ids).includes(s.id)) ? ids : null
+  const keyOf = (s: StageRow): AgentStageKey | null =>
+    mapped ? (STAGE_ORDER.find((key) => mapped[key] === s.id) ?? null) : stageKeyOf(s.name)
+  const stageFor = (key: AgentStageKey) => pipeline.stages.find((s) => keyOf(s) === key) ?? null
   const target = stageFor(update.stage)
 
   const { data: deals } = await ctx.db
@@ -406,11 +412,11 @@ async function upsertDeal(
       console.error('[ai agent] deal insert failed:', error)
       return { reachedDemo: false }
     }
-    return { reachedDemo: stageKeyOf(stage.name) === 'demo' }
+    return { reachedDemo: keyOf(stage) === 'demo' }
   }
 
   const current = pipeline.stages.find((s) => s.id === deal.stage_id)
-  const currentKey = current ? stageKeyOf(current.name) : null
+  const currentKey = current ? keyOf(current) : null
   const patch: Record<string, unknown> = {}
   let reachedDemo = false
   const movesForward =
@@ -483,6 +489,35 @@ async function alreadyAlerted(ctx: AgentExecContext): Promise<boolean> {
     .gte('created_at', since)
     .limit(1)
   return (data ?? []).length > 0
+}
+
+/**
+ * A customer of the portfolio asked for something: it stays on the
+ * service board until somebody solves it. One open item of each kind, so
+ * insisting doesn't fill the board. Prospects have the pipeline instead.
+ */
+async function fileForService(ctx: AgentExecContext, reason: string) {
+  if (ctx.demoChat) return
+  const { data: customer } = await ctx.db
+    .from('customer_care')
+    .select('contact_id')
+    .eq('contact_id', ctx.contactId)
+    .eq('account_id', ctx.accountId)
+    .maybeSingle()
+  if (!customer) return
+  const kind = kindOf(reason)
+  const { data: open } = await ctx.db
+    .from('care_items')
+    .select('id')
+    .eq('contact_id', ctx.contactId)
+    .eq('kind', kind)
+    .in('status', ['todo', 'doing'])
+    .limit(1)
+  if (open?.length) return
+  const { error } = await ctx.db
+    .from('care_items')
+    .insert({ account_id: ctx.accountId, contact_id: ctx.contactId, kind, title: reason.slice(0, 200), source: 'agent' })
+  if (error) console.error('[ai agent] service item insert failed:', error)
 }
 
 async function optOut(ctx: AgentExecContext) {
@@ -604,6 +639,7 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
           .eq('id', ctx.conversationId)
           .eq('account_id', ctx.accountId)
         if (error) console.error('[ai agent] handoff note failed:', error)
+        if (reason) await fileForService(ctx, reason)
         if (repeated) return RESULT.teamAlreadyNotified
         const contact = await loadContact(ctx)
         await notifyTeam(

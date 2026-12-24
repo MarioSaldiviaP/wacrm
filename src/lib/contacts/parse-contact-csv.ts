@@ -126,7 +126,7 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
  * (pt-BR, es, most of Europe), and some exports use tabs. Pick the one the
  * header line uses most, outside quotes; "," when there is none.
  */
-function detectDelimiter(header: string): string {
+export function detectDelimiter(header: string): string {
   const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0 };
   let inQuotes = false;
   for (const char of header) {
@@ -139,7 +139,7 @@ function detectDelimiter(header: string): string {
 }
 
 /** Simple CSV line parse (handles quoted fields). */
-function parseCsvLine(line: string, delimiter = ','): string[] {
+export function parseCsvLine(line: string, delimiter = ','): string[] {
   const values: string[] = [];
   let current = '';
   let inQuotes = false;

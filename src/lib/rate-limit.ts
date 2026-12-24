@@ -215,6 +215,7 @@ export const RATE_LIMITS = {
    *  a real person. */
   voiceCall: { limit: 5, windowMs: 60_000 },
   voiceNote: { limit: 10, windowMs: 60_000 },
+  voiceControl: { limit: 6, windowMs: 60_000 },
 } as const;
 
 /** Test-only helper. Clears the in-memory state so unit tests don't

@@ -81,13 +81,20 @@
       "aiAgents": "Your 24/7 salesperson",
       "settings": "Account, team, channel",
       "calls": "Voice and agreements",
-      "customers": "Who already bought"
+      "customers": "Who already bought",
+      "service": "What you owe each one"
     },
     "calls": "Calls",
     "demo": "Demo mode",
     "demoOn": "Turn on demo mode: sample calls",
     "demoOff": "Leave demo mode",
-    "customers": "Customers"
+    "customers": "Customers",
+    "service": "Service",
+    "groups": {
+      "sell": "Sell",
+      "care": "Look after",
+      "tools": "Tools"
+    }
   },
   "Header": {
     "control": "Control",
@@ -109,7 +116,8 @@
     "menuSettings": "Settings",
     "menuSignOut": "Sign out",
     "calls": "Calls",
-    "customers": "Customers"
+    "customers": "Customers",
+    "service": "Service"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"
@@ -397,7 +405,8 @@
         "totalPartial": "Partial: missing {missing}",
         "ai": "Artificial intelligence",
         "aiFoot": "Estimate · {calls} replies"
-      }
+      },
+      "toDo": "Needs attention"
     }
   },
   "Inbox": {
@@ -1096,7 +1105,17 @@
       "lostThisMonthTooltip": "Deals marked as Lost since the first day of the current month.",
       "howCalculated": "How {label} is calculated",
       "funnel": "Funnel",
-      "funnelHint": "How many deals reached each stage. Lost deals are left out."
+      "funnelHint": "How many deals reached each stage. Lost deals are left out.",
+      "idle": "No movement",
+      "idleTooltip": "Open deals nobody has moved or edited in over 7 days."
+    },
+    "people": {
+      "summary": "{reached, plural, =1 {1 person} other {# people}} got this far · {still, plural, =0 {none are} =1 {1 is} other {# are}} still at this stage",
+      "board": "See on the board",
+      "close": "Close",
+      "failed": "Could not load.",
+      "retry": "Retry",
+      "nobody": "Nobody has reached this stage."
     }
   },
   "Broadcasts": {
@@ -1384,7 +1403,8 @@
         "duplicateError": "Failed to duplicate",
         "deleteError": "Failed to delete"
       },
-      "loadFailed": "Failed to load automations"
+      "loadFailed": "Failed to load automations",
+      "flows": "Flows"
     },
     "edit": {
       "loading": "Loading...",
@@ -2553,7 +2573,7 @@
         "humanPauseDesc": "When someone on the team writes in a chat, the agent stays quiet there for this long. 0 means it never pauses.",
         "pipeline": "File deals in",
         "pipelineAuto": "Create a “WhatsApp sales” pipeline automatically",
-        "pipelineDesc": "The agent opens a deal per prospect and moves it forward as it qualifies them. Stages are matched by name: New, Warm, Demo.",
+        "pipelineDesc": "The agent opens a deal per prospect and moves it forward as it qualifies them. It uses the stages you built with Sophie; in any other pipeline they are matched by name: New, Warm, Demo.",
         "timezone": "Time zone",
         "timezoneDesc": "Used to tell the agent today’s date, so “tomorrow afternoon” means the right day. Example: America/Santiago.",
         "alertsToDesc": "Who is notified when the agent alerts the team, a demo is requested or a prospect qualifies. The agent keeps answering either way.",
@@ -2621,7 +2641,7 @@
     },
     "aiSetup": {
       "title": "Automatic setup",
-      "description": "Enter the business website. The system reads it and proposes the profile, the agent's script, how to qualify a good customer and the knowledge base. Nothing changes until you review and apply it.",
+      "description": "Tell Sophie how you sell, or give her your website. The system builds the profile, the agent's script, the stages of your sale and the knowledge base. Nothing changes until you review and apply it.",
       "urlLabel": "Business website",
       "urlPlaceholder": "www.yourbusiness.com",
       "extraToggle": "Add information that is not on the site",
@@ -2686,7 +2706,7 @@
       "undo": "Undo",
       "undoing": "Undoing…",
       "undoConfirmTitle": "Undo the automatic setup?",
-      "undoConfirmDesc": "The agent goes back to the script and qualification it had before, and the documents added by setup are removed. Edits made to the script after applying are lost.",
+      "undoConfirmDesc": "The agent goes back to the script, qualification and pipeline it had before, and the documents setup added are removed. The new pipeline is deleted only if it is empty. If you edited the script after applying, those changes are lost.",
       "cancel": "Cancel",
       "showProposal": "Show the proposal",
       "hideProposal": "Hide the proposal",
@@ -2727,7 +2747,31 @@
       "qualifyPoints": "{points} pts",
       "qualifyStep": "Next step: {step}",
       "qualifyNone": "This proposal has no signals of its own: the agent keeps the standard qualification (selling to companies, closing on a demo).",
-      "appliedQualification": "Own qualification"
+      "appliedQualification": "Own qualification",
+      "modeTalk": "Talk to Sophie",
+      "modeSite": "Read my website",
+      "applyStages": "Create a pipeline with these stages",
+      "applyStagesHint": "A new one is created and the agent starts using it. The one you have today stays as it is.",
+      "appliedStages": "Own pipeline",
+      "sophie": {
+        "opening": "Hi, I'm Sophie, an AI assistant. I'll build this around how you sell. Tell me: what do you sell, and who writes to you?",
+        "conversation": "Conversation with Sophie",
+        "sophieSays": "Sophie:",
+        "youSay": "You:",
+        "thinking": "Sophie is typing…",
+        "answerLabel": "Your answer",
+        "answerPlaceholder": "Tell her in your own words",
+        "send": "Send",
+        "build": "Build my tool",
+        "again": "Start over",
+        "failed": "Could not send. Try again.",
+        "draftTitle": "Taking shape",
+        "draftEmpty": "It appears here as you talk.",
+        "questions": "What the agent will ask",
+        "stages": "Stages of your sale",
+        "rules": "What it won't say or do",
+        "costNote": "Uses your AI key: each answer is one request, up to 8 per conversation, plus two more to build the tool."
+      }
     },
     "quickReplies": {
       "nameRequired": "Give the quick reply a name.",
@@ -2811,6 +2855,12 @@
       "note_voice_id": {
         "label": "Voice for voice notes",
         "hint": "Adds “Turn text into audio” to the chat. You listen before sending."
+      },
+      "control": {
+        "title": "Voice control",
+        "description": "Talk to the system: it tells you how the business is going and opens the screens. It only reads and shows. ElevenLabs charges per minute while you talk.",
+        "create": "Turn on voice control",
+        "on": "On. Open it with the “Control” button."
       }
     }
   },
@@ -2916,7 +2966,10 @@
     "retry": "Retry",
     "emptyTitle": "No notifications yet",
     "emptyDesc": "You'll see an alert here when someone assigns you a conversation.",
-    "unread": "Unread"
+    "unread": "Unread",
+    "panelTitle": "Alerts",
+    "panelHint": "{count, plural, =1 {1 unread} other {# unread}}. Whoever asked for the next step comes first.",
+    "seeAll": "See all"
   },
   "Agents": {
     "title": "AI Agents",
@@ -3091,7 +3144,8 @@
     "NGN": "Nigerian Naira",
     "SGD": "Singapore Dollar",
     "MXN": "Mexican Peso",
-    "COP": "Colombian Peso"
+    "COP": "Colombian Peso",
+    "CLP": "Chilean Peso"
   },
   "TemplateStatus": {
     "DRAFT": "Draft",
@@ -3562,7 +3616,8 @@
         "notApplied": "This setup is not applied.",
         "undoFailed": "Could not undo. Try again.",
         "appliedCannotDelete": "Undo the applied setup first.",
-        "deleteFailed": "Could not discard."
+        "deleteFailed": "Could not discard.",
+        "interviewInvalid": "The conversation could not be read. Start over."
       },
       "agentAlertPhoneInvalid": "The alert number must be international, with + and the country code. Example: +1 415 555 0123."
     },
@@ -3690,7 +3745,11 @@
       "callUncertain": "ElevenLabs didn't answer in time. The call may have gone out: check before trying again.",
       "authorizationAdmin": "Only an admin can record the customer's authorization.",
       "recordFailed": "Couldn't save the record.",
-      "callNotFound": "Call not found."
+      "callNotFound": "Call not found.",
+      "controlOff": "An admin can turn on voice control in Settings → Voice.",
+      "controlNeedsKey": "Save the ElevenLabs key first.",
+      "controlFailed": "ElevenLabs could not create the agent. Try again.",
+      "controlName": "Voice control"
     },
     "demoAccess": {
       "invalid": "Enter a name and choose a duration",
@@ -3804,6 +3863,7 @@
     "aiOn": "The AI answers in this chat.",
     "aiPaused": "The AI is paused in this chat.",
     "whatWith": "What do we do with {name}?",
+    "openFile": "See their file",
     "openChat": "Open their chat",
     "callThem": "Prepare a call",
     "callCard": "I opened the call card. Nothing is dialed until you confirm it there.",
@@ -3833,7 +3893,35 @@
     "setupAll": "Everything is set up. What do you want to adjust?",
     "weekText": "In the last 7 days:\nMessages received: {received}\nAnswers: {answered}\nFollow-ups: {followUp}\nCalls: {call}\nDeals with activity: {deal}",
     "openPanel": "Open the dashboard",
-    "failed": "That did not work. Try again."
+    "failed": "That did not work. Try again.",
+    "talk": "Talk",
+    "stop": "Stop",
+    "skip": "Skip to the next one",
+    "grow": "See the whole conversation",
+    "shrink": "Keep only the last line",
+    "noMic": "I need the microphone to talk. Meanwhile, I will read it to you.",
+    "voice": {
+      "reading": "Showing you how it is going",
+      "connecting": "Connecting",
+      "listening": "Listening",
+      "speaking": "Speaking"
+    },
+    "brief": {
+      "button": "Briefing",
+      "start": "Tell me how everything is going",
+      "panel": "This is how the business is going. In the last 24 hours we talked with {talked, plural, =0 {nobody} one {one customer} other {# customers}}{portfolio, plural, =0 {.} one {, and you have one customer in your portfolio.} other {, and you have # customers in your portfolio.}}",
+      "waiting": "{count, plural, one {One customer is waiting for a reply: {name}, who wrote {since}.} other {# customers are waiting for a reply. The longest is {name}, who wrote {since}.}}",
+      "late": "{count, plural, one {One commitment is late: {title}, for {who}.} other {# commitments are late. The first: {title}, for {who}.}}",
+      "lapsed": "{count, plural, one {One customer stopped buying at their usual pace.} other {# customers stopped buying at their usual pace.}}",
+      "lapsedValue": "That is {value} a month to win back.",
+      "lapsedReason": "The most common reason is “{reason}”, in {count, plural, one {one case} other {# cases}}.",
+      "pipelines": "{count, plural, one {There is one open deal} other {There are # open deals}} worth {value}.",
+      "firstWaiting": "I would start by replying to {name}. What is next?",
+      "firstLate": "I would start by solving it for {name}. What is next?",
+      "firstLapsed": "I would start by writing to those who stopped buying. What is next?",
+      "firstNone": "Nothing is urgent. What is next?"
+    },
+    "homeTeam": "Hi{name}. {waiting, plural, =0 {Nobody is waiting for a reply} one {One customer is waiting for a reply} other {# customers are waiting for a reply}}. Where do we start?"
   },
   "CommandMenu": {
     "title": "Search or go to",
@@ -3899,18 +3987,103 @@
       "all": "Customers",
       "value": "Value sold",
       "waiting": "Waiting for a reply",
-      "quiet": "30 days without contact"
+      "quiet": "30 days without contact",
+      "monthly": "Bought per month",
+      "lapsed": "To win back"
     },
     "state": {
       "waiting": "Waiting for a reply",
-      "quiet": "No contact"
+      "quiet": "No contact",
+      "lapsed": "Stopped buying"
     },
     "moments": {
       "first": "First contact",
       "message": "Last message",
       "call": "Call",
       "missed": "Missed call",
-      "customer": "Became a customer"
+      "customer": "Became a customer",
+      "bought": "Last purchase",
+      "solved": "Solved"
+    },
+    "more": "Show more",
+    "seller": "Salesperson",
+    "allSellers": "All salespeople",
+    "whyNot": "Why they stopped buying"
+  },
+  "Care": {
+    "title": "Service",
+    "subtitle": "What you owe each customer and how it is going.",
+    "empty": "Nothing pending",
+    "emptyHint": "What each customer asks for lands here: orders, visits, claims and deliveries. Add it in their file, or the assistant leaves it.",
+    "late": "Late",
+    "onCustomer": "Up to the customer",
+    "byAgent": "Left by the assistant",
+    "failed": "Could not save.",
+    "buying": "How they buy",
+    "edit": "Edit",
+    "fill": "Fill in",
+    "seller": "Salesperson",
+    "zone": "Zone",
+    "monthly": "Bought per month",
+    "last": "Last purchase",
+    "rhythm": "{days, plural, =0 {Bought today} =1 {1 day since their last purchase} other {# days since their last purchase}} · usually buys every {every}",
+    "rhythmHint": "To win back once they are half a turn past their usual rhythm",
+    "why": "Why they stopped",
+    "pending": "Pending",
+    "add": "Add",
+    "kind": "Type",
+    "what": "What needs doing?",
+    "due": "Date",
+    "nothing": "Nothing pending with this customer.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "start": "Start",
+    "finish": "Solve",
+    "none": "Nothing here",
+    "today": "Your portfolio, last 24 hours",
+    "goService": "Go to Service",
+    "fields": {
+      "seller": "Salesperson",
+      "zone": "Zone",
+      "last_order_at": "Last purchase",
+      "order_every_days": "Buys every (days)",
+      "monthly_value": "Bought per month",
+      "no_buy_reason": "Why they stopped"
+    },
+    "kinds": {
+      "order": "Order",
+      "visit": "Visit",
+      "claim": "Claim",
+      "delivery": "Delivery",
+      "task": "Task"
+    },
+    "tiles": {
+      "order": "Orders",
+      "visit": "Visits",
+      "claim": "Claims",
+      "delivery": "Deliveries",
+      "late": "Late"
+    },
+    "status": {
+      "todo": "To do",
+      "doing": "In progress",
+      "done": "Solved"
+    },
+    "day": {
+      "customers": "Customers",
+      "talked": "Talked",
+      "orders": "Orders",
+      "visits": "Visits asked for",
+      "claims": "Claims"
+    },
+    "sheet": {
+      "open": "Load portfolio",
+      "hint": "CSV sheet with phone, company, seller, zone, last purchase, monthly value and reason",
+      "found": "{count, plural, =1 {1 customer} other {# customers}} ready to load.",
+      "none": "No phone column with full numbers, including the country code, was found.",
+      "skipped": "{count, plural, =1 {1 row is} other {# rows are}} left out: the number has no country code.",
+      "save": "Load",
+      "done": "{count, plural, =1 {1 customer} other {# customers}} loaded."
     }
   }
 }

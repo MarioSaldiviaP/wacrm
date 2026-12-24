@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect, useRef, useCallback } from "react";
+import { Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Pipeline, PipelineStage, Deal } from "@/types";
@@ -9,6 +9,8 @@ import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
 import { PipelineAnalytics, inView, type DealView } from "@/components/pipelines/pipeline-analytics";
+import { StagePeople } from "@/components/pipelines/stage-people";
+import { isAsideStage, pathFunnel } from "@/lib/pipeline-path";
 import { Skeleton } from "@/components/dashboard/skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,6 +66,7 @@ function Pipelines() {
   const asked = useRef({ stage: params.get("stage"), deal: params.get("deal") });
   const tAnalytics = useTranslations("Pipelines.analytics");
   const [view, setView] = useState<DealView | null>(null);
+  const [openStageId, setOpenStageId] = useState<string | null>(null);
   const [litStageId, setLitStageId] = useState<string | null>(null);
   const t = useTranslations("Pipelines.page");
   const tGate = useTranslations("GatedButton");
@@ -358,6 +361,23 @@ function Pipelines() {
     toast.success(t("toastPipelineCreated"));
   }
 
+  const openStage = useMemo(
+    () => pathFunnel(stages, deals).find((s) => s.id === openStageId),
+    [stages, deals, openStageId],
+  );
+  // The deal furthest along says where a person is, as in the funnel.
+  const stageOf = useMemo(() => {
+    const at = new Map<string, PipelineStage>();
+    for (const d of deals) {
+      const stage = stages.find((s) => s.id === d.stage_id);
+      if (!d.contact_id || !stage || d.status === "lost") continue;
+      const now = at.get(d.contact_id);
+      // Parked stages come last on the board, but they aren't further along.
+      if (!now || isAsideStage(now.name) || (!isAsideStage(stage.name) && now.position < stage.position)) at.set(d.contact_id, stage);
+    }
+    return at;
+  }, [stages, deals]);
+
   const selectedPipeline = pipelines.find((p) => p.id === selectedPipelineId);
 
   if (loading) {
@@ -486,11 +506,21 @@ function Pipelines() {
               setView(next === view ? null : next);
               document.getElementById("board")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }}
+            stageId={openStageId}
             onStage={(id) => {
               setView(null);
-              goToStage(id);
+              setOpenStageId(id === openStageId ? null : id);
             }}
           />
+          {openStage && (
+            <StagePeople
+              stage={openStage}
+              stageOf={stageOf}
+              onBoard={() => goToStage(openStage.id)}
+              onClose={() => setOpenStageId(null)}
+              onChanged={refreshDeals}
+            />
+          )}
           {view && (
             <Button variant="secondary" size="sm" onClick={() => setView(null)}>
               {t("showing", { what: tAnalytics(view) })}

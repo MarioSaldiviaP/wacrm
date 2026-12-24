@@ -34,6 +34,7 @@ const h = vi.hoisted(() => ({
   scanCalls: [] as string[],
   profile: null as unknown,
   script: null as unknown,
+  turn: null as unknown,
   modelCalls: [] as { step: string; args: Record<string, unknown> }[],
 }))
 
@@ -77,6 +78,15 @@ vi.mock('@/lib/ai/setup/profile', async (original) => ({
   }),
 }))
 
+vi.mock('@/lib/ai/setup/interview', async (original) => ({
+  ...(await original<typeof import('@/lib/ai/setup/interview')>()),
+  nextTurn: vi.fn(async (args: Record<string, unknown>) => {
+    h.modelCalls.push({ step: 'interview', args })
+    if (h.turn instanceof Error) throw h.turn
+    return h.turn
+  }),
+}))
+
 vi.mock('@/lib/ai/setup/script', async (original) => ({
   ...(await original<typeof import('@/lib/ai/setup/script')>()),
   generateScript: vi.fn(async (args: Record<string, unknown>) => {
@@ -87,6 +97,7 @@ vi.mock('@/lib/ai/setup/script', async (original) => ({
 }))
 
 import { GET as latest, POST as start } from './route'
+import { POST as interview } from './interview/route'
 import { DELETE as discard } from './[id]/route'
 import { POST as buildProfile } from './[id]/profile/route'
 import { POST as writeScript } from './[id]/script/route'
@@ -423,5 +434,32 @@ describe('apply, undo and discard', () => {
     expect((await undoRoute(req(), at(RUN))).status).toBe(404)
     expect((await discard(req(), at(RUN))).status).toBe(404)
     expect(h.db.log).toEqual([])
+  })
+})
+
+describe('POST /api/ai/setup/interview', () => {
+  const messages = [{ role: 'sophie', text: '¿Qué vendes?' }, { role: 'owner', text: 'Repuestos' }]
+  beforeEach(() => { h.turn = { message: '¿A quién?', draft: {}, ready: false } })
+
+  it('answers an admin with the account key and stores nothing', async () => {
+    const res = await interview(req({ messages }))
+    expect(h.requiredRole).toBe('admin')
+    expect(await res.json()).toMatchObject({ message: '¿A quién?' })
+    expect(h.modelCalls[0].args).toMatchObject({ apiKey: 'sk-test', messages })
+    expect(h.db.log).toEqual([])
+  })
+
+  it('never reaches the model without permission, a conversation or a key', async () => {
+    expect((await interview(req({ messages: [messages[1]] }))).status).toBe(400)
+    h.config = null
+    expect((await interview(req({ messages }))).status).toBe(400)
+    h.denied = true
+    expect((await interview(req({ messages }))).status).toBe(403)
+    expect(h.modelCalls).toEqual([])
+  })
+
+  it('says "try again" when the model was slow', async () => {
+    h.turn = new AiError('slow', { code: 'timeout', status: 504 })
+    expect((await interview(req({ messages }))).status).toBe(503)
   })
 })

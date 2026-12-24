@@ -16,6 +16,8 @@ export interface VoiceSettings {
   outbound_enabled?: boolean;
   transcribe_enabled?: boolean;
   note_voice_id?: string | null;
+  /** The team can talk to the system. */
+  has_control_agent?: boolean;
 }
 
 /** null until loaded, and if it could not be read: voice stays hidden. */

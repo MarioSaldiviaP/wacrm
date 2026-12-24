@@ -8,7 +8,7 @@ const deal = (stage_id: string, status = 'open', value = 10) => ({
   id: `d-${stage_id}-${status}`, title: 'Venta', value, currency: 'USD', status, stage_id, pipeline_id: 'p', created_at: ago(5), updated_at: ago(2), closed_at: null,
 })
 const file = (patch: Partial<ClientFile> = {}): ClientFile => ({
-  id: 'c', name: 'Ana', phone: null, company: null, created_at: ago(9), conversations: [], deals: [], voice_calls: [], ...patch,
+  id: 'c', name: 'Ana', phone: null, company: null, created_at: ago(9), conversations: [], deals: [], voice_calls: [], customer_care: null, care_items: [], ...patch,
 })
 const chat = (inbound: number, reply: number | null) => ({
   id: 'k', status: 'open', created_at: ago(9), last_message_text: 'Hola', last_message_at: ago(Math.min(inbound, reply ?? inbound)), last_inbound_at: ago(inbound), last_reply_at: reply == null ? null : ago(reply),
@@ -33,6 +33,16 @@ it('says what each person needs now', () => {
   expect(clientState(file({ conversations: [chat(1, null)] }), NOW)).toBe('waiting')
   expect(clientState(file({ conversations: [chat(3, 2)] }), NOW)).toBe('ok')
   expect(clientState(file({ conversations: [chat(50, 45)] }), NOW)).toBe('quiet')
+})
+
+it('follows how they buy when it is known', () => {
+  const care = (last: number) => ({ seller: null, zone: null, last_order_at: ago(last).slice(0, 10), order_every_days: 7, monthly_value: '500', no_buy_reason: null })
+  const old = [chat(50, 45)]
+  expect(clientState(file({ conversations: old, customer_care: care(3) }), NOW)).toBe('ok')
+  expect(clientState(file({ conversations: old, customer_care: care(20) }), NOW)).toBe('lapsed')
+  expect(story(file({ customer_care: care(20) }), stages).map((m) => m.kind)).toEqual(['bought'])
+  expect(story(file({ customer_care: care(3) }), stages).map((m) => m.kind)).toEqual(['bought', 'first'])
+  expect(customerValue(file({ customer_care: care(3), deals: [deal('Cliente', 'open', 30)] }), stages)).toBe(500)
 })
 
 it('tells the story newest first', () => {

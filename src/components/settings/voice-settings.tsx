@@ -65,10 +65,10 @@ export function VoiceSettings() {
       .catch(() => {});
   }, [hasKey, canEditSettings]);
 
-  async function save(patch: Record<string, string | boolean | null>) {
+  async function save(patch: Record<string, string | boolean | null>, path = '/api/voice/config') {
     setSaving(true);
     try {
-      const res = await fetch('/api/voice/config', {
+      const res = await fetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
@@ -227,6 +227,23 @@ export function VoiceSettings() {
           {picker('agent_id', options.agents)}
           {picker('phone_number_id', options.numbers)}
           {toggle('outbound_enabled')}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('control.title')}</CardTitle>
+          <CardDescription>{t('control.description')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {config?.has_control_agent ? (
+            <p className="text-sm">{t('control.on')}</p>
+          ) : (
+            <Button onClick={() => void save({}, '/api/voice/control')} disabled={disabled || !hasKey}>
+              {saving && <Loader2 className="size-4 animate-spin" />}
+              {t('control.create')}
+            </Button>
+          )}
         </CardContent>
       </Card>
 

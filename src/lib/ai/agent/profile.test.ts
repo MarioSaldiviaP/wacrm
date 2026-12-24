@@ -90,6 +90,13 @@ describe('normalizeSalesProfile', () => {
     expect(normalizeSalesProfile(STORED)).toEqual(STORED)
   })
 
+  it('keeps the stages setup tied to the agent only when all three are ids', () => {
+    const id = '00000000-0000-4000-8000-000000000001'
+    const stageIds = { nuevo: id, tibio: id, demo: id }
+    expect(normalizeSalesProfile({ ...STORED, stageIds: { ...stageIds, extra: 'x' } })?.stageIds).toEqual(stageIds)
+    expect(normalizeSalesProfile({ ...STORED, stageIds: { ...stageIds, demo: 'Demo' } })).not.toHaveProperty('stageIds')
+  })
+
   it('is stable: normalising its own result changes nothing', () => {
     const once = normalizeSalesProfile({
       paso_nombre: 'visita',

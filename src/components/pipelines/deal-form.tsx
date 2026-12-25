@@ -18,27 +18,18 @@ import type {
   PipelineStage,
   Profile,
 } from "@/types";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Check,
-  X,
-  Trash2,
-  MessageSquare,
-  DollarSign,
-  Loader2,
-} from "lucide-react";
+import { Check, X, Trash2, MessageSquare, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { cleanReason } from "@/lib/clients/care";
+import { cn } from "@/lib/utils";
+
+const field =
+  "h-9 w-full min-w-0 rounded-md border border-input bg-card px-2.5 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 interface DealFormProps {
   open: boolean;
@@ -52,6 +43,7 @@ interface DealFormProps {
   onSaved: () => void;
 }
 
+/** A deal's data, opened where the page puts it: never over what it is about. */
 export function DealForm({
   open,
   onOpenChange,
@@ -90,7 +82,12 @@ export function DealForm({
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Reset the form fields every time the sheet opens or its input
+  const top = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) top.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [open, deal?.id]);
+
+  // Reset the form fields every time the form opens or its input
   // props change. This is a legitimate prop-driven sync; the rule is
   // over-cautious here, hence the block-level disable.
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -124,7 +121,7 @@ export function DealForm({
   }, [open, deal, defaultStageId, stages, defaultCurrency]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // Load supporting data once the sheet is open
+  // Load supporting data once the form is open
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -283,285 +280,151 @@ export function DealForm({
     onSaved();
   }
 
+  if (!open) return null;
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="bg-popover border-border text-popover-foreground sm:max-w-lg w-full p-0"
+    <section ref={top} aria-label={deal ? t("editDeal") : t("newDeal")} className="rise scroll-my-6">
+      <form
+        className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4 [&_label]:text-xs [&_label]:text-muted-foreground"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSave();
+        }}
       >
-        <div className="flex h-full flex-col">
-          <SheetHeader className="border-b border-border/50 p-4">
-            <SheetTitle className="text-popover-foreground">
-              {deal ? t("editDeal") : t("newDeal")}
-            </SheetTitle>
-          </SheetHeader>
+        {!deal && <h2 className="text-lg font-medium sm:col-span-full">{t("newDeal")}</h2>}
+        <div className="grid content-start gap-1.5 lg:col-span-2">
+          <Label htmlFor="deal-title">{t("title")}</Label>
+          <Input id="deal-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("titlePlaceholder")} />
+        </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            <div className="grid gap-2">
-              <Label className="text-muted-foreground">{t("title")}</Label>
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={t("titlePlaceholder")}
-                className="border-border bg-muted text-foreground"
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label className="text-muted-foreground">{t("contact")}</Label>
-              <Input
-                value={contactSearch}
-                onChange={(e) => setContactSearch(e.target.value)}
-                placeholder={t("searchContacts")}
-                className="border-border bg-muted text-foreground"
-              />
-              <select
-                value={contactId}
-                onChange={(e) => {
-                  setContactId(e.target.value);
-                  setPickedContact(
-                    contactOptions.find((c) => c.id === e.target.value) ?? null,
-                  );
-                }}
-                className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-              >
-                <option value="">{t("selectContact")}</option>
-                {contactOptions.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name || c.phone}
-                  </option>
-                ))}
-              </select>
-
-              {linkedConversation && (
-                <Link
-                  href={`/inbox?c=${linkedConversation.id}`}
-                  className="mt-1 inline-flex items-center gap-1.5 self-start rounded-md bg-primary/10 px-2 py-1 text-xs text-primary hover:bg-primary/20"
-                >
-                  <MessageSquare className="h-3 w-3" />
-                  {t("linkToConversation")}
-                </Link>
-              )}
-            </div>
-
-            <div className="grid grid-cols-[1fr_110px] gap-3">
-              <div className="grid gap-2">
-                <Label className="text-muted-foreground">{t("value")}</Label>
-                <div className="relative">
-                  <DollarSign className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="number"
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                    placeholder="0"
-                    className="border-border bg-muted pl-7 text-foreground"
-                  />
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <Label className="text-muted-foreground">{t("currency")}</Label>
-                <select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary"
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid gap-2">
-              <Label className="text-muted-foreground">{t("expectedCloseDate")}</Label>
-              <Input
-                type="date"
-                value={expectedCloseDate}
-                onChange={(e) => setExpectedCloseDate(e.target.value)}
-                className="border-border bg-muted text-foreground"
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label className="text-muted-foreground">{t("stage")}</Label>
-              <select
-                value={stageId}
-                onChange={(e) => setStageId(e.target.value)}
-                className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary"
-              >
-                {stages.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label className="text-muted-foreground">{t("assignedTo")}</Label>
-              <select
-                value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
-                className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary"
-              >
-                <option value="">{t("unassigned")}</option>
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.full_name || p.email}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label className="text-muted-foreground">{t("notes")}</Label>
-              <Textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t("notesPlaceholder")}
-                className="min-h-[100px] border-border bg-muted text-foreground"
-              />
-            </div>
-
-            {deal && (
-              <div className="space-y-2 rounded-lg border border-border bg-muted/50 p-3">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  {t("status")}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    onClick={() => handleStatusChange("won")}
-                    disabled={!!statusAction || deal.status === "won"}
-                    className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                  >
-                    {statusAction === "won" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <Check className="mr-1 h-4 w-4" />
-                        {t("markAsWon")}
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setWhy(deal.lost_reason ?? "")}
-                    aria-expanded={why !== null}
-                    disabled={!!statusAction || deal.status === "lost"}
-                    className="flex-1"
-                  >
-                    {statusAction === "lost" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <X className="mr-1 h-4 w-4" />
-                        {t("markAsLost")}
-                      </>
-                    )}
-                  </Button>
-                </div>
-                {why !== null && (
-                  <form
-                    className="rise space-y-2 pt-1"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      handleStatusChange("lost", why);
-                    }}
-                  >
-                    <Label htmlFor="lost-reason">{t("whyLost")}</Label>
-                    <div className="flex flex-wrap gap-2">
-                      {[...new Set([...reasons.slice(0, 3), ...t("lostReasons").split(" · ")])].map((r) => (
-                        <Button key={r} type="button" variant="outline" size="sm" disabled={!!statusAction} onClick={() => handleStatusChange("lost", r)}>
-                          {r}
-                        </Button>
-                      ))}
-                    </div>
-                    <div className="flex gap-2">
-                      <Input
-                        id="lost-reason"
-                        autoFocus
-                        maxLength={60}
-                        value={why}
-                        onChange={(e) => setWhy(e.target.value)}
-                        placeholder={t("whyLostPlaceholder")}
-                      />
-                      <Button type="submit" disabled={!!statusAction || !why.trim()}>{t("whyLostSave")}</Button>
-                    </div>
-                  </form>
-                )}
-                {deal.status && deal.status !== "open" && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => handleStatusChange("open")}
-                    disabled={!!statusAction}
-                    className="w-full text-muted-foreground hover:text-foreground"
-                  >
-                    {t("reopenDeal")}
-                  </Button>
-                )}
-              </div>
+        <div className="grid content-start gap-1.5 lg:col-span-2">
+          <Label htmlFor="deal-contact">{t("contact")}</Label>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              value={contactSearch}
+              onChange={(e) => setContactSearch(e.target.value)}
+              // Enter looks for somebody; it doesn't save the deal.
+              onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+              placeholder={t("searchContacts")}
+              aria-label={t("searchContacts")}
+              className="min-w-32 flex-1"
+            />
+            <select
+              id="deal-contact"
+              value={contactId}
+              onChange={(e) => {
+                setContactId(e.target.value);
+                setPickedContact(contactOptions.find((c) => c.id === e.target.value) ?? null);
+              }}
+              className={cn(field, "min-w-32 flex-1")}
+            >
+              <option value="">{t("selectContact")}</option>
+              {contactOptions.map((c) => (
+                <option key={c.id} value={c.id}>{c.name || c.phone}</option>
+              ))}
+            </select>
+            {!deal && linkedConversation && (
+              <Link href={`/inbox?c=${linkedConversation.id}`} title={t("linkToConversation")} aria-label={t("linkToConversation")} className={buttonVariants({ variant: "outline", size: "icon" })}>
+                <MessageSquare />
+              </Link>
             )}
           </div>
+        </div>
 
-          <div className="border-t border-border/50 bg-popover/80 p-4">
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                className="flex-1 border-border bg-transparent text-muted-foreground hover:bg-muted"
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                onClick={handleSave}
-                disabled={saving || !title.trim() || !contactId || !stageId}
-                className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                {saving ? t("saving") : deal ? t("saveChanges") : t("createDeal")}
-              </Button>
-            </div>
-
-            {deal &&
-              (confirmDelete ? (
-                <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs">
-                  <span className="text-red-300">{t("deletePrompt")}</span>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      disabled={deleting}
-                      className="rounded px-2 py-1 text-muted-foreground hover:bg-muted"
-                    >
-                      {t("cancel")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDelete}
-                      disabled={deleting}
-                      className="rounded bg-red-600 px-2 py-1 font-medium text-white hover:bg-red-700 disabled:opacity-50"
-                    >
-                      {deleting ? t("deleting") : t("confirm")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  className="mt-3 flex w-full items-center justify-center gap-1 text-xs text-red-400 hover:text-red-300"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  {t("deleteDeal")}
-                </button>
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor="deal-value">{t("value")}</Label>
+          <div className="flex gap-2">
+            <Input id="deal-value" type="number" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" className="min-w-0 flex-1" />
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label={t("currency")} className={cn(field, "w-20 shrink-0")}>
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>{c.code}</option>
               ))}
+            </select>
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor="deal-close">{t("expectedCloseDate")}</Label>
+          <Input id="deal-close" type="date" value={expectedCloseDate} onChange={(e) => setExpectedCloseDate(e.target.value)} />
+        </div>
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor="deal-stage">{t("stage")}</Label>
+          <select id="deal-stage" value={stageId} onChange={(e) => setStageId(e.target.value)} className={field}>
+            {stages.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor="deal-assignee">{t("assignedTo")}</Label>
+          <select id="deal-assignee" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} className={field}>
+            <option value="">{t("unassigned")}</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>{p.full_name || p.email}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid content-start gap-1.5 sm:col-span-full">
+          <Label htmlFor="deal-notes">{t("notes")}</Label>
+          <Textarea id="deal-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("notesPlaceholder")} className="min-h-16" />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-full">
+          {deal &&
+            (confirmDelete ? (
+              <>
+                <span className="text-sm">{t("deletePrompt")}</span>
+                <Button type="button" variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirmDelete(false)}>{t("cancel")}</Button>
+                <Button type="button" variant="destructive" size="sm" disabled={deleting} onClick={handleDelete}>{deleting ? t("deleting") : t("confirm")}</Button>
+              </>
+            ) : (
+              <>
+                {deal.status === "open" || !deal.status ? (
+                  <>
+                    <Button type="button" variant="outline" disabled={!!statusAction} onClick={() => handleStatusChange("won")}>
+                      {statusAction === "won" ? <Loader2 className="animate-spin" /> : <Check />}
+                      {t("markAsWon")}
+                    </Button>
+                    <Button type="button" variant="outline" disabled={!!statusAction} aria-expanded={why !== null} onClick={() => setWhy(why === null ? (deal.lost_reason ?? "") : null)}>
+                      {statusAction === "lost" ? <Loader2 className="animate-spin" /> : <X />}
+                      {t("markAsLost")}
+                    </Button>
+                  </>
+                ) : (
+                  <Button type="button" variant="outline" disabled={!!statusAction} onClick={() => handleStatusChange("open")}>{t("reopenDeal")}</Button>
+                )}
+                <Button type="button" variant="ghost" size="icon" onClick={() => setConfirmDelete(true)} aria-label={t("deleteDeal")} title={t("deleteDeal")}>
+                  <Trash2 />
+                </Button>
+              </>
+            ))}
+          <span className="ml-auto flex gap-2">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
+            <Button type="submit" disabled={saving || !title.trim() || !contactId || !stageId}>
+              {saving ? t("saving") : deal ? t("saveChanges") : t("createDeal")}
+            </Button>
+          </span>
+        </div>
+      </form>
+
+      {deal && why !== null && (
+        <form
+          className="rise mt-3 flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleStatusChange("lost", why);
+          }}
+        >
+          <Label htmlFor="lost-reason" className="text-sm">{t("whyLost")}</Label>
+          {[...new Set([...reasons.slice(0, 3), ...t("lostReasons").split(" · ")])].map((r) => (
+            <Button key={r} type="button" variant="outline" size="sm" disabled={!!statusAction} onClick={() => handleStatusChange("lost", r)}>
+              {r}
+            </Button>
+          ))}
+          <Input id="lost-reason" autoFocus maxLength={60} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t("whyLostPlaceholder")} className="w-48" />
+          <Button type="submit" size="sm" variant="outline" disabled={!!statusAction || !why.trim()}>{t("whyLostSave")}</Button>
+        </form>
+      )}
+    </section>
   );
 }

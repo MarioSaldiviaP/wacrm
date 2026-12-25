@@ -26,6 +26,8 @@ interface Picture {
   since: number
   first: boolean
   lines: Line[]
+  /** The ones that are not in it any more: they step back until they are gone. */
+  leaving: Line[]
   /** When it was last drawn. */
   t: number
   /** How present the hand is, 0 to 1. */
@@ -122,7 +124,7 @@ export function ProcessStream({
   paused?: boolean
   className?: string
 }) {
-  const picture = useRef<Picture>({ people: null, stages: 0, w: 0, h: 0, left: 0, since: 0, first: true, lines: [], t: 0, near: 0, open: 0 })
+  const picture = useRef<Picture>({ people: null, stages: 0, w: 0, h: 0, left: 0, since: 0, first: true, lines: [], leaving: [], t: 0, near: 0, open: 0 })
   const hand = useRef({ x: 0, y: 0, on: false })
   const under = useRef<string | null>(null)
   const tip = useRef<HTMLDivElement>(null)
@@ -142,7 +144,12 @@ export function ProcessStream({
       if (down) ctx.transform(0, 1, 1, 0, 0, 0)
       const pic = picture.current
       if (pic.people !== people || pic.w !== w || pic.h !== h || pic.stages !== stages) {
-        const before = new Map(pic.w === w ? pic.lines.map((l) => [l.id, l]) : [])
+        const old = pic.w === w ? pic.lines : []
+        const before = new Map(old.map((l) => [l.id, l]))
+        // One that had opened folds back into the line it came out of.
+        const folded = new Map(old.map((l) => [l.was, l]))
+        const stay = new Set(people.flatMap((p) => [p.id, p.was]))
+        pic.leaving = old.filter((l) => !stay.has(l.id))
         const over = leadRef?.current?.getBoundingClientRect()
         const left = over?.width ?? 0
         const gates = [...(leadRef?.current?.querySelectorAll('[data-gate]') ?? [])].map((row) => {
@@ -150,7 +157,7 @@ export function ProcessStream({
           return top + height / 2 - over!.top
         })
         pic.lines = processStrands(people, stages, w, h, over && { width: left, gates }).map((s) => {
-          const was = before.get(s.id)
+          const was = before.get(s.id) ?? before.get(s.was ?? '') ?? folded.get(s.id)
           return { ...s, from: was?.base.slice() ?? null, base: s.path.slice(), now: s.path.slice(), glow: was?.glow ?? 0 }
         })
         pic.first = pic.people === null || (pic.first && t < 0.5)
@@ -197,6 +204,15 @@ export function ProcessStream({
         const target = !front(l) ? rest / 5 : one ? 1 : on && (looked || !l.out) ? 0.85 : rest + 0.4 * touch
         l.glow += (target - l.glow) * soon
       })
+
+      pic.leaving = pic.leaving.filter((l) => (l.glow *= 1 - soon) > 0.02)
+      for (const l of pic.leaving) {
+        ctx.strokeStyle = l.moving ? light : ink.muted
+        ctx.lineWidth = 1.25
+        ctx.globalAlpha = l.glow
+        trace(ctx, l.now)
+        ctx.stroke()
+      }
 
       const ordered = [...lines].sort((a, b) => Number(front(a)) - Number(front(b)) || Number(a.moving) - Number(b.moving))
       ctx.lineJoin = 'round'
@@ -311,7 +327,7 @@ export function ProcessStream({
       }
     >
       <MotionCanvas draw={draw} paused={paused} />
-      {who && (
+      {who?.name && (
         // Where it stands is the drawing's to say.
         <div
           ref={tip}

@@ -294,7 +294,7 @@ function AutomationCard({
     ? tTriggers(`${automation.trigger_type}.label`)
     : automation.trigger_type
   return (
-    <li style={{ animationDelay: `${index * 50}ms` }} className="rise overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+    <li data-slot="card" style={{ animationDelay: `${index * 50}ms` }} className="rise overflow-hidden bg-card">
       <div className="flex items-center gap-4 p-4">
         <button
           type="button"

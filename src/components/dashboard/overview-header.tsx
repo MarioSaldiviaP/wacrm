@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Briefcase, Plus, Radio, UserPlus, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
+import { Title } from '@/components/layout/title'
 import { buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -94,7 +95,7 @@ function Headline({ data }: { data: DashboardOverview }) {
   if (needsSetup(data.setup)) {
     return (
       <>
-        <h1 className="hero-title">{t('hero.setup')}</h1>
+        <Title>{t('hero.setup')}</Title>
         <p className="mt-2 text-sm text-(--ink-2)">{t('contextSetup')}</p>
       </>
     )
@@ -103,7 +104,7 @@ function Headline({ data }: { data: DashboardOverview }) {
   const word = t('hero.words').split('|')[waiting - 2] ?? String(waiting)
   return (
     <>
-      <h1 className="hero-title">{t('hero.waiting', { count: waiting, word })}</h1>
+      <Title>{t('hero.waiting', { count: waiting, word })}</Title>
       <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-(--ink-2) tabular-nums">
         <WhatsAppHealthChip className={FACT} />
         {failed > 0 && (

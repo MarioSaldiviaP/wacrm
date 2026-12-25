@@ -65,7 +65,7 @@ export function StageHead({
         {mark ? (
           <span className="text-2xl leading-none font-light tracking-tight tabular-nums">{mark}</span>
         ) : (
-          <span className={cn('leading-none font-light tracking-tight tabular-nums', quiet ? 'text-[28px]' : 'text-[32px]', !here && 'text-(--ink-3)')}>
+          <span className={cn('text-[32px] leading-none font-light tracking-tight tabular-nums', !here && 'text-(--ink-3)')}>
             <span className="sr-only">{here}</span>
             <span aria-hidden className="count" style={{ '--n': here } as CSSProperties} />
           </span>

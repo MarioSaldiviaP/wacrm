@@ -66,21 +66,14 @@ export function HeaderFrame({ title, from, mark, onOpenSidebar, className, child
             <ChevronRight aria-hidden className="size-3.5 opacity-60" />
           </span>
         )}
-        {/* With something next to it, the page says its own name below. */}
-        <p className="truncate text-base has-[+*]:sr-only lg:text-[15px]">{title}</p>
+        {/* On a phone, with something next to it, the page says its own name below. */}
+        <p className="truncate text-base max-lg:has-[+*]:sr-only lg:text-[15px]">{title}</p>
         {mark}
       </div>
       <div className="flex items-center gap-1 sm:gap-2">{children}</div>
     </header>
   );
 }
-
-/**
- * From lg up the menu says where you are and the page says its name, so
- * the bar is only there when it adds something: the control in the chats,
- * the way back from a report, and whose example a client is looking at.
- */
-export const hasBar = (pathname: string, guest: boolean) => guest || pathname.startsWith("/inbox") || pathname.startsWith("/calls/");
 
 interface HeaderProps {
   /** Wired to the shell's drawer state. Used only on mobile — the
@@ -113,7 +106,7 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
   return (
     <HeaderFrame
       title={report ? tSheet("title") : t(titleKey as string)}
-      from={report && <Link href="/calls" className="transition-colors hover:text-foreground">{t("calls")}</Link>}
+      from={titleKey !== "dashboard" && <Link href={report ? "/calls" : guest?.door ?? "/dashboard"} className="transition-colors hover:text-foreground">{t(report ? "calls" : "dashboard")}</Link>}
       mark={
         guest &&
         account?.demo_world && (
@@ -123,7 +116,7 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
         )
       }
       onOpenSidebar={onOpenSidebar}
-      className={cn(!hasBar(pathname, Boolean(guest)) && "lg:hidden")}
+      className="lg:h-12"
     >
       {/* From lg up the menu searches and holds the account, and the control is the bar below. */}
       <button

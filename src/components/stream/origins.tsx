@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { Globe, Magnet, Mail, Phone, Radio, Send, Share2, UsersRound, Zap } from 'lucide-react'
+import { Fragment, useState, type CSSProperties } from 'react'
+import { Globe, Magnet, Mail, Phone, Radio, Send, Share2, Star, UsersRound, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { useAuth } from '@/hooks/use-auth'
@@ -30,12 +30,16 @@ export function useWaysIn(sources: Source[]): WayIn[] {
   return sources.map((s) => ({ ...shown(s), parts: s.parts.map(shown) }))
 }
 
-/** The way in being looked at: the one under the hand or, with none there, the one chosen. */
-export function usePicked(ways: WayIn[], onPick?: (media: Medium[] | null) => void) {
+/** A way in by its key: the systems first, then each medium. */
+export const wayOf = (ways: WayIn[], key: WayKey | null): WayIn | PartIn | undefined =>
+  ways.find((w) => w.key === key) ?? ways.flatMap((w) => w.parts).find((p) => p.key === key)
+
+/** The way in being looked at: the one under the hand or, with none there, the one chosen. `chosen`: what is chosen, when the page keeps it. */
+export function usePicked(ways: WayIn[], onPick?: (media: Medium[] | null) => void, chosen?: [WayKey | null, (key: WayKey | null) => void]) {
   const [over, setOver] = useState<WayKey | null>(null)
-  const [pin, setPin] = useState<WayKey | null>(null)
-  const parts = ways.flatMap((w) => w.parts).sort((a, b) => b.count - a.count)
-  const find = (key: WayKey | null): WayIn | PartIn | undefined => ways.find((w) => w.key === key) ?? parts.find((p) => p.key === key)
+  const mine = useState<WayKey | null>(null)
+  const [pin, setPin] = chosen ?? mine
+  const find = (key: WayKey | null) => wayOf(ways, key)
   const way = find(over ?? pin)
   const point = (key: WayKey | null) => {
     setOver(key)
@@ -74,6 +78,79 @@ export function useOwnMedium(): [Medium | null, ((medium: Medium | null) => Prom
       else await refreshProfile()
     },
   ]
+}
+
+/**
+ * What brings people in, from top to bottom: the medium the account puts
+ * forward, then each system with its own. The same list beside the lines
+ * and beside the funnel. Without `picked` it only tells.
+ */
+export function WaysIn({
+  ways,
+  picked,
+  own,
+  onOwn,
+  className,
+  style,
+}: {
+  ways: WayIn[]
+  picked?: ReturnType<typeof usePicked>
+  own?: Medium | null
+  onOwn?: (medium: Medium | null) => void
+  className?: string
+  style?: CSSProperties
+}) {
+  const t = useTranslations('Origins')
+  const medium = (p: PartIn, first: boolean) => (
+    <li key={p.key} data-gate className={cn('group/medium relative flex max-h-9 min-h-0 flex-1 items-center', first && 'font-medium')}>
+      <button
+        {...(picked ? picked.handles(p.key) : { type: 'button', disabled: true })}
+        title={[p.name, ...p.which.map((one) => `${one.what} ${one.count}`)].join(' · ')}
+        className={cn(
+          'flex w-full items-center gap-2.5 rounded-md py-1 text-left text-xs transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+          picked?.forward(p.media),
+        )}
+      >
+        <p.icon aria-hidden className="size-4.5 shrink-0" />
+        <span className="truncate max-sm:sr-only">{p.name}</span>
+        {picked && <span className="ml-auto tabular-nums max-sm:sr-only">{p.count}</span>}
+      </button>
+      {onOwn && (
+        <button
+          type="button"
+          aria-pressed={p.key === own}
+          aria-label={t(p.key === own ? 'unstar' : 'star', { medium: p.name })}
+          title={t(p.key === own ? 'unstar' : 'star', { medium: p.name })}
+          onClick={() => onOwn(p.key === own ? null : p.key)}
+          className="absolute right-6 grid size-6 place-items-center rounded-md bg-background text-(--ink-2) opacity-0 transition group-hover/medium:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:hidden"
+        >
+          <Star aria-hidden className={cn('size-3.5', p.key === own && 'fill-current')} />
+        </button>
+      )}
+    </li>
+  )
+  return (
+    <ul aria-label={t('title')} className={cn('flex flex-col justify-center', className)} style={style}>
+      {ways.map((w) =>
+        w.parts[0]?.key === w.key ? (
+          medium(w.parts[0], true)
+        ) : (
+          <Fragment key={w.key}>
+            <li className="mt-2 flex max-h-7 min-h-0 flex-1 items-center first:mt-0 max-sm:hidden">
+              <button
+                {...(picked ? picked.handles(w.key) : { type: 'button', disabled: true })}
+                className={cn('flex w-full items-center rounded-md py-0.5 text-left text-xs text-(--ink-2) transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none', picked?.forward(w.media))}
+              >
+                <span className="truncate">{w.name}</span>
+                <span className="ml-auto tabular-nums">{w.count}</span>
+              </button>
+            </li>
+            {w.parts.map((p) => medium(p, false))}
+          </Fragment>
+        ),
+      )}
+    </ul>
+  )
 }
 
 /** What brought somebody in: its mark, and which one it was. */

@@ -82,8 +82,8 @@ export function SpendCard() {
   ]
 
   return (
-    <section>
-      <h2 className="mb-4 text-base">{t('title')}</h2>
+    <section className="rounded-xl bg-card p-4 sm:px-5">
+      <h2 className="mb-4 text-base font-medium">{t('title')}</h2>
       <div className="grid grid-cols-2 gap-x-8 gap-y-6 lg:grid-cols-5">
         {tiles.map((tile, i) => (
           <StatTile key={tile.title} index={i} {...tile} />

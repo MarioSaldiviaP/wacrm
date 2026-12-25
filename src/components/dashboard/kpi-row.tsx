@@ -37,7 +37,7 @@ export function KpiRow({
   const comparisonLabel = t(`vsPrevious.${data.days}`)
 
   return (
-    <div className="grid grid-cols-1 gap-x-12 gap-y-8 sm:grid-cols-3">
+    <section className="grid grid-cols-1 gap-x-12 gap-y-8 rounded-xl bg-card p-4 sm:grid-cols-3 sm:px-5">
       <KpiTile
         href="/inbox"
         title={t('newConversations')}
@@ -66,6 +66,6 @@ export function KpiRow({
         comparisonLabel={comparisonLabel}
         footer={<Sparkline values={seriesValues(volume.series, 'dealsWon')} />}
       />
-    </div>
+    </section>
   )
 }

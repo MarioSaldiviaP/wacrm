@@ -17,7 +17,7 @@ import {
 import Link from 'next/link';
 import { Plus, Radio } from 'lucide-react';
 import { Skeleton } from '@/components/dashboard/skeleton';
-import { Bar, StatTile } from '@/components/dashboard/stat-tile';
+import { Bar, StatRow, StatTile } from '@/components/dashboard/stat-tile';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { broadcastTotals, getBroadcastStatus } from '@/lib/broadcast-status';
@@ -208,7 +208,7 @@ export default function BroadcastsPage() {
         </EmptyState>
       ) : (
         <>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatRow>
           <StatTile title={t('table.recipients')} value={totals.recipients} />
           {rates.map((key, i) => (
             <StatTile
@@ -220,8 +220,8 @@ export default function BroadcastsPage() {
               foot={tCalls('answeredFoot', { count: totals[key], total: totals.recipients })}
             />
           ))}
-        </div>
-        <div className="overflow-x-auto rounded-xl bg-card ring-1 ring-foreground/10">
+        </StatRow>
+        <section className="overflow-x-auto rounded-xl bg-card ring-1 ring-foreground/10">
           <Table>
             <TableHeader>
               <TableRow className="border-border hover:bg-transparent">
@@ -303,7 +303,7 @@ export default function BroadcastsPage() {
               })}
             </TableBody>
           </Table>
-        </div>
+        </section>
         </>
       )}
     </div>

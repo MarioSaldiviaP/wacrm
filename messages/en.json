@@ -4000,7 +4000,33 @@
     "more": "Show more",
     "seller": "Salesperson",
     "allSellers": "All salespeople",
-    "whyNot": "Why they stopped buying"
+    "whyNot": "Why they stopped buying",
+    "thread": {
+      "all": "Back to everybody",
+      "came": "Arrived",
+      "messages": "{count, plural, =1 {1 message} other {# messages}}",
+      "noAnswer": "No answer",
+      "seeCall": "See the call",
+      "agreed": "Agreed",
+      "reply": "Reply",
+      "none": "The next step is still to be agreed.",
+      "still": "Nothing agreed yet.",
+      "knots": {
+        "talk": "Talked",
+        "sent": "We wrote",
+        "call": "Call",
+        "missed": "No answer",
+        "customer": "Customer",
+        "bought": "Bought",
+        "solved": "Solved",
+        "waiting": "Waiting for a reply",
+        "owed": "Pending",
+        "next": "What comes next",
+        "stopped": "Stopped",
+        "lost": "Didn't buy"
+      },
+      "unsaid": "They didn't say why."
+    }
   },
   "Care": {
     "title": "Service",

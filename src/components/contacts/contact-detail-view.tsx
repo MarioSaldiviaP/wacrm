@@ -1,63 +1,45 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
 import { formatCurrency } from '@/lib/currency';
 import { toast } from 'sonner';
-import type { Contact, Tag, ContactTag, ContactNote, CustomField, ContactCustomValue, Deal, MessageTemplate } from '@/types';
+import type { Contact, Tag, ContactNote, CustomField, Deal, MessageTemplate } from '@/types';
 import {
   TemplatePicker,
   type TemplateSendValues,
 } from '@/components/inbox/template-picker';
 import { sendContactTemplate } from '@/lib/inbox/contact-template-send';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
-  Phone,
-  Mail,
-  Building2,
-  Copy,
   Check,
   Loader2,
   Plus,
   Trash2,
   Save,
-  X,
   DollarSign,
   LayoutTemplate,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
-import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
 import { ContactCallsTab } from '@/components/contacts/contact-calls-tab';
-import { ContactOrigin } from '@/components/contacts/contact-referral-source';
 
 interface ContactDetailViewProps {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
   contactId: string | null;
   onUpdated: () => void;
 }
 
+/** What is known of a contact, inside their line: who they are is said right above. */
 export function ContactDetailView({
   open,
-  onOpenChange,
   contactId,
   onUpdated,
 }: ContactDetailViewProps) {
@@ -68,7 +50,6 @@ export function ContactDetailView({
 
   const [contact, setContact] = useState<Contact | null>(null);
   const [loading, setLoading] = useState(false);
-  const [copiedPhone, setCopiedPhone] = useState(false);
 
   // Send template — lets the business initiate (or re-open) a conversation
   // with this contact by sending an approved template. The send route
@@ -196,13 +177,6 @@ export function ContactDetailView({
       fetchDeals();
     }
   }, [open, contactId, fetchContact, fetchTags, fetchNotes, fetchCustomFields, fetchDeals]);
-
-  async function copyPhone() {
-    if (!contact) return;
-    await navigator.clipboard.writeText(contactHandle(contact));
-    setCopiedPhone(true);
-    setTimeout(() => setCopiedPhone(false), 2000);
-  }
 
   async function saveDetails() {
     if (!contactId || !editPhone.trim()) {
@@ -363,93 +337,26 @@ export function ContactDetailView({
     }
   }
 
-  function getInitials(name?: string | null) {
-    if (!name) return '?';
-    return name
-      .split(' ')
-      .map((w) => w[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-  }
+  const top = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) top.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [open, contactId]);
+
+  if (!open) return null;
 
   return (
     <>
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="bg-popover border-border text-popover-foreground sm:max-w-lg w-full p-0"
-      >
+    <section ref={top} aria-label={t('contactDetailsDesc')} className="rise scroll-my-6">
         {loading || !contact ? (
-          <div className="flex items-center justify-center h-full">
+          <div className="flex h-40 items-center justify-center">
             <Loader2 className="size-6 animate-spin text-primary" />
           </div>
         ) : (
-          <div className="flex flex-col h-full">
-            {/* Header */}
-            <SheetHeader className="p-4 border-b border-border/50">
-              <div className="flex items-center gap-3">
-                <Avatar className="size-12 bg-muted border border-border">
-                  <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
-                    {getInitials(contact.name)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                  <SheetTitle className="text-popover-foreground truncate">
-                    {contact.name || t('unnamed')}
-                  </SheetTitle>
-                  <SheetDescription className="text-muted-foreground text-xs mt-0.5">
-                    {t('contactDetailsDesc')}
-                  </SheetDescription>
-                  <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-muted-foreground">
-                    <button
-                      onClick={copyPhone}
-                      className="flex items-center gap-1 hover:text-primary transition-colors cursor-pointer"
-                    >
-                      <Phone className="size-3" />
-                      {contactHandle(contact)}
-                      {copiedPhone ? (
-                        <Check className="size-3 text-primary" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                    </button>
-                    {contact.email && (
-                      <span className="flex items-center gap-1">
-                        <Mail className="size-3" />
-                        {contact.email}
-                      </span>
-                    )}
-                    {contact.company && (
-                      <span className="flex items-center gap-1">
-                        <Building2 className="size-3" />
-                        {contact.company}
-                      </span>
-                    )}
-                  </div>
-                  <ContactOrigin contact={contact} className="mt-1.5" />
-                </div>
-              </div>
-              <div className="mt-3">
-                <Button
-                  size="sm"
-                  onClick={() => setTemplatePickerOpen(true)}
-                  disabled={sendingTemplate}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  {sendingTemplate ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <LayoutTemplate className="size-4" />
-                  )}
-                  {t('sendTemplateBtn')}
-                </Button>
-              </div>
-            </SheetHeader>
-
+          <div>
             {/* Tabs */}
-            <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
-              <TabsList className="mx-4 mt-3 max-w-[calc(100%-2rem)] justify-start overflow-x-auto">
+            <Tabs defaultValue="details">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+              <TabsList className="max-w-full justify-start overflow-x-auto">
                 <TabsTrigger value="details">
                   {t('tabs.details')}
                 </TabsTrigger>
@@ -469,16 +376,21 @@ export function ContactDetailView({
                   {t('tabs.deals')}
                 </TabsTrigger>
               </TabsList>
+              <Button size="sm" variant="outline" onClick={() => setTemplatePickerOpen(true)} disabled={sendingTemplate}>
+                {sendingTemplate ? <Loader2 className="animate-spin" /> : <LayoutTemplate />}
+                {t('sendTemplateBtn')}
+              </Button>
+              </div>
 
               {/* Details Tab */}
-              <TabsContent value="details" className="flex-1 overflow-y-auto px-4 py-3">
-                <div className="space-y-3">
+              <TabsContent value="details" className="py-3">
+                <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,1fr)_auto]">
                   <div className="space-y-1.5">
                     <Label className="text-muted-foreground text-xs">{t('name')}</Label>
                     <Input
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="bg-muted border-border text-foreground h-8 text-sm"
+                      
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -488,7 +400,7 @@ export function ContactDetailView({
                     <Input
                       value={editPhone}
                       onChange={(e) => setEditPhone(e.target.value)}
-                      className="bg-muted border-border text-foreground h-8 text-sm"
+                      
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -496,7 +408,7 @@ export function ContactDetailView({
                     <Input
                       value={editEmail}
                       onChange={(e) => setEditEmail(e.target.value)}
-                      className="bg-muted border-border text-foreground h-8 text-sm"
+                      
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -504,14 +416,12 @@ export function ContactDetailView({
                     <Input
                       value={editCompany}
                       onChange={(e) => setEditCompany(e.target.value)}
-                      className="bg-muted border-border text-foreground h-8 text-sm"
+                      
                     />
                   </div>
                   <Button
                     onClick={saveDetails}
                     disabled={savingDetails}
-                    className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
-                    size="sm"
                   >
                     {savingDetails ? (
                       <Loader2 className="size-3.5 animate-spin" />
@@ -524,7 +434,7 @@ export function ContactDetailView({
               </TabsContent>
 
               {/* Tags Tab */}
-              <TabsContent value="tags" className="flex-1 overflow-y-auto px-4 py-3">
+              <TabsContent value="tags" className="py-3">
                 <div className="space-y-3">
                   <p className="text-xs text-muted-foreground">
                     {t('tagsTab.clickTagDesc')}
@@ -563,7 +473,7 @@ export function ContactDetailView({
               </TabsContent>
 
               {/* Notes Tab */}
-              <TabsContent value="notes" className="flex-1 flex flex-col min-h-0 px-4 py-3">
+              <TabsContent value="notes" className="py-3">
                 <div className="space-y-2 mb-3">
                   <Textarea
                     value={newNote}
@@ -574,7 +484,6 @@ export function ContactDetailView({
                   <Button
                     onClick={addNote}
                     disabled={!newNote.trim() || savingNote}
-                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
                     size="sm"
                   >
                     {savingNote ? (
@@ -586,7 +495,7 @@ export function ContactDetailView({
                   </Button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto space-y-2">
+                <div className="space-y-2">
                   {loadingNotes ? (
                     <div className="flex items-center justify-center py-8">
                       <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -628,7 +537,7 @@ export function ContactDetailView({
               </TabsContent>
 
               {/* Custom Fields Tab */}
-              <TabsContent value="custom" className="flex-1 overflow-y-auto px-4 py-3">
+              <TabsContent value="custom" className="py-3">
                 {loadingCustom ? (
                   <div className="flex items-center justify-center py-8">
                     <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -638,7 +547,7 @@ export function ContactDetailView({
                     {t('noCustomFields')}
                   </p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {customFields.map((field) => (
                       <div key={field.id} className="space-y-1.5">
                         <Label className="text-muted-foreground text-xs capitalize">
@@ -653,15 +562,14 @@ export function ContactDetailView({
                             }))
                           }
                           placeholder={t('enterCustomField', { name: field.field_name })}
-                          className="bg-muted border-border text-foreground h-8 text-sm placeholder:text-muted-foreground"
+                          
                         />
                       </div>
                     ))}
                     <Button
                       onClick={saveCustomFields}
                       disabled={savingCustom}
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
-                      size="sm"
+
                     >
                       {savingCustom ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -675,12 +583,12 @@ export function ContactDetailView({
               </TabsContent>
 
               {/* Calls Tab */}
-              <TabsContent value="calls" className="flex-1 overflow-y-auto px-4 py-3">
+              <TabsContent value="calls" className="py-3">
                 {contact && <ContactCallsTab key={contact.id} contact={contact} />}
               </TabsContent>
 
               {/* Deals Tab */}
-              <TabsContent value="deals" className="flex-1 overflow-y-auto px-4 py-3">
+              <TabsContent value="deals" className="py-3">
                 {loadingDeals ? (
                   <div className="flex items-center justify-center py-8">
                     <Loader2 className="size-5 animate-spin text-primary" />
@@ -688,7 +596,7 @@ export function ContactDetailView({
                 ) : deals.length === 0 ? (
                   <p className="text-xs text-muted-foreground">{t('dealsTab.noDeals')}</p>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {deals.map((deal) => (
                       <div
                         key={deal.id}
@@ -734,8 +642,7 @@ export function ContactDetailView({
             </Tabs>
           </div>
         )}
-      </SheetContent>
-    </Sheet>
+    </section>
     <TemplatePicker
       open={templatePickerOpen}
       onOpenChange={setTemplatePickerOpen}

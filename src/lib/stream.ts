@@ -15,6 +15,8 @@ export interface Traveler {
   medium?: string
   /** …and which of the ways in that is, counting from the top. */
   from?: number
+  /** Whose line this one comes out of, when that line opens. */
+  was?: string
 }
 
 /** Room on the left for the ways in: how wide it is, and how high each one leaves from. */
@@ -25,6 +27,7 @@ export interface Lead {
 
 export interface Strand {
   id: string
+  was?: string
   moving: boolean
   pace: number
   /** x, y, x, y… always SAMPLES points, evenly apart, so one shape can turn into another. */
@@ -149,7 +152,7 @@ export function processStrands(people: Traveler[], stages: number, w: number, h:
       points.push([x, at === OUT ? h : h - 9])
       const { path, length } = even(points)
       const runs = hub && at === OUT ? length - (h - hub.y) : hub && at === 0 ? 0 : Math.max(0, fall - Math.max(0, points[0][0]))
-      strands.push({ id: p.id, moving: p.moving, pace: p.pace, path, length, level: runs / length, out: at === OUT, fan: at === OUT ? (i - (here.length - 1) / 2) * dx : 0 })
+      strands.push({ id: p.id, was: p.was, moving: p.moving, pace: p.pace, path, length, level: runs / length, out: at === OUT, fan: at === OUT ? (i - (here.length - 1) / 2) * dx : 0 })
     })
     above += here.length
   }

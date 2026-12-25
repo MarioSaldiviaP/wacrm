@@ -17,8 +17,8 @@ export function DemoKnowledge({ accountId }: { accountId: string }) {
       .then(({ data }) => setDocs(data ?? []))
   }, [accountId])
   return (
-    <section>
-      <h2 className="text-base">{t('pieces.knowledge')}</h2>
+    <section className="rounded-xl bg-card p-4 sm:px-5">
+      <h2 className="text-base font-medium">{t('pieces.knowledge')}</h2>
       <dl className="mt-3 grid gap-x-12 gap-y-6 text-sm sm:grid-cols-3">
         {docs.map((doc) => (
           <div key={doc.id}>

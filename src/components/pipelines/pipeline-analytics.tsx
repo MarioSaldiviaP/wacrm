@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
 import { FigureLine } from "@/components/dashboard/stat-tile";
@@ -126,6 +126,7 @@ export function PipelineFunnel({
   origins,
   stageId,
   onStage,
+  children,
 }: {
   funnel: ReturnType<typeof pathFunnel>;
   /** The ones it counts. */
@@ -135,6 +136,8 @@ export function PipelineFunnel({
   /** The stage whose people are open, and the way to open another. */
   stageId: string | null;
   onStage: (stageId: string) => void;
+  /** The figures, at its foot. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("Pipelines.analytics");
   const { defaultCurrency } = useAuth();
@@ -164,7 +167,7 @@ export function PipelineFunnel({
           ? t("best", { way: ways.find((w) => w.key === best.key)!.name, start: Math.round(best.start * 100), end: Math.round(best.end * 100), stage: funnel[best.stage].name })
           : t("funnelHint")
       }
-      className="h-64 sm:h-[clamp(19rem,55dvh,31rem)]"
+      className="h-64 sm:h-[clamp(16rem,36dvh,20rem)]"
       ways={ways}
       stages={funnel.map((s, i) => ({
         key: s.id,
@@ -177,6 +180,8 @@ export function PipelineFunnel({
         // The last one is where people are customers: they have their own page.
         ...(i === funnel.length - 1 ? { href: "/customers" } : { onSelect: () => onStage(s.id), selected: s.id === stageId }),
       }))}
-    />
+    >
+      {children}
+    </FlowFunnel>
   );
 }

@@ -36,7 +36,7 @@ export function CallProcess({
     [calls, now],
   );
   return (
-    <section className="rise">
+    <section className="rise rounded-xl bg-card p-3 sm:px-5 sm:py-4">
       <ProcessMap
         className="h-28"
         min="5rem"

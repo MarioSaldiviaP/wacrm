@@ -55,7 +55,7 @@ import {
   X,
 } from 'lucide-react';
 import { ContactForm } from '@/components/contacts/contact-form';
-import { ContactDetailView } from '@/components/contacts/contact-detail-view';
+import { ContactThread } from '@/components/clients/client-thread';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
 import { PhoneCountrySelect } from '@/components/contacts/phone-country-select';
@@ -115,8 +115,9 @@ function Contacts() {
   const [formOpen, setFormOpen] = useState(false);
   const [editContact, setEditContact] = useState<Contact | null>(null);
   const [editContactTags, setEditContactTags] = useState<ContactTag[]>([]);
-  const [detailOpen, setDetailOpen] = useState(!!asked);
-  const [detailContactId, setDetailContactId] = useState<string | null>(asked);
+  // Whose line is open, in the place of the list.
+  const [openId, setOpenId] = useState<string | null>(asked);
+  const closeLine = useCallback(() => setOpenId(null), []);
   const [importOpen, setImportOpen] = useState(false);
   const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -293,11 +294,6 @@ function Contacts() {
     setFormOpen(true);
   }
 
-  function openDetail(contactId: string) {
-    setDetailContactId(contactId);
-    setDetailOpen(true);
-  }
-
   function confirmDelete(contact: Contact) {
     setDeleteTarget(contact);
     setDeleteConfirmOpen(true);
@@ -447,6 +443,7 @@ function Contacts() {
         </div>
       </div>
 
+      {openId ? <ContactThread id={openId} onClose={closeLine} onChanged={() => void fetchContacts()} /> : <>
       {/* Search + tag filter */}
       <div className="space-y-2">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -602,7 +599,7 @@ function Contacts() {
       )}
 
       {/* Table */}
-      <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+      <section className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         <Table>
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
@@ -666,7 +663,7 @@ function Contacts() {
                 <TableRow
                   key={contact.id}
                   className="border-border hover:bg-muted/50 cursor-pointer"
-                  onClick={() => openDetail(contact.id)}
+                  onClick={() => setOpenId(contact.id)}
                 >
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <Checkbox
@@ -772,7 +769,7 @@ function Contacts() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </section>
 
       {/* Pagination */}
       {totalPages > 1 && (
@@ -810,6 +807,8 @@ function Contacts() {
         </div>
       )}
 
+      </>}
+
       {/* Contact Form Dialog */}
       <ContactForm
         open={formOpen}
@@ -822,16 +821,8 @@ function Contacts() {
         }}
         onViewExisting={(id) => {
           setFormOpen(false);
-          openDetail(id);
+          setOpenId(id);
         }}
-      />
-
-      {/* Contact Detail Sheet */}
-      <ContactDetailView
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        contactId={detailContactId}
-        onUpdated={fetchContacts}
       />
 
       {callOpen && (
@@ -840,7 +831,7 @@ function Contacts() {
           onStarted={(id) => {
             setCallOpen(false);
             void fetchContacts();
-            openDetail(id);
+            setOpenId(id);
           }}
         />
       )}

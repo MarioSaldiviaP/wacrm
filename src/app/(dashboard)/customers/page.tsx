@@ -11,7 +11,7 @@ import { PortfolioImport } from '@/components/clients/portfolio-import'
 import { ReasonChips } from '@/components/clients/reason-chips'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { Skeleton } from '@/components/dashboard/skeleton'
-import { StatTile } from '@/components/dashboard/stat-tile'
+import { StatRow, StatTile } from '@/components/dashboard/stat-tile'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/use-auth'
@@ -100,7 +100,7 @@ function Customers() {
   ] as const
 
   return (
-    <div className="space-y-6">
+    <div className="group/page space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Title>{t('title')}</Title>
@@ -136,12 +136,15 @@ function Customers() {
         </EmptyState>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {/* What is about all of them goes while one is open. */}
+          <StatRow>
             {tiles.map(({ key, ...tile }, i) => (
               <StatTile key={key} index={i} title={t(key === 'value' && portfolio ? 'tiles.monthly' : `tiles.${key}`)} pressed={view === key} onSelect={() => morph(() => setView(key))} {...tile} />
             ))}
+          </StatRow>
+          <div className="empty:hidden group-has-data-thread/page:hidden">
+            <ReasonChips label={t('whyNot')} reasons={reasons} picked={reason} onPick={(why) => morph(() => setReason(why))} />
           </div>
-          <ReasonChips label={t('whyNot')} reasons={reasons} picked={reason} onPick={(why) => morph(() => setReason(why))} />
           {shown.length ? (
             <ClientGrid
               files={shown}

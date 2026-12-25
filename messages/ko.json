@@ -4000,7 +4000,33 @@
     "more": "더 보기",
     "seller": "담당자",
     "allSellers": "모든 담당자",
-    "whyNot": "구매하지 않는 이유"
+    "whyNot": "구매하지 않는 이유",
+    "thread": {
+      "all": "전체로 돌아가기",
+      "came": "유입",
+      "messages": "메시지 {count}개",
+      "noAnswer": "답장 없음",
+      "seeCall": "통화 보기",
+      "agreed": "합의",
+      "reply": "답장하기",
+      "none": "다음 단계를 아직 정하지 않았습니다.",
+      "still": "아직 합의된 내용이 없습니다.",
+      "knots": {
+        "talk": "대화",
+        "sent": "메시지 보냄",
+        "call": "통화",
+        "missed": "부재중",
+        "customer": "고객",
+        "bought": "구매",
+        "solved": "해결됨",
+        "waiting": "답장 대기",
+        "owed": "할 일",
+        "next": "다음 단계",
+        "stopped": "멈춤",
+        "lost": "구매 안 함"
+      },
+      "unsaid": "이유를 말하지 않았습니다."
+    }
   },
   "Care": {
     "title": "서비스",

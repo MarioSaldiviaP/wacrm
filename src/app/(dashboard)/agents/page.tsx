@@ -50,7 +50,7 @@ export default function AgentsPage() {
   }, []);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <Title>{t('title')}</Title>
       <AgentAtWork />
       {account?.demo_world ? (

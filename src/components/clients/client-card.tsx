@@ -28,12 +28,11 @@ export function StateChip({ file, now }: { file: ClientFile; now: number }) {
   )
 }
 
-/** One person at a glance. It grows into their file when opened. */
+/** One person at a glance. */
 export function ClientCard({
   file,
   now,
   index,
-  open,
   needy = false,
   onOpen,
   side,
@@ -41,8 +40,6 @@ export function ClientCard({
   file: ClientFile
   now: number
   index: number
-  /** Its file is on screen: the card lends it its name to travel. */
-  open: boolean
   /** This list says they need something, besides what their file says. */
   needy?: boolean
   onOpen: () => void
@@ -60,7 +57,7 @@ export function ClientCard({
     <button
       type="button"
       onClick={onOpen}
-      style={{ viewTransitionName: open ? 'none' : `client-${file.id}`, animationDelay: `${Math.min(index, 12) * 35}ms` }}
+      style={{ viewTransitionName: `client-${file.id}`, animationDelay: `${Math.min(index, 12) * 35}ms` }}
       className={cn(
         'client-morph rise group flex h-full w-full flex-col gap-3 rounded-xl p-4 text-left ring-1 transition-[translate,box-shadow,background-color] duration-200 hover:-translate-y-1 hover:bg-card-2 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:translate-y-0',
         asks ? 'bg-card ring-foreground/10' : 'text-(--ink-2) ring-foreground/6',

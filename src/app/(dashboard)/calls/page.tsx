@@ -159,8 +159,8 @@ function Calls() {
         }}
       />
 
-      <div className="grid items-start gap-6 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="flex min-w-0 flex-col gap-3">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <section className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-3">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -240,7 +240,7 @@ function Calls() {
               </li>
             ))}
           </ul>
-        </div>
+        </section>
 
         {current ? (
           <div className="rise lg:sticky lg:top-0" key={current.id}>

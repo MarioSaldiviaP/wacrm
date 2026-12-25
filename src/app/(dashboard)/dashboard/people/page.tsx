@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl'
 
 import { ClientGrid } from '@/components/clients/client-grid'
 import { Skeleton } from '@/components/dashboard/skeleton'
-import { StatTile } from '@/components/dashboard/stat-tile'
+import { StatRow, StatTile } from '@/components/dashboard/stat-tile'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { loadFiles, loadStages, type ClientFile, type Stage } from '@/lib/clients/file'
 import { parseOverviewRange } from '@/lib/dashboard/overview'
@@ -92,7 +92,7 @@ function People() {
   const shown = files.filter((f) => step.reached.includes(f.id)).sort((a, b) => furthest(a.id) - furthest(b.id))
 
   return (
-    <div className="space-y-6">
+    <div className="group/page space-y-6">
       <div className="flex items-center gap-3">
         {back}
         <div>
@@ -101,21 +101,23 @@ function People() {
         </div>
       </div>
 
-      <nav aria-label={t('steps')} className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-8 gap-y-6">
-        {steps.map((s, i) => (
-          <StatTile
-            key={s.key}
-            index={i}
-            title={label(s)}
-            value={s.count.toLocaleString()}
-            pressed={i === current}
-            onSelect={() => {
-              if (isCustomerStep(steps, i)) return router.push('/customers')
-              morph(() => setKey(s.key))
-              window.history.replaceState(null, '', stepHref(steps, i, range))
-            }}
-          />
-        ))}
+      <nav aria-label={t('steps')}>
+        <StatRow className="grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] lg:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))]">
+          {steps.map((s, i) => (
+            <StatTile
+              key={s.key}
+              index={i}
+              title={label(s)}
+              value={s.count.toLocaleString()}
+              pressed={i === current}
+              onSelect={() => {
+                if (isCustomerStep(steps, i)) return router.push('/customers')
+                morph(() => setKey(s.key))
+                window.history.replaceState(null, '', stepHref(steps, i, range))
+              }}
+            />
+          ))}
+        </StatRow>
       </nav>
 
       {shown.length ? (

@@ -7,10 +7,10 @@ import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
 import { DueLine, KIND_ICON } from '@/components/clients/care-panel'
-import { ClientFiles } from '@/components/clients/client-files'
+import { ClientThread } from '@/components/clients/client-thread'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { Skeleton } from '@/components/dashboard/skeleton'
-import { StatTile } from '@/components/dashboard/stat-tile'
+import { StatRow, StatTile } from '@/components/dashboard/stat-tile'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { useVisits } from '@/hooks/use-visits'
@@ -67,6 +67,7 @@ function Service() {
     [],
   )
   useEffect(() => void load(), [load])
+  const close = useCallback(() => setOpenId(null), [])
 
   if (!data) {
     return failed ? (
@@ -86,6 +87,7 @@ function Service() {
   const { files, stages, now } = data
   const all = files.flatMap((file) => file.care_items.map((item) => ({ file, item })))
   const open = all.filter(({ item }) => item.status !== 'done')
+  const file = files.find((f) => f.id === openId)
   const late = open.filter(({ item }) => isOverdue(item, now))
   const shown = all.filter(({ item }) => (!view ? true : view === 'late' ? isOverdue(item, now) : item.kind === view))
   const pick = (next: View) => morph(() => setView(view === next ? null : next))
@@ -106,17 +108,25 @@ function Service() {
         <Title>{t('title')}</Title>
         <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
-      {all.length === 0 ? (
+      {file ? (
+        <ClientThread
+          who={{ file, stages }}
+          now={now}
+          onClose={close}
+          onStep={(by) => setOpenId(files[(files.indexOf(file) + by + files.length) % files.length].id)}
+          onChanged={() => void load()}
+        />
+      ) : all.length === 0 ? (
         <EmptyState icon={HeartHandshake} title={t('empty')} hint={t('emptyHint')} className="min-h-[50dvh]" />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <StatRow className="lg:grid-cols-5">
             {TILES.map((k, i) => (
               <StatTile key={k} index={i} title={t(`tiles.${k}`)} value={open.filter(({ item }) => item.kind === k).length} pressed={view === k} onSelect={() => pick(k)} />
             ))}
             <StatTile index={4} title={t('tiles.late')} value={late.length} pressed={view === 'late'} onSelect={() => pick('late')} />
-          </div>
-          <div className="grid items-start gap-6 pt-2 lg:grid-cols-3">
+          </StatRow>
+          <div className="grid items-start gap-3 lg:grid-cols-3">
             {CARE_STATUS.map((status) => {
               const column = shown
                 .filter(({ item }) => item.status === status)
@@ -124,11 +134,11 @@ function Service() {
                   ? (b.item.done_at ?? '').localeCompare(a.item.done_at ?? '')
                   : momentOf(a.item).localeCompare(momentOf(b.item)))
               return (
-                <section key={status}>
-                  <h2 className="mb-3 flex items-center justify-between text-sm font-medium">{t(`status.${status}`)}<span className="text-muted-foreground tabular-nums">{column.length}</span></h2>
+                <section key={status} className="rounded-2xl bg-(--fill) p-3">
+                  <h2 className="mb-3 flex px-1 items-center justify-between text-sm font-medium">{t(`status.${status}`)}<span className="text-muted-foreground tabular-nums">{column.length}</span></h2>
                   <ul className="space-y-2">
                     {column.map(({ file, item }) => {
-                      const open = () => morph(() => setOpenId(file.id))
+                      const open = () => setOpenId(file.id)
                       // A visit needs its hour or its result: both are in the file.
                       const visit = item.kind === 'visit' && (visits?.on || !!item.starts_at)
                       return <ItemCard key={item.id} file={file} item={item} visit={visit} now={now} onOpen={open} onMove={canWrite ? (visit ? open : () => void move(item)) : undefined} />
@@ -141,7 +151,6 @@ function Service() {
           </div>
         </>
       )}
-      <ClientFiles files={files} stages={stages} now={now} openId={openId} setOpenId={setOpenId} onChanged={() => void load()} />
     </div>
   )
 }

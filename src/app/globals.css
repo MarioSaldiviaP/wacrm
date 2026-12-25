@@ -581,19 +581,18 @@ html[data-theme="rose"] {
 .voice-wave > * { animation: voice-wave 900ms ease-in-out infinite; }
 /* The control comes up from below and lets go of the edge (control-chat.tsx). */
 @keyframes dock-up { from { opacity: 0; transform: translateY(70%) scale(0.96); } }
-:root:has(.client-beside) [data-slot="dialog-overlay"] { display: none; }
 .control-dock {
   animation: dock-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
   transition: height 320ms var(--out), max-width 320ms var(--out), background-color 200ms;
   box-shadow: inset 0 0 0 1px var(--rim);
 }
 .control-dock[data-open] { box-shadow: inset 0 0 0 1px var(--rim-2), 0 24px 60px -34px var(--shade); }
-/* A funnel fills from the left, one stage after the other (flow-funnel.tsx). */
+/* A funnel fills from the left, one stage after the other, and flows into its new figures (flow-funnel.tsx). */
 @keyframes funnel-band {
   from { clip-path: inset(0 100% 0 0); transform: scaleY(0.4); }
   to { clip-path: inset(0); transform: none; }
 }
-.funnel-band { transform-origin: center; animation: funnel-band 560ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.funnel-band { transform-box: fill-box; transform-origin: center; transition: d 420ms var(--out); animation: funnel-band 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 /* A figure rolls to its new value (stage-head.tsx). */
 @property --n { syntax: "<integer>"; inherits: false; initial-value: 0; }
 .count { counter-reset: n var(--n); transition: --n 520ms var(--out); }
@@ -669,8 +668,9 @@ html[data-theme="rose"] {
  * One idea runs through the interface: the light is what is happening.
  * One thing on each page carries it and moves, always forward, from left to
  * right: the lines, the funnel, a call going on. Where you are carries it
- * still. Everything else is ink on a plain surface, and comes forward when
- * you go to it. Texts never carry it.
+ * still: in the menu, under the chosen tab and in the first word of the
+ * page's name. What you press takes it as you go to it. Everything else is
+ * ink on a plain surface.
  *
  * A brand gives its three stops. One that brings a single colour gets
  * the other two by turning its hue.
@@ -777,17 +777,16 @@ html:is([data-voice="listening"], [data-voice="speaking"], [data-voice="reading"
   --tw-ring-color: transparent;
   box-shadow: inset 0 0 0 1px var(--rim);
 }
+/* A module: its plate inside a strip of glass, lit from above. */
 :is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) {
-  /* Room before what is inside. */
-  border: 7px solid transparent;
-  background-clip: border-box;
-  border-radius: 24px;
+  border: 9px solid color-mix(in srgb, var(--foreground) 5.5%, transparent);
+  border-radius: 23px;
   outline: 1px solid var(--rim);
   outline-offset: -1px;
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 var(--rim-2), inset 0 0 0 1px var(--rim), 0 70px 120px -60px var(--shade);
 }
 @media (width < 40rem) {
-  :is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) { border-width: 5px; border-radius: 20px; }
+  :is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) { border-width: 5px; border-radius: 19px; }
 }
 :is(a, button).rounded-xl.bg-card { transition: background-color 200ms; }
 :is(a, button).rounded-xl.bg-card:hover { background-color: color-mix(in srgb, var(--card), var(--foreground) 3%); }
@@ -874,15 +873,34 @@ body:has(:is([data-slot="dropdown-menu-content"], [data-slot="select-content"], 
 :is([data-slot="button"], .group\/button) {
   border-radius: 999px;
 }
-/* What decides is full ink, one on a page: the light is for what happens. */
+/* What decides is full ink. The light comes to it when you do, or while it
+ * is working; between one time and the next it waits where it was. */
 :is([data-slot="button"], .group\/button).bg-primary {
+  isolation: isolate;
   color: var(--background);
   background: var(--foreground);
-  transition: transform 300ms var(--spring), background-color 200ms;
+  transition: transform 300ms var(--spring), color 280ms var(--out);
 }
-:is([data-slot="button"], .group\/button).bg-primary:hover { background-color: color-mix(in srgb, var(--foreground) 86%, var(--background)); }
-:is([data-slot="button"], .group\/button).bg-primary:active { transform: scale(0.975); }
-/* One plate slides from tab to tab. */
+:is([data-slot="button"], .group\/button).bg-primary::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--aurora-loop) 0 0 / 300% 100%;
+  opacity: 0;
+  transition: opacity 280ms var(--out);
+  animation: aurora-run 14s steps(140) infinite paused;
+}
+:is([data-slot="button"], .group\/button).bg-primary:is(:hover, :focus-visible, [aria-busy="true"]) { color: var(--primary-foreground); }
+:is([data-slot="button"], .group\/button).bg-primary:is(:hover, :focus-visible, [aria-busy="true"])::before {
+  opacity: 1;
+  animation-play-state: running;
+}
+:is([data-slot="button"], .group\/button).bg-primary:active {
+  transform: scale(0.975);
+}
+/* One plate slides from tab to tab, with a line of light at its foot. */
 [data-slot="tabs-trigger"][data-active] { color: var(--foreground); }
 [data-slot="tabs-indicator"] {
   position: absolute;
@@ -895,6 +913,14 @@ body:has(:is([data-slot="dropdown-menu-content"], [data-slot="select-content"], 
   border-radius: 8px;
   transform: translateX(var(--active-tab-left));
   transition: transform 320ms var(--out), width 320ms var(--out);
+}
+[data-slot="tabs-indicator"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--aurora);
 }
 
 /* The menu. Where you are, the icon is drawn with the brand's light and a bar
@@ -983,8 +1009,6 @@ aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
   box-shadow: inset 0 0 0 1px var(--rim);
 }
 
-/* The names of the pages, and the home headline (`Title` in title.tsx,
- * `Headline` in overview-header.tsx). */
 .hero-eyebrow {
   display: inline-flex;
   align-items: center;
@@ -1007,20 +1031,24 @@ aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
   border-radius: 50%;
   background: var(--aurora);
 }
-:is(.hero-title, .page-title) {
-  font-weight: 300;
-  font-size: clamp(24px, 2.3vw, 34px);
+/* The name of a page (title.tsx). Its first word wears the light, still. */
+.page-title {
+  font-weight: 400;
+  font-size: clamp(1.75rem, 2.5vw, 2.375rem);
   line-height: 1.12;
-  letter-spacing: -0.028em;
+  letter-spacing: -0.04em;
   color: var(--foreground);
   text-wrap: balance;
 }
-/* The name of a page steps back: what is in it matters. */
-.page-title {
-  font-weight: 400;
-  font-size: 1.625rem;
-  letter-spacing: -0.02em;
+.page-title b {
+  font-weight: inherit;
+  /* So the tails of its letters are painted too. */
+  padding-block: 0.16em;
+  background: var(--aurora);
+  background-clip: text;
+  color: transparent;
 }
+@media (forced-colors: active) { .page-title b { color: inherit; } }
 
 /* ============================================================
  * BRAND: Bossmaker WSP — the first one

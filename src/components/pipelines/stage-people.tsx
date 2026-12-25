@@ -17,6 +17,7 @@ export function StagePeople({
   settled = false,
   stopped,
   stageOf,
+  onOpen,
   onBoard,
   onClose,
   onChanged,
@@ -28,6 +29,8 @@ export function StagePeople({
   stopped: ReadonlySet<string>
   /** Which stage a contact's deal sits in now. */
   stageOf: Map<string, { id: string; name: string }>
+  /** Their line, by contact. */
+  onOpen: (id: string) => void
   onBoard: () => void
   onClose: () => void
   onChanged: () => void
@@ -90,6 +93,7 @@ export function StagePeople({
           stages={data.stages}
           now={data.now}
           needy={stopped}
+          onOpen={onOpen}
           onChanged={() => {
             void load()
             onChanged()

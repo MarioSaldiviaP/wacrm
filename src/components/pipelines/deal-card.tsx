@@ -67,7 +67,7 @@ export function DealCard({
   dim = false,
   lit = false,
   full = false,
-  onEdit,
+  onOpen,
   isOverlay,
 }: {
   deal: Deal;
@@ -77,7 +77,8 @@ export function DealCard({
   dim?: boolean;
   lit?: boolean;
   full?: boolean;
-  onEdit: (deal: Deal) => void;
+  /** Their line, open. */
+  onOpen: (deal: Deal) => void;
   isOverlay?: boolean;
 }) {
   const t = useTranslations("Pipelines.card");
@@ -94,7 +95,7 @@ export function DealCard({
         // requires 5px movement before it counts as a drag.
         if (isOverlay) return;
         e.stopPropagation();
-        onEdit(deal);
+        onOpen(deal);
       }}
       className={cn(
         "block w-full cursor-pointer rounded-xl py-2 pr-1 pl-3 text-left text-sm transition-[background-color,opacity] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @max-[8.5rem]:text-[13px]",

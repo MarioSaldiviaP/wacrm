@@ -114,11 +114,9 @@ function Pipelines() {
   const [creating, setCreating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Deal form state is lifted here so both the top-bar "Add Deal" and
-  // the per-column "+" trigger the same Sheet.
-  const [dealFormOpen, setDealFormOpen] = useState(false);
-  const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
-  const [defaultStageId, setDefaultStageId] = useState<string>("");
+  // Whose line is open and, apart from that, a deal's data: a new one's (no deal) or theirs.
+  const [openDealId, setOpenDealId] = useState<string | null>(null);
+  const [form, setForm] = useState<{ deal: Deal | null; stageId: string } | null>(null);
 
   // Guard against double-seeding (React StrictMode double-effect in dev).
   const seedAttempted = useRef(false);
@@ -275,6 +273,8 @@ function Pipelines() {
   }, [selectedPipelineId, loadStages, loadDeals]);
 
   const contactIds = useMemo(() => [...new Set(deals.flatMap((d) => d.contact_id ?? []))].sort().join(","), [deals]);
+  // One more, and what is known about them is read again.
+  const [round, setRound] = useState(0);
   useEffect(() => {
     if (!contactIds) return;
     let cancelled = false;
@@ -292,7 +292,13 @@ function Pipelines() {
     return () => {
       cancelled = true;
     };
-  }, [contactIds]);
+  }, [contactIds, round]);
+
+  const openLine = useCallback((deal: Deal | null) => {
+    // With nobody behind it there is no line to open: only its data.
+    setForm(deal && !deal.contact_id ? { deal, stageId: deal.stage_id } : null);
+    setOpenDealId(deal?.contact_id ? deal.id : null);
+  }, []);
 
   const goToStage = useCallback((stageId: string) => {
     document
@@ -310,15 +316,13 @@ function Pipelines() {
     asked.current = { stage: null, deal: null };
     const found = deals.find((d) => d.id === deal);
     if (found) {
-      setEditingDeal(found);
-      setDefaultStageId(found.stage_id);
-      setDealFormOpen(true);
+      openLine(found);
     } else if (stage) {
       goToStage(stage);
       // Off the path there is no column: its people open below.
       if (stages.some((s) => s.id === stage && isAsideStage(s.name))) setOpenStageId(stage);
     }
-  }, [loading, report, stages, deals, goToStage]);
+  }, [loading, report, stages, deals, goToStage, openLine]);
 
   const refreshPipelines = useCallback(async () => {
     const list = await loadPipelines();
@@ -358,18 +362,14 @@ function Pipelines() {
 
   const handleAddDeal = useCallback(
     (stageId?: string) => {
-      setEditingDeal(null);
-      setDefaultStageId(stageId ?? stages[0]?.id ?? "");
-      setDealFormOpen(true);
+      setOpenDealId(null);
+      setForm({ deal: null, stageId: stageId ?? stages[0]?.id ?? "" });
     },
     [stages],
   );
 
-  const handleEditDeal = useCallback((deal: Deal) => {
-    setEditingDeal(deal);
-    setDefaultStageId(deal.stage_id);
-    setDealFormOpen(true);
-  }, []);
+  // Twice, and it closes.
+  const handleEditDeal = useCallback((deal: Deal) => setForm((now) => (now?.deal?.id === deal.id ? null : { deal, stageId: deal.stage_id })), []);
 
   async function handleCreatePipeline() {
     const name = newPipelineName.trim();
@@ -458,6 +458,19 @@ function Pipelines() {
   const holding = fullest(stages, deals.filter((d) => stopped.has(d.id)));
 
   const selectedPipeline = pipelines.find((p) => p.id === selectedPipelineId);
+  const openDeal = deals.find((d) => d.id === openDealId) ?? null;
+  const dealForm = form && (
+    <DealForm
+      open
+      onOpenChange={(on) => !on && setForm(null)}
+      deal={form.deal}
+      pipelineId={selectedPipelineId}
+      stages={stages}
+      defaultStageId={form.stageId}
+      reasons={reasons.map(([r]) => r)}
+      onSaved={refreshDeals}
+    />
+  );
 
   if (loading) {
     return (
@@ -604,20 +617,22 @@ function Pipelines() {
         </div>
       ) : (
         <>
-          {report ? (
+          {report && !openDeal ? (
             <>
-              <PipelineFunnel funnel={funnel} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)} />
-              <PipelineFigures
-                stages={stages}
-                deals={counted}
-                stopped={stopped}
-                view={view}
-                onView={(next) => {
-                  showReport(false);
-                  setReason(null);
-                  setView(next === view ? null : next);
-                }}
-              />
+              {dealForm && <div className="rounded-xl bg-card p-5">{dealForm}</div>}
+              <PipelineFunnel funnel={funnel} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)}>
+                <PipelineFigures
+                  stages={stages}
+                  deals={counted}
+                  stopped={stopped}
+                  view={view}
+                  onView={(next) => {
+                    showReport(false);
+                    setReason(null);
+                    setView(next === view ? null : next);
+                  }}
+                />
+              </PipelineFunnel>
               <ReasonChips
                 label={t("whyNot")}
                 reasons={reasons}
@@ -652,15 +667,23 @@ function Pipelines() {
               }}
               onDealMoved={handleDealMoved}
               onAddDeal={handleAddDeal}
+              openDeal={openDeal}
+              onOpenDeal={openLine}
               onEditDeal={handleEditDeal}
+              onChanged={() => {
+                void refreshDeals();
+                setRound((n) => n + 1);
+              }}
+              form={dealForm}
             />
           )}
-          {openStage && (
+          {openStage && !openDeal && (
             <StagePeople
               stage={openStage}
               settled={openStageId === startStageId}
               stopped={new Set(deals.flatMap((d) => (d.contact_id && d.stage_id === openStage.id && stopped.has(d.id) ? d.contact_id : [])))}
               stageOf={stageOf}
+              onOpen={(id) => openLine(deals.find((d) => d.contact_id === id && d.stage_id === stageOf.get(id)?.id) ?? null)}
               onBoard={() => {
                 if (!report) return goToStage(openStage.id);
                 // The column is on screen once the lines are.
@@ -729,18 +752,6 @@ function Pipelines() {
           }}
         />
       )}
-
-      {/* Deal Form (Sheet) */}
-      <DealForm
-        open={dealFormOpen}
-        onOpenChange={setDealFormOpen}
-        deal={editingDeal}
-        pipelineId={selectedPipelineId}
-        stages={stages}
-        defaultStageId={defaultStageId}
-        reasons={reasons.map(([r]) => r)}
-        onSaved={refreshDeals}
-      />
     </div>
   );
 }

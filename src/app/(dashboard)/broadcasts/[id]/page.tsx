@@ -465,7 +465,7 @@ export default function BroadcastDetailPage() {
       <FlowFunnel title={t('funnel')} stages={funnelSteps} />
 
       {/* Recipients Table */}
-      <div className="rounded-xl border border-border bg-card">
+      <section className="rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
           <h2 className="text-sm font-medium text-foreground">
             {statusFilter !== 'all'
@@ -580,7 +580,7 @@ export default function BroadcastDetailPage() {
             </Table>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

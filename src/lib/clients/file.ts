@@ -109,11 +109,11 @@ export function clientState(f: ClientFile, now: number): ClientState {
  * What comes next with a person, in one line: what they asked and nobody
  * answered, what they are owed, what a call agreed, or the last thing said.
  */
-export function nextMove(f: ClientFile, now: number): { kind: 'waiting' | 'owed' | 'agreed' | 'said'; text: string } | null {
+export function nextMove(f: ClientFile, now: number): { kind: 'waiting' | 'owed' | 'agreed' | 'said'; text: string; /** Since when they wait, or when it is due. */ at?: string | null } | null {
   const said = latestChat(f)?.last_message_text
-  if (said && clientState(f, now) === 'waiting') return { kind: 'waiting', text: said }
+  if (said && clientState(f, now) === 'waiting') return { kind: 'waiting', text: said, at: latestChat(f)!.last_inbound_at }
   const owed = f.care_items.filter((i) => i.status !== 'done').sort((a, b) => momentOf(a).localeCompare(momentOf(b)))[0]
-  if (owed) return { kind: 'owed', text: owed.title }
+  if (owed) return { kind: 'owed', text: owed.title, at: owed.starts_at ?? owed.due_at }
   const agreed = latestCall(f)?.next_step
   if (agreed) return { kind: 'agreed', text: agreed }
   return said ? { kind: 'said', text: said } : null

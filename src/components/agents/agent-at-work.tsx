@@ -87,13 +87,13 @@ export function AgentAtWork() {
         </div>
       </div>
       {rows.length > 0 && (
-        <section>
-          <h2 className="text-base">{t('title')}</h2>
+        <section className="rounded-xl bg-card p-4 sm:px-5">
+          <h2 className="text-base font-medium">{t('title')}</h2>
           <ul className="mt-3 grid gap-x-12 text-sm sm:grid-cols-2">
             {rows.map(({ label, status, tone }) => {
               const { icon: Icon, className } = STATUS[tone]
               return (
-                <li key={label} className="flex items-center justify-between gap-3 border-b border-border py-2.5">
+                <li key={label} className="flex items-center justify-between gap-3 border-t border-border py-2.5">
                   <span className="min-w-0 truncate">{label}</span>
                   <span className={cn('inline-flex shrink-0 items-center gap-1.5 text-xs', className)}>
                     <Icon className="size-3.5" aria-hidden />

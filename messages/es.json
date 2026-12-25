@@ -4000,7 +4000,33 @@
     "more": "Ver más",
     "seller": "Vendedor",
     "allSellers": "Todos los vendedores",
-    "whyNot": "Por qué no compran"
+    "whyNot": "Por qué no compran",
+    "thread": {
+      "all": "Volver a todos",
+      "came": "Llegó",
+      "messages": "{count, plural, =1 {1 mensaje} other {# mensajes}}",
+      "noAnswer": "Sin respuesta",
+      "seeCall": "Ver la llamada",
+      "agreed": "Quedaron en",
+      "reply": "Responder",
+      "none": "Falta acordar el siguiente paso.",
+      "still": "Nada acordado todavía.",
+      "knots": {
+        "talk": "Conversaron",
+        "sent": "Escribimos",
+        "call": "Llamada",
+        "missed": "No contestó",
+        "customer": "Cliente",
+        "bought": "Compró",
+        "solved": "Resuelto",
+        "waiting": "Espera respuesta",
+        "owed": "Pendiente",
+        "next": "Lo que sigue",
+        "stopped": "Detenido",
+        "lost": "No compró"
+      },
+      "unsaid": "No dijo por qué."
+    }
   },
   "Care": {
     "title": "Servicio",

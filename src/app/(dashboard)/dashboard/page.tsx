@@ -120,11 +120,9 @@ function DashboardPageInner() {
   }
 
   return (
-    <div className="space-y-10">
-      <div className="space-y-5">
-        <OverviewHeader data={data} range={range} onRangeChange={handleRangeChange} />
-        {!(data && needsSetup(data.setup)) && <ReplyQueueCard data={data} now={now} />}
-      </div>
+    <div className="space-y-6">
+      <OverviewHeader data={data} range={range} onRangeChange={handleRangeChange} />
+      {!(data && needsSetup(data.setup)) && <ReplyQueueCard data={data} now={now} />}
 
       {data && needsSetup(data.setup) ? (
         <SetupChecklist setup={data.setup} />

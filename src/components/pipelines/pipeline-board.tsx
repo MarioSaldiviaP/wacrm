@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -19,14 +19,15 @@ import {
 import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { useThread, type Who } from "@/components/clients/client-thread";
 import type { AgentWork } from "@/components/stream/agent-node";
-import { useOwnMedium, useWaysIn } from "@/components/stream/origins";
+import { useOwnMedium, useWaysIn, wayOf } from "@/components/stream/origins";
 import { ProcessMap } from "@/components/stream/process-map";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import type { ClientFile } from "@/lib/clients/file";
 import { formatCurrencyShort } from "@/lib/currency";
-import { sourcesOf, type Origin, type Share } from "@/lib/engine/origin";
+import { sourcesOf, type Origin, type Share, type WayKey } from "@/lib/engine/origin";
 import { isAsideStage, lastTouch, pathFunnel } from "@/lib/pipeline-path";
 import { OUT, paceOf, type Traveler } from "@/lib/stream";
 import { cn } from "@/lib/utils";
@@ -49,10 +50,17 @@ interface PipelineBoardProps {
   now: number;
   onDealMoved: (dealId: string, newStageId: string) => void;
   onAddDeal: (stageId: string) => void;
+  /** Whose line is open; null, everybody's. */
+  openDeal: Deal | null;
+  onOpenDeal: (deal: Deal | null) => void;
   onEditDeal: (deal: Deal) => void;
-  /** The stage whose people are open, and the way to open another. */
+  /** Something changed in what is known about them. */
+  onChanged: () => void;
+  /** A deal's data, open: inside the same module, never over it. */
+  form?: ReactNode;
+  /** The stage whose people are open, and the way to open another or none. */
   openStageId: string | null;
-  onStage: (stageId: string) => void;
+  onStage: (stageId: string | null) => void;
   /** The column just asked for, lit for a moment. */
   litStageId?: string | null;
 }
@@ -69,8 +77,9 @@ const collide: CollisionDetection = (args) => {
 /**
  * The pipeline as one object: what brings people in, the agent that
  * attends them, the stages they go through and, under each one, who is
- * there. Those who left the path fall from the agent. Touching somebody
- * shows them everywhere.
+ * there. Those who left the path fall from the agent. Pointing at somebody
+ * shows them everywhere; touching them opens their line, right there: the
+ * others step back and theirs becomes everything that happened with them.
  */
 export function PipelineBoard({
   stages,
@@ -83,7 +92,11 @@ export function PipelineBoard({
   now,
   onDealMoved,
   onAddDeal,
+  openDeal,
+  onOpenDeal,
   onEditDeal,
+  onChanged,
+  form,
   openStageId,
   onStage,
   litStageId,
@@ -93,8 +106,9 @@ export function PipelineBoard({
   const { defaultCurrency } = useAuth();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
   const [lit, setLit] = useState<ReadonlySet<string> | null>(null);
-  // Who came in the way being looked at.
+  // Who came in the way being looked at, and the one that is open.
   const [group, setGroup] = useState<ReadonlySet<string> | null>(null);
+  const [from, setFrom] = useState<WayKey | null>(null);
 
   const sorted = useMemo(() => [...stages].sort((a, b) => a.position - b.position), [stages]);
   const path = useMemo(() => sorted.filter((s) => !isAsideStage(s.name)), [sorted]);
@@ -148,29 +162,78 @@ export function PipelineBoard({
     onDealMoved(deal.id, target);
   }
 
-  const open = aside.find((s) => s.id === openStageId);
+  const dealOf = (id: string) => deals.find((d) => d.id === id);
   const originOf = (deal: Deal) => (deal.contact_id ? origins.get(deal.contact_id) : undefined);
+  const fileOf = (deal: Deal) => (deal.contact_id ? files.get(deal.contact_id) : undefined);
+
+  // Whose line is open, and everybody else in the order they are listed.
+  const who = useMemo<Who | null>(() => {
+    const file = openDeal?.contact_id ? files.get(openDeal.contact_id) : undefined;
+    if (!openDeal || !file) return null;
+    const away = sorted.some((s) => s.id === openDeal.stage_id && isAsideStage(s.name));
+    return { file, stages, deal: openDeal, stopped: openDeal.status === "lost" || away || stopped.has(openDeal.id), origin: origins.get(file.id) };
+  }, [openDeal, files, origins, sorted, stages, stopped]);
+  const inOrder = useMemo(() => sorted.flatMap((s) => (byStage.get(s.id) ?? []).filter((d) => d.contact_id)), [sorted, byStage]);
+  const step = useCallback(
+    (by: 1 | -1) => {
+      const at = inOrder.findIndex((d) => d.id === openDeal?.id);
+      if (at >= 0) onOpenDeal(inOrder[(at + by + inOrder.length) % inOrder.length]);
+    },
+    [inOrder, openDeal, onOpenDeal],
+  );
+  const back = useCallback(() => {
+    setLit(null);
+    onOpenDeal(null);
+  }, [onOpenDeal]);
+  const thread = useThread(who, {
+    now,
+    onClose: back,
+    onStep: step,
+    onEdit: () => openDeal && onEditDeal(openDeal),
+    editing: !!form,
+    onChanged,
+  });
+
+  // A way in opens like a line does: straight to them when it is one person, their list when they are more.
+  const cameBy = (key: WayKey | null) => {
+    const media: string[] = wayOf(ways, key)?.media ?? [];
+    return inOrder.filter((d) => d.status !== "lost" && media.includes(originOf(d)?.key ?? ""));
+  };
+  const arrived = cameBy(from);
+  const leave = () => {
+    setFrom(null);
+    setGroup(null);
+  };
+  const choose = (key: WayKey | null) => {
+    const them = cameBy(key);
+    if (them.length === 1) return onOpenDeal(them[0]);
+    if (key) onStage(null);
+    setFrom(key);
+  };
+
+  const open = aside.find((s) => s.id === openStageId);
   const worth = (stageId: string, from?: Share) =>
     (byStage.get(stageId) ?? []).reduce((sum, d) => {
       const medium = originOf(d)?.key;
       return d.status === "lost" || (from && !(medium && from.media.includes(medium))) ? sum : sum + Number(d.value || 0);
     }, 0);
-  const fileOf = (deal: Deal) => (deal.contact_id ? files.get(deal.contact_id) : undefined);
+  const facts = (deal: Deal) => ({
+    deal,
+    file: fileOf(deal),
+    now,
+    stopped: stopped.has(deal.id),
+    lit: lit?.size === 1 && lit.has(deal.id),
+    onOpen: onOpenDeal,
+  });
   const card = (deal: Deal) => (
     <DraggableDealCard
       key={deal.id}
-      deal={deal}
-      file={fileOf(deal)}
-      now={now}
+      {...facts(deal)}
       full={deal.stage_id === open?.id}
-      stopped={stopped.has(deal.id)}
       dim={(!!focus && !focus.has(deal.id)) || (!!group && !group.has(deal.id))}
-      lit={lit?.size === 1 && lit.has(deal.id)}
-      onEdit={onEditDeal}
       onLit={(on) => setLit(on ? new Set([deal.id]) : null)}
     />
   );
-  const dealOf = (id: string) => deals.find((d) => d.id === id);
 
   return (
     <DndContext
@@ -180,74 +243,91 @@ export function PipelineBoard({
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveDealId(null)}
     >
-      <ProcessMap
-        className="h-64 sm:h-[clamp(16rem,38dvh,26rem)]"
-        min="6.75rem"
-        agent={agent}
-        ways={ways}
-        came={reached[0]?.count}
-        own={own}
-        onOwn={setOwn}
-        onFrom={setGroup}
-        stages={path.map((stage, i) => ({
-          key: stage.id,
-          name: stage.name,
-          note: (from) => {
-            const [count, all] = from ? [from.reached[i], from.count] : [reached[i].count, reached[0].count];
-            const money = worth(stage.id, from);
-            return [
-              i > 0 && all > 0 && tStream("reached", { percent: Math.round((count / all) * 100) }),
-              money > 0 && formatCurrencyShort(money, defaultCurrency),
-            ].filter(Boolean).join(" · ");
-          },
-          open: stage.id === openStageId,
-          // The last one is where people are customers: they have their own page.
-          href: i === path.length - 1 && path.length > 1 ? "/customers" : undefined,
-          onSelect: () => onStage(stage.id),
-        }))}
-        people={people}
-        lit={lit ?? focus}
-        onLit={setLit}
-        onPick={(id) => {
-          const deal = dealOf(id);
-          if (deal) onEditDeal(deal);
-        }}
-        tell={(id) => {
-          const deal = dealOf(id);
-          return deal && <DealFacts deal={deal} file={fileOf(deal)} origin={originOf(deal)} now={now} />;
-        }}
-        out={
-          aside.length > 0 && (
-            <ul aria-label={t("aside")} className="pt-2 max-sm:pt-4">
-              {aside.map((stage) => {
-                const there = byStage.get(stage.id) ?? [];
-                return (
-                  <AsideStage
-                    key={stage.id}
-                    stage={stage}
-                    count={there.length}
-                    lit={stage.id === litStageId}
-                    open={stage.id === openStageId}
-                    onOpen={() => onStage(stage.id)}
-                    onLit={(on) => setLit(on && there.length ? new Set(there.map((d) => d.id)) : null)}
-                  />
-                );
-              })}
-            </ul>
-          )
-        }
-      >
-        {path.map((stage) => (
-          <StageColumn key={stage.id} stage={stage} lit={stage.id === litStageId} full={!!focus} onAdd={() => onAddDeal(stage.id)}>
-            {(byStage.get(stage.id) ?? []).map(card)}
-          </StageColumn>
-        ))}
-      </ProcessMap>
+      <section className="rounded-xl bg-card p-3 sm:px-5 sm:py-4">
+        {thread?.head}
+        {form && <div className="px-1 pb-4">{form}</div>}
+        <ProcessMap
+          {...(thread?.map ?? {
+            className: "h-64 sm:h-[clamp(16rem,38dvh,26rem)]",
+            min: "6.75rem",
+            agent,
+            ways,
+            came: reached[0]?.count,
+            own,
+            onOwn: setOwn,
+            onFrom: setGroup,
+            chosen: [from, choose],
+            stages: path.map((stage, i) => ({
+              key: stage.id,
+              name: stage.name,
+              note: (of) => {
+                const [count, all] = of ? [of.reached[i], of.count] : [reached[i].count, reached[0].count];
+                const money = worth(stage.id, of);
+                return [
+                  i > 0 && all > 0 && tStream("reached", { percent: Math.round((count / all) * 100) }),
+                  money > 0 && formatCurrencyShort(money, defaultCurrency),
+                ].filter(Boolean).join(" · ");
+              },
+              open: stage.id === openStageId,
+              // The last one is where people are customers: they have their own page.
+              href: i === path.length - 1 && path.length > 1 ? "/customers" : undefined,
+              onSelect: () => {
+                leave();
+                onStage(stage.id);
+              },
+            })),
+            people,
+            // Until their line is known, it is the one in front.
+            lit: who && openDeal ? new Set([openDeal.id]) : (lit ?? focus),
+            onLit: setLit,
+            onPick: (id) => {
+              const deal = dealOf(id);
+              if (deal) onOpenDeal(deal);
+            },
+            tell: (id) => {
+              const deal = dealOf(id);
+              return deal && !who && <DealFacts deal={deal} file={fileOf(deal)} origin={originOf(deal)} now={now} />;
+            },
+            out: aside.length > 0 && (
+              <ul aria-label={t("aside")} className="pt-2 max-sm:pt-4">
+                {aside.map((stage) => {
+                  const there = byStage.get(stage.id) ?? [];
+                  return (
+                    <AsideStage
+                      key={stage.id}
+                      stage={stage}
+                      count={there.length}
+                      lit={stage.id === litStageId}
+                      open={stage.id === openStageId}
+                      onOpen={() => {
+                        leave();
+                        onStage(stage.id);
+                      }}
+                      onLit={(on) => setLit(on && there.length ? new Set(there.map((d) => d.id)) : null)}
+                    />
+                  );
+                })}
+              </ul>
+            ),
+            children: path.map((stage) => (
+              <StageColumn key={stage.id} stage={stage} lit={stage.id === litStageId} full={!!focus} onAdd={() => onAddDeal(stage.id)}>
+                {(byStage.get(stage.id) ?? []).map(card)}
+              </StageColumn>
+            )),
+          })}
+        />
+      </section>
 
-      {open && (
-        <AsidePeople key={open.id} stage={open} onClose={() => onStage(open.id)}>
+      {thread?.below}
+      {!who && open && (
+        <SomePeople key={open.id} name={open.name} onClose={() => onStage(null)}>
           {(byStage.get(open.id) ?? []).map(card)}
-        </AsidePeople>
+        </SomePeople>
+      )}
+      {!who && arrived.length > 0 && (
+        <SomePeople key={from} name={wayOf(ways, from)!.name} onClose={leave}>
+          {arrived.map((deal) => <DealCard key={deal.id} {...facts(deal)} full />)}
+        </SomePeople>
       )}
 
       <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
@@ -256,7 +336,7 @@ export function PipelineBoard({
             deal={activeDeal}
             now={now}
             stopped={stopped.has(activeDeal.id)}
-            onEdit={() => {}}
+            onOpen={() => {}}
             isOverlay
           />
         ) : null}
@@ -334,15 +414,15 @@ function AsideStage({
   );
 }
 
-/** Who is in one of those: they can be dragged back to the path from here. */
-function AsidePeople({ stage, onClose, children }: { stage: PipelineStage; onClose: () => void; children: ReactNode[] }) {
+/** The people of something that was touched: a stage off the path, from where they can be dragged back to it, or a way in. */
+function SomePeople({ name, onClose, children }: { name: string; onClose: () => void; children: ReactNode[] }) {
   const t = useTranslations("Pipelines.people");
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), []);
+  useEffect(() => void ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), []);
   return (
-    <section ref={ref} aria-label={stage.name} className="rise mt-6 scroll-mb-6">
+    <section ref={ref} aria-label={name} className="rise scroll-mb-6 rounded-xl bg-card p-3 sm:px-5 sm:py-4">
       <div className="mb-2 flex items-center gap-2 px-3">
-        <h2 className="text-sm font-medium">{stage.name}</h2>
+        <h2 className="text-base font-medium">{name}</h2>
         <span className="text-sm text-(--ink-2) tabular-nums">{children.length}</span>
         <Button variant="ghost" size="icon-sm" className="ml-auto" onClick={onClose} aria-label={t("close")} title={t("close")}>
           <X />

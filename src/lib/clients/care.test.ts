@@ -15,6 +15,8 @@ it('tells who is leaving by their own rhythm, not by a fixed number of days', ()
 
 it('is overdue from the day after, by the local calendar', () => {
   expect(dayOf(NOW)).toBe('2026-12-23')
+  // 23:30 there, already tomorrow for a server in UTC.
+  expect(dayOf(Date.parse('2026-12-24T02:30:00Z'))).toBe('2026-12-23')
   expect(isOverdue({ status: 'todo', due_at: '2026-12-23' }, NOW)).toBe(false)
   expect(isOverdue({ status: 'doing', due_at: '2026-12-22' }, NOW)).toBe(true)
   expect(isOverdue({ status: 'done', due_at: '2026-12-22' }, NOW)).toBe(false)

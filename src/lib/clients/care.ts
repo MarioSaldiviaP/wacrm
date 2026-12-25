@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+import { AGENT_DEFAULTS } from '@/lib/ai/agent/defaults'
 import { detectDelimiter, parseCsvLine } from '@/lib/contacts/parse-contact-csv'
 import { normalizeKey } from '@/lib/contacts/dedupe'
 import type { Visit } from '@/lib/visits/plan'
@@ -34,11 +35,8 @@ export interface CareItem extends Visit {
 }
 
 const DAY = 86_400_000
-/** The local calendar day of a moment, YYYY-MM-DD. */
-export const dayOf = (ms: number) => {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+/** The calendar day of a moment, YYYY-MM-DD: the same in the browser and on a server that runs in UTC. */
+export const dayOf = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: AGENT_DEFAULTS.timezone })
 export const daysSince = (day: string, now: number) => Math.round((Date.parse(dayOf(now)) - Date.parse(day)) / DAY)
 
 /** How far into their usual rhythm they are: 1 = due to buy today. */

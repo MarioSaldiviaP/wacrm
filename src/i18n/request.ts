@@ -1,4 +1,5 @@
 import { getRequestConfig } from 'next-intl/server';
+import { AGENT_DEFAULTS } from '@/lib/ai/agent/defaults';
 import { applyBrandToMessages } from '@/lib/brand';
 import { getRequestBrandId } from '@/lib/brand-request';
 
@@ -26,5 +27,8 @@ export default getRequestConfig(async () => {
   return {
     locale,
     messages: applyBrandToMessages(messages, locale, await getRequestBrandId()),
+    // Without it every hour follows the server's clock: UTC once deployed.
+    // ponytail: one zone for everybody; read the account's when one is elsewhere.
+    timeZone: AGENT_DEFAULTS.timezone,
   };
 });

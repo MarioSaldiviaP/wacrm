@@ -275,7 +275,7 @@ function InboxPageInner() {
                     unread_count:
                       activeConversation?.id === newMsg.conversation_id
                         ? 0
-                        : c.unread_count + 1,
+                        : c.unread_count + (newMsg.sender_type === "customer" ? 1 : 0),
                   }
                 : c,
             ),

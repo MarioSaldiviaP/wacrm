@@ -63,6 +63,39 @@ export function callResult(id, vars, phone) {
   }
 }
 
+/**
+ * The same for a call about visits: whoever answers knows how the first one
+ * went and not the rest. Nobody picks up a phone that ends in zero.
+ */
+export function visitResult(id, vars, phone) {
+  if (phone.endsWith('0')) return { type: 'call_initiation_failure', data: { conversation_id: id, failure_reason: 'no-answer' } }
+  const [customer] = vars.visitas.match(/(?<=^- ).+?(?=: )/m)
+  const lines = [
+    ['agent', vars.saludo, 0],
+    ['user', 'Sí, dime. Le gustó, pero lo está comparando con otro por el precio.', 9],
+    ['agent', 'Entiendo. Dejo anotado que lo está pensando por el precio. Gracias.', 16],
+  ]
+  return {
+    type: 'post_call_transcription',
+    data: {
+      conversation_id: id,
+      agent_name: 'Visitas (muestra)',
+      has_audio: false,
+      metadata: {
+        start_time_unix_secs: Math.floor((Date.now() - CALL_MS) / 1000),
+        call_duration_secs: 24,
+        phone_call: { direction: 'outbound', external_number: phone, call_result: 'answered' },
+      },
+      conversation_initiation_client_data: { dynamic_variables: vars },
+      transcript: lines.map(([role, message, at]) => ({ role, message, time_in_call_secs: at })),
+      analysis: {
+        transcript_summary: `${customer} lo está pensando: lo compara con otro por el precio.`,
+        data_collection_results: { resultados: { value: `${customer} | thinking | Precio | Lo compara con otro` }, no_contactar: { value: false } },
+      },
+    },
+  }
+}
+
 async function deliver(payload) {
   const body = JSON.stringify(payload)
   const t = Math.floor(Date.now() / 1000)
@@ -163,11 +196,14 @@ http
       const id = `muestra_${crypto.randomUUID()}`
       const vars = body.conversation_initiation_client_data.dynamic_variables
       setTimeout(
-        () => deliver(callResult(id, vars, body.to_number)).catch((e) => console.error(e.message)),
+        () => deliver((vars.visitas ? visitResult : callResult)(id, vars, body.to_number)).catch((e) => console.error(e.message)),
         CALL_MS,
       )
       return json({ success: true, conversation_id: id })
     }
+    if (path === '/v1/convai/agents/create') return json({ agent_id: 'agente-visitas-muestra' })
+    if (path.startsWith('/v1/convai/agents/'))
+      return json({ conversation_config: { agent: { prompt: { llm: 'claude-haiku-5-5' } }, tts: { voice_id: 'voz-muestra' } } })
     if (path === '/v1/convai/agents')
       return json({ agents: [{ agent_id: 'agente-muestra', name: 'Agente de voz (muestra)' }] })
     if (path === '/v1/convai/phone-numbers')

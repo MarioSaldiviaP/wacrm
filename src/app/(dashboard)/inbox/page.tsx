@@ -714,6 +714,7 @@ function InboxPageInner() {
           <div className="hidden lg:block">
             <ContactSidebar
               contact={activeContact}
+              movedAt={activeConversation?.last_message_at}
               onTagsChange={handleContactTagsChange}
             />
           </div>

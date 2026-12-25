@@ -208,6 +208,8 @@ export interface RunAgentTurnArgs {
   messages: AgentMessage[]
   /** Runs one tool and returns what the model should be told. */
   executeTool: (name: AgentToolName, input: AgentToolInput) => Promise<string>
+  /** Tools only some accounts have, by name: orders, visits. */
+  extra?: Record<string, (input: AgentToolInput) => Promise<string>>
   /** Per-call provider timeout. */
   timeoutMs: number
   /** Clock, for the turn budget. Injected in tests. */
@@ -303,6 +305,11 @@ export async function runAgentTurn(
             console.error(`[ai agent] tool ${use.name} failed:`, err)
             return TOOL_RESULT.failed
           })
+      } else if (args.extra && Object.hasOwn(args.extra, use.name)) {
+        content = await args.extra[use.name](use.input ?? {}).catch((err) => {
+          console.error(`[ai agent] tool ${use.name} failed:`, err)
+          return TOOL_RESULT.failed
+        })
       } else {
         content = TOOL_RESULT.unknown
       }

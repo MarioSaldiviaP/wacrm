@@ -1,6 +1,9 @@
 import type { CareKind, CareStatus } from '@/lib/clients/care'
 import type { Medium } from '@/lib/contacts/media'
+import type { ErpOrder } from '@/lib/erp/types'
 import { isAsideStage } from '@/lib/pipeline-path'
+import { FRESH, HOLIDAYS, MARK, momentAt, nextStep, type Visit, type VisitOutcome } from '@/lib/visits/plan'
+import { VISIT_MESSAGES, visitParams, visitTemplatePayload, visitText, visitWhen } from '@/lib/visits/templates'
 import type { DemoRecord } from '@/lib/voice/demo'
 
 // ============================================================
@@ -36,6 +39,22 @@ interface Call {
   lines: [who: 'a' | 'u', text: string][]
 }
 
+/**
+ * A visit. What was done about it comes from the same plan the system follows
+ * (visits/plan.ts), and so does what its customer was written.
+ */
+interface DemoVisit {
+  title: string
+  /** Working days from today, back when negative, and the hour. */
+  when?: [day: number, clock: string]
+  /** In hours ago: asked for, confirmed if somebody did, and when they said they were going. */
+  asked: number
+  confirmed?: number
+  going?: number
+  /** `hoursAgo`: when they said it in the chat. */
+  outcome?: { what: VisitOutcome; note: string } & ({ by: 'customer'; hoursAgo: number } | { by: 'seller' | 'customer'; call: Omit<Call, 'hoursAgo'> })
+}
+
 export interface DemoPerson {
   name: string
   company: string
@@ -59,6 +78,7 @@ export interface DemoPerson {
   reply?: string
   /** `due`: how many working days from today. */
   todo?: [kind: CareKind, title: string, status: CareStatus, due: number, waitsOn: 'us' | 'customer', source: 'team' | 'agent', hoursAgo: number][]
+  visits?: DemoVisit[]
   alert?: [type: 'demo' | 'handoff' | 'hot_lead', title: string, body: string, hoursAgo: number]
   call?: Call
   /** Rang and nobody answered. */
@@ -96,8 +116,16 @@ export interface DemoWorld {
     credit: boolean
     priceList: string
     products: [code: string, name: string, unit: string, netPrice: number, stock: number][]
+    /** What one costs from a quantity on. */
+    volume?: [code: string, from: number, netPrice: number][]
     baskets: Basket[]
   }
+  /**
+   * Orders that come in while it is being watched (live.ts): these are the
+   * words, and every figure is what the ERP answers. Without `wants`, they
+   * say yes to what they were just shown.
+   */
+  live?: { who: string; says: string; wants?: Basket }[]
 }
 
 const HOUR = 3_600_000
@@ -107,9 +135,8 @@ const VAT = 1.19
 const SENT = 98
 /** Same measure as the calls page: voice, model and line. */
 const PER_MINUTE_USD = 0.17
-const zone = { timeZone: 'America/Santiago' } as const
-// ponytail: only the holidays with a fixed date; Easter and the moving ones count as working days.
-const HOLIDAYS = ['01-01', '05-01', '05-21', '09-18', '09-19', '12-08', '12-25']
+const ZONE = 'America/Santiago'
+const zone = { timeZone: ZONE } as const
 
 /** YYYY-MM-DD in Chile. */
 const dateOf = (at: number) => new Date(at).toLocaleDateString('en-CA', zone)
@@ -120,7 +147,7 @@ function workday(n: number, now: number) {
   for (let left = Math.abs(n); left > 0; ) {
     at += Math.sign(n) * DAY
     const day = dateOf(at)
-    if (new Date(day).getUTCDay() % 6 && !HOLIDAYS.includes(day.slice(5))) left--
+    if (new Date(day).getUTCDay() % 6 && !HOLIDAYS[ZONE].includes(day.slice(5))) left--
   }
   return at
 }
@@ -153,7 +180,32 @@ function fill(text: string, name: string, now: number, said = now) {
 
 /** Phones that can't exist: no Chilean mobile starts with a zero. */
 const PHONE = '569000001'
-const phoneOf = (i: number) => PHONE + String(i + 1).padStart(2, '0')
+const SELLER_PHONE = '569000002'
+const phoneOf = (i: number, of = PHONE) => of + String(i + 1).padStart(2, '0')
+
+/** A visit with all that has been done about it by now. */
+function visitSoFar(v: DemoVisit, seller: string | null, sellerPhone: string | null, now: number): Visit {
+  const iso = (at: number) => new Date(at).toISOString()
+  let visit: Visit = {
+    ...FRESH,
+    status: v.confirmed ? 'doing' : 'todo',
+    starts_at: v.when ? momentAt(dateOf(workday(v.when[0], now)), v.when[1], ZONE)!.toISOString() : null,
+    seller, seller_phone: sellerPhone,
+    confirmed_at: v.confirmed ? iso(moment(v.confirmed, now)) : null,
+    attending_at: v.going ? iso(moment(v.going, now)) : null,
+  }
+  if (!v.confirmed) return visit
+  const { outcome } = v
+  const last = outcome && 'call' in outcome ? MARK[outcome.by] : null
+  const until = outcome && 'hoursAgo' in outcome ? moment(outcome.hoursAgo, now) : now
+  for (let at = moment(v.confirmed, now); !last || !visit[last]; ) {
+    const next = nextStep(visit, { zone: ZONE, now: at, calls: true })
+    if (!next || next.at > until) break
+    at = next.at
+    visit = { ...visit, [MARK[next.step]]: iso(at) }
+  }
+  return outcome ? { ...visit, status: 'done', outcome: outcome.what, outcome_note: outcome.note, outcome_by: outcome.by } : visit
+}
 
 /** Everybody in the world. The rest of the portfolio gets its chat from how it buys. */
 function everybody(world: DemoWorld): DemoPerson[] {
@@ -206,6 +258,10 @@ function transcript(lines: Call['lines'], seconds: number) {
 }
 
 type Row = Record<string, unknown>
+/** What a pending item leaves empty: only a visit fills it in. */
+const CARE = { due_at: null, done_at: null, starts_at: null, seller: null, seller_phone: null, ...FRESH }
+
+export const attendsVisits = (world: DemoWorld) => world.people.some((p) => p.visits)
 
 /** The rows of a demo account, by table. Every row of a table has the same keys. */
 export function demoRows(world: DemoWorld, accountId: string, userId: string, now = Date.now()) {
@@ -252,18 +308,37 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
     }),
   )
 
-  everybody(world).forEach((p, i) => {
+  const iso = (moment: number) => new Date(moment).toISOString()
+  const all = everybody(world)
+  const sellers = [...new Set(all.flatMap((p) => p.seller ?? []))]
+
+  all.forEach((p, i) => {
     const contactId = id()
     const chatId = p.chat ? id() : null
     const phone = phoneOf(i)
+    const sellerPhone = p.seller ? `+${phoneOf(sellers.indexOf(p.seller), SELLER_PHONE)}` : null
     const say = (text: string, hoursAgo = 0) => fill(text, p.name, now, moment(hoursAgo, now))
-    const chat = p.chat ?? []
-    const [last] = chat.slice(-1)
-    const met = chat[0]?.[2] ?? 24
+    const visits = (p.visits ?? []).map((v) => {
+      const so = visitSoFar(v, p.seller ?? null, sellerPhone, now)
+      const { outcome } = v
+      const ended = outcome && ('hoursAgo' in outcome ? moment(outcome.hoursAgo, now) : Date.parse(so[MARK[outcome.by]]!))
+      return { ...v, so, ended }
+    })
+    // What they were written about a visit takes its place among the rest.
+    const chat = [
+      ...(p.chat ?? []).map(([who, text, ago]) => ({ who, text: say(text, ago), ago, at: moment(ago, now), auto: false })),
+      ...visits.flatMap(({ so }) => VISIT_MESSAGES.flatMap((m) => {
+        const sent = Date.parse(so[MARK[m]] ?? '')
+        const facts = { name: p.name, startsAt: so.starts_at!, seller: so.seller }
+        return sent ? [{ who: 'b' as const, text: visitText(m, visitParams(m, facts, ZONE, 'es'), 'es'), ago: (now - sent) / HOUR, at: sent, auto: true }] : []
+      })),
+    ].sort((a, b) => a.at - b.at)
+    const last = chat.at(-1)
+    const met = chat[0]?.ago ?? 24
     const mine = { account_id: accountId, contact_id: contactId }
-    const theirs = chat.filter(([who]) => who === 'c')
+    const theirs = chat.filter(({ who }) => who === 'c')
     // Whoever gets a follow-up had already written the day before.
-    const wrote = !p.missed && chat[0]?.[0] === 'b' ? met + 24 : theirs[0]?.[2]
+    const wrote = !p.missed && chat[0]?.who === 'b' ? met + 24 : theirs[0]?.ago
     const came = at(Math.max(met, wrote ?? 0, p.missed?.hoursAgo ?? 0))
 
     // Whoever already buys was here long before this chat.
@@ -277,35 +352,35 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
     rows.contact_tags.push({ contact_id: contactId, tag_id: tagId(p.tag) })
 
     if (last) {
-      const waits = last[0] === 'c'
-      const closed = !waits && last[2] > 48
+      const waits = last.who === 'c'
+      const closed = !waits && last.ago > 48
       let unread = 0
-      while (chat.at(-1 - unread)?.[0] === 'c') unread++
+      while (chat.at(-1 - unread)?.who === 'c') unread++
       rows.conversations.push({
         id: chatId, ...own, contact_id: contactId,
         status: closed ? 'closed' : 'open',
-        closed_at: closed ? at(last[2]) : null,
+        closed_at: closed ? iso(last.at) : null,
         // What just came in is still nobody's.
-        assigned_agent_id: waits && last[2] < 1 ? null : userId,
-        last_message_text: say(last[1], last[2]), last_message_at: at(last[2]),
+        assigned_agent_id: waits && last.ago < 1 ? null : userId,
+        last_message_text: last.text, last_message_at: iso(last.at),
         unread_count: unread, created_at: came, first_inbound_at: wrote ? at(wrote) : null,
-        ai_autoreply_disabled: !!p.handoff, ai_handoff_summary: p.handoff ? say(p.handoff, last[2]) : null,
+        ai_autoreply_disabled: !!p.handoff, ai_handoff_summary: p.handoff ? say(p.handoff, last.ago) : null,
       })
-      chat.forEach(([who, text, ago], k) => {
+      chat.forEach(({ who, text, ago, at: said, auto: sent }, k) => {
         // The assistant answers. What goes out when nobody just wrote is a follow-up.
         const prev = chat[k - 1]
-        const followUp = who === 'b' && (prev?.[0] !== 'c' || prev[2] - ago > 12)
+        const followUp = who === 'b' && (sent || prev?.who !== 'c' || prev.ago - ago > 12)
         rows.messages.push({
           id: id(), conversation_id: chatId,
           sender_type: who === 'c' ? 'customer' : who === 'b' ? 'bot' : 'agent',
           sender_id: who === 'p' ? userId : null,
-          ai_generated: who === 'b' && !followUp, content_type: 'text', content_text: say(text, ago),
-          status: who === 'c' ? 'delivered' : 'read', message_id: `demo-${k + 1}`, created_at: at(ago),
+          ai_generated: who === 'b' && !followUp, content_type: 'text', content_text: text,
+          status: who === 'c' ? 'delivered' : 'read', message_id: `demo-${k + 1}`, created_at: iso(said),
         })
         if (followUp && text.includes(auto.asks)) {
           rows.automation_logs.push({
             id: id(), ...own, automation_id: automationId, contact_id: contactId, trigger_event: 'tag_added', status: 'success',
-            steps_executed: steps.map((step) => ({ step_id: step.id, step_type: step.step_type, status: 'success' })), created_at: at(ago),
+            steps_executed: steps.map((step) => ({ step_id: step.id, step_type: step.step_type, status: 'success' })), created_at: iso(said),
           })
         }
       })
@@ -314,7 +389,7 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
     if (p.deal) {
       const { title, stage, value, lost, why } = p.deal
       const status = lost ? 'lost' : stage === customers ? 'won' : 'open'
-      const moved = at(last?.[2] ?? 24)
+      const moved = iso(Math.max(last?.at ?? moment(24, now), ...visits.map((v) => v.ended ?? 0)))
       rows.deals.push({
         id: id(), ...own, pipeline_id: pipelineId, stage_id: stages.get(stage), contact_id: contactId, conversation_id: chatId,
         title, value, currency: 'CLP', status, lost_reason: lost ?? why ?? null,
@@ -324,7 +399,7 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
 
     // The broadcast went to these: who answered it, and who hasn't written since.
     const answered = !!p.campaign && wrote! < SENT
-    if (answered || (theirs.at(-1)?.[2] ?? Infinity) >= SENT) {
+    if (answered || (theirs.at(-1)?.ago ?? Infinity) >= SENT) {
       const read = answered || i % 4 > 0
       rows.broadcast_recipients.push({
         id: id(), broadcast_id: broadcastId, contact_id: contactId, status: answered ? 'replied' : read ? 'read' : 'delivered',
@@ -338,43 +413,77 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
       rows.customer_care.push({
         ...mine, seller: p.seller ?? null, zone: p.zone ?? null,
         last_order_at: dateOf(daysBack(daysAgo, now)), order_every_days: every, monthly_value: month,
-        no_buy_reason: p.noBuy ?? null, updated_at: at(last?.[2] ?? 24),
+        no_buy_reason: p.noBuy ?? null, updated_at: last ? iso(last.at) : at(24),
       })
     }
 
     for (const [kind, title, status, due, waits_on, source, ago] of p.todo ?? []) {
       rows.care_items.push({
-        id: id(), ...mine, kind, title: say(title, ago), status, waits_on, source,
-        due_at: dateOf(due < 0 ? daysBack(-due, now) : workday(due, now)), created_at: at(ago), done_at: status === 'done' ? at(ago * 0.7) : null,
+        id: id(), ...mine, kind, title: say(title, ago), status, waits_on, source, created_at: at(ago), ...CARE,
+        due_at: dateOf(due < 0 ? daysBack(-due, now) : workday(due, now)), done_at: status === 'done' ? at(ago * 0.7) : null,
       })
     }
 
+    const alert = (type: string, title: string, body: string, when: number) =>
+      rows.notifications.push({ id: id(), ...own, type: `ai_agent_${type}`, conversation_id: chatId, contact_id: contactId, title, body, created_at: iso(when) })
     if (p.alert) {
       const [type, title, body, ago] = p.alert
-      rows.notifications.push({ id: id(), ...own, type: `ai_agent_${type}`, conversation_id: chatId, contact_id: contactId, title: say(title, ago), body: say(body, ago), created_at: at(ago) })
+      alert(type, say(title, ago), say(body, ago), moment(ago, now))
     }
 
+    /** One call, to them or to who received them. Without lines, nobody answered. */
+    const ring = (when: number, call: Partial<Call>, visit?: Visit, callee: string | null = null) => {
+      const { lines } = call
+      const seconds = lines ? Math.round(call.minutes! * 60) : 0
+      const told = (text?: string) =>
+        text ? fill(visit ? text.replaceAll('{v}', visitWhen(visit.starts_at!, ZONE, 'es', false)) : text, p.name, now, when) : null
+      const row = {
+        id: id(), ...mine, contact_id: callee ? null : contactId, callee, conversation_id: `demo-${rows.voice_calls.length + 1}`,
+        agent_name: 'Sophie', phone: callee ? sellerPhone : `+${phone}`,
+        status: lines ? 'done' : 'failed', failure_reason: lines ? null : 'no-answer', answered: !!lines,
+        started_at: iso(when), processed_at: iso(when), duration_secs: seconds,
+        cost_usd: Number(((seconds / 60) * PER_MINUTE_USD).toFixed(2)), accepts_whatsapp: lines && !visit ? true : null,
+        scenario: told(call.scenario), objective: told(call.objective), summary: told(call.summary),
+        interest: call.interest ?? null, pain: told(call.pain), questions: told(call.questions),
+        agreement: told(call.agreement), next_step: told(call.next), outcome: call.outcome ?? null,
+        transcript: lines ? transcript(lines.map(([who, text]) => [who, told(text)!]), seconds) : [],
+      }
+      rows.voice_calls.push(row)
+      return row.id
+    }
     const call = p.call ?? p.missed
-    if (call) {
-      const talked = p.call
-      const seconds = talked ? Math.round(talked.minutes * 60) : 0
-      const told = (text?: string) => (text ? say(text, call.hoursAgo) : null)
-      rows.voice_calls.push({
-        id: id(), ...mine, conversation_id: `demo-${i + 1}`, agent_name: 'Sophie', phone: `+${phone}`,
-        status: talked ? 'done' : 'failed', failure_reason: talked ? null : 'no-answer', answered: !!talked,
-        started_at: at(call.hoursAgo), processed_at: at(call.hoursAgo), duration_secs: seconds,
-        cost_usd: Number(((seconds / 60) * PER_MINUTE_USD).toFixed(2)), accepts_whatsapp: talked ? true : null,
-        scenario: told(call.scenario), objective: told(talked?.objective), summary: told(talked?.summary),
-        interest: talked?.interest ?? null, pain: told(talked?.pain), questions: told(talked?.questions),
-        agreement: told(talked?.agreement), next_step: told(talked?.next), outcome: talked?.outcome ?? null,
-        transcript: talked ? transcript(talked.lines.map(([who, text]) => [who, told(text)!]), seconds) : [],
+    if (call) ring(moment(call.hoursAgo, now), call)
+
+    for (const { title, asked, outcome, so, ended } of visits) {
+      const { status, ...rest } = so
+      const calls = (['seller', 'customer'] as const).flatMap((who) => {
+        const when = Date.parse(so[MARK[who]] ?? '')
+        const talked = outcome && 'call' in outcome && outcome.by === who ? outcome.call : { scenario: 'Saber cómo resultó la visita' }
+        return when ? [ring(when, talked, so, who === 'seller' ? p.seller : null)] : []
       })
+      rows.care_items.push({
+        id: id(), ...mine, kind: 'visit', title: say(title, asked), status, waits_on: status === 'doing' ? 'customer' : 'us',
+        source: 'agent', created_at: at(asked), ...CARE, ...rest,
+        due_at: status === 'todo' ? dateOf(now) : null, done_at: ended ? iso(ended) : null, call_id: calls.at(-1) ?? null,
+      })
+      if (outcome && ended && calls.length) {
+        const source = outcome.by === 'seller' ? ` Lo dijo ${p.seller}.` : ''
+        alert(outcome.what === 'interested' ? 'hot_lead' : 'handoff', `${p.name}: resultado de su visita`, `${outcome.note}.${source}`, ended)
+      }
     }
   })
 
   for (const [title, content] of world.docs) rows.ai_knowledge_documents.push({ id: id(), account_id: accountId, created_by: userId, title, content })
   for (const [title, content_text] of world.quick) rows.quick_replies.push({ id: id(), ...own, title, kind: 'text', content_text })
-  for (const [name, category, body_text] of world.templates) rows.message_templates.push({ id: id(), ...own, name, category, language: 'es', body_text, status: 'APPROVED', created_at: old })
+  const templates = [
+    ...world.templates,
+    // The three every account that looks after visits registers with WhatsApp.
+    ...(attendsVisits(world) ? VISIT_MESSAGES : []).map((m) => {
+      const { name, category, body_text } = visitTemplatePayload('es', m)
+      return [name, category, body_text] as const
+    }),
+  ]
+  for (const [name, category, body_text] of templates) rows.message_templates.push({ id: id(), ...own, name, category, language: 'es', body_text, status: 'APPROVED', created_at: old })
 
   // How many got it, read it and answered: the database counts them from its recipients.
   const { name, template } = world.broadcast
@@ -413,17 +522,22 @@ export interface ErpContext {
   usual: { code: string; name: string; unit: string; quantity: number; netPrice: number; stock: number }[]
 }
 
-/** The sample ERP record of a customer. Null for whoever hasn't bought yet. */
-export function demoErp(world: DemoWorld, phone: string | null): ErpContext | null {
+/**
+ * The sample ERP record of a customer, with the orders that got in while the
+ * demo was watched, newest first. Null for whoever hasn't bought yet.
+ */
+export function demoErp(world: DemoWorld, phone: string | null, placed: Pick<ErpOrder, 'customerCode' | 'lines' | 'netTotal' | 'number'>[] = []): ErpContext | null {
   const p = personAt(world, phone)
   if (!world.erp || !p?.buys) return null
   const i = Number(phone!.slice(PHONE.length))
   const [last, every, monthly] = p.buys
   const { products, baskets, priceList } = world.erp
+  const code = String(1000 + i * 7)
+  const taken = (item: string) => placed.flatMap((o) => o.lines).reduce((sum, l) => sum + (l.code === item ? l.quantity : 0), 0)
   const priced = (basket: Basket, times = 1) =>
-    basket.map(([code, quantity]) => {
-      const [, name, unit, netPrice, stock] = products.find((x) => x[0] === code)!
-      return { code, name, unit, quantity: Math.max(1, Math.round(quantity * times)), netPrice, stock }
+    basket.map(([item, quantity]) => {
+      const [, name, unit, netPrice, stock] = products.find((x) => x[0] === item)!
+      return { code: item, name, unit, quantity: Math.max(1, Math.round(quantity * times)), netPrice, stock: stock - taken(item) }
     })
   const net = (lines: ReturnType<typeof priced>) => lines.reduce((sum, l) => sum + l.quantity * l.netPrice, 0)
   // A usual order adds up to what they buy in a month.
@@ -431,13 +545,22 @@ export function demoErp(world: DemoWorld, phone: string | null): ErpContext | nu
   const usual = p.erp?.usual ? priced(p.erp.usual) : priced(basket, (monthly * every) / 30 / VAT / net(priced(basket)))
   const total = Math.round(net(usual) * VAT)
   const [used, limit] = p.erp?.credit ?? [last <= 30 ? total : 0, Math.ceil((Math.max(monthly, total) * 2) / 500_000) * 500_000]
+  const mine = placed.filter((o) => o.customerCode === code).map((o) => ({ document: `Orden ${o.number}`, total: Math.round(o.netTotal * VAT) }))
   return {
-    code: String(1000 + i * 7),
+    code,
     priceList,
     // Later invoices carry higher numbers.
     document: `Factura ${(48_900 - last * 9 + (i % 9)).toLocaleString('es-CL')}`,
     total,
-    credit: world.erp.credit ? { used, limit } : null,
+    ...mine.at(0),
+    credit: world.erp.credit ? { used: mine.reduce((sum, o) => sum + o.total, used), limit } : null,
     usual,
   }
 }
+
+/** Everybody the ERP knows, with the phone they write from. */
+export const demoCustomers = (world: DemoWorld) =>
+  everybody(world).flatMap(({ name, company }, i) => {
+    const erp = demoErp(world, phoneOf(i))
+    return erp ? [{ name, company, phone: phoneOf(i), erp }] : []
+  })

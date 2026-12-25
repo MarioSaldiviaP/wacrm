@@ -142,7 +142,7 @@ export function ClientFileDialog({
           )}
 
           <CarePanel file={file} now={now} onChanged={onChanged} />
-          <ErpPanel phone={file.phone} />
+          <ErpPanel contactId={file.id} phone={file.phone} />
 
           <section>
             <h3 className="mb-3 text-sm font-medium">{t('story')}</h3>

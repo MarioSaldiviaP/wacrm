@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { ContactReferralSource } from '@/lib/contacts/referral-source'
 import { isAsideStage } from '@/lib/pipeline-path'
-import { isLapsed, type Care, type CareItem } from './care'
+import { isLapsed, momentOf, type Care, type CareItem } from './care'
+import { VISIT_COLUMNS } from '@/lib/visits/plan'
 
 // A person's file: who they are, how far they got and what happened with
 // them. Built from what the account already stores.
@@ -111,7 +112,7 @@ export function clientState(f: ClientFile, now: number): ClientState {
 export function nextMove(f: ClientFile, now: number): { kind: 'waiting' | 'owed' | 'agreed' | 'said'; text: string } | null {
   const said = latestChat(f)?.last_message_text
   if (said && clientState(f, now) === 'waiting') return { kind: 'waiting', text: said }
-  const owed = f.care_items.filter((i) => i.status !== 'done').sort((a, b) => time(a.due_at) - time(b.due_at))[0]
+  const owed = f.care_items.filter((i) => i.status !== 'done').sort((a, b) => momentOf(a).localeCompare(momentOf(b)))[0]
   if (owed) return { kind: 'owed', text: owed.title }
   const agreed = latestCall(f)?.next_step
   if (agreed) return { kind: 'agreed', text: agreed }
@@ -167,7 +168,7 @@ const COLUMNS = `id, name, phone, company, created_at, referral_source, referral
   deals(id, title, value, currency, status, stage_id, pipeline_id, created_at, updated_at, closed_at),
   voice_calls(id, started_at, answered, summary, pain, agreement, next_step, interest),
   customer_care(seller, zone, last_order_at, order_every_days, monthly_value, no_buy_reason),
-  care_items(id, kind, title, status, waits_on, source, due_at, created_at, done_at)`
+  care_items(id, kind, title, status, waits_on, source, due_at, created_at, done_at, ${VISIT_COLUMNS})`
 
 /** How many files one screen loads. */
 // ponytail: read whole so the figures are right; add them up in the database past this.

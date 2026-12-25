@@ -1,6 +1,6 @@
 import { SCREENS } from '@/lib/control/briefing'
 
-const LANGUAGES: Record<string, string> = { es: 'Chilean Spanish', en: 'English', pt: 'Brazilian Portuguese', ko: 'Korean' }
+export const LANGUAGES: Record<string, string> = { es: 'Chilean Spanish', en: 'English', pt: 'Brazilian Portuguese', ko: 'Korean' }
 
 /** The names the browser answers to (control-chat.tsx). */
 export const CONTROL_TOOLS = [

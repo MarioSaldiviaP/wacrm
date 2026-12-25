@@ -99,8 +99,8 @@ export async function POST(request: Request) {
         return bad(t(refused ? 'voice.keyRefused' : 'voice.unreachable'))
       }
       patch.api_key = encrypt(key)
-      // It lives in the workspace of the old key.
-      patch.control_agent_id = null
+      // They live in the workspace of the old key.
+      Object.assign(patch, { control_agent_id: null, visit_agent_id: null, visit_calls: false })
     }
 
     const next = { ...current, ...patch }

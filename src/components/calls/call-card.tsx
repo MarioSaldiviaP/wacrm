@@ -45,6 +45,8 @@ export interface VoiceCall extends DemoRecord {
   cost_usd: number | null;
   case_public: boolean;
   started_at: string;
+  /** Who was called when it wasn't a customer. */
+  callee: string | null;
 }
 
 export const clock = (seconds: number) =>
@@ -68,7 +70,7 @@ const recordOf = (c: VoiceCall): DemoRecord => ({
 });
 
 export const CALL_COLUMNS =
-  'id, agent_name, direction, status, failure_reason, duration_secs, summary, transcript, has_audio, accepts_whatsapp, started_at, agent_version, answered, cost_usd, scenario, objective, interest, pain, questions, agreement, next_step, outcome, case_candidate, case_authorization, case_public';
+  'id, agent_name, direction, status, failure_reason, duration_secs, summary, transcript, has_audio, accepts_whatsapp, started_at, agent_version, answered, cost_usd, scenario, objective, interest, pain, questions, agreement, next_step, outcome, case_candidate, case_authorization, case_public, callee';
 
 const FACTS = [
   ['pain', Quote],
@@ -175,7 +177,7 @@ export function CallCard({
           {call.case_candidate && (
             <Badge variant="outline">{tDemo(call.case_public ? 'casePublic' : 'caseInternal')}</Badge>
           )}
-          {!demo && call.transcript.some((turn) => turn.role === 'user') && (
+          {!demo && !call.callee && call.transcript.some((turn) => turn.role === 'user') && (
             <Link href={`/calls/${call.id}`} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ml-auto text-foreground')}>
               <Route className="text-primary" />
               {tSheet('title')}

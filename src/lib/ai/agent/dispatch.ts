@@ -33,11 +33,16 @@ import { reviewReply, sentTexts, withReview } from './review'
 import { createAgentImageLoader } from './media'
 import { createAudioTranscriber } from './transcribe'
 import { buildAgentSystem, runAgentTurn, type AgentTurnResult } from './run'
+import { ORDER_TOOLS, orderRunners } from './order-tools'
+import { VISIT_TOOL, VISIT_TOOL_NAME } from './visit-tools'
+import { loadOrderDesk } from '@/lib/erp/store'
+import { loadVisitDesk } from '@/lib/visits/desk'
 import {
   agentToolsFor,
   buildAgentState,
   isAgentToolName,
   type AgentAction,
+  type AgentToolInput,
 } from './tools'
 
 /** A rewrite starts only this early in the turn, to fit the webhook's 60 s. */
@@ -306,24 +311,36 @@ export async function dispatchInboundToSalesAgent(
   await args.showTyping()
 
   const startedAt = Date.now()
+  const visits = await loadVisitDesk(ctx).catch((err) => {
+    console.error('[ai agent] visits unavailable:', err)
+    return null
+  })
   const [knowledge, client] = await Promise.all([
     retrieveKnowledge(db, accountId, config, latestCustomerText(messages)),
-    loadClientBrief(db, { accountId, contactId, conversationId }),
+    loadClientBrief(db, { accountId, contactId, conversationId }, visits?.about),
   ])
   // Read once, before the turn: the system prompt must not change
   // between tool rounds (see `runAgentTurn`).
   const profile = config.agentProfile ?? null
   const state = buildAgentState(await loadActions(db, conversationId), profile)
+  const orders = await loadOrderDesk(ctx, contact?.phone as string | null).catch((err) => {
+    console.error('[ai agent] ERP connection unavailable:', err)
+    return null
+  })
   const system = buildAgentSystem({
     userPrompt: config.systemPrompt,
     knowledge,
-    state,
+    state: orders ? `${state}\n\n${await orders.state()}` : state,
     client,
     timezone: config.agentTimezone || AGENT_DEFAULTS.timezone,
     profile,
     referralSource: contact?.referral_source,
   })
-  const tools = agentToolsFor(profile)
+  const own = agentToolsFor(profile, !!visits)
+  const added = [...(orders ? ORDER_TOOLS : []), ...(visits?.about ? [VISIT_TOOL] : [])]
+  const tools = added.length ? [...own, ...added] : own
+  // What the ERP answered this turn: the source of any price in the reply.
+  const orderFacts: string[] = []
 
   const execute = createAgentExecutor(ctx)
   let toolsRun = 0
@@ -335,9 +352,26 @@ export async function dispatchInboundToSalesAgent(
       messages: transcript,
       tools,
       timeoutMs: aiRequestTimeoutMs(),
-      executeTool: (name, input) => {
+      executeTool: async (name, input) => {
         toolsRun++
-        return execute(name, input)
+        const said = await execute(name, input)
+        if (name === 'solicitar_demo') await visits?.request(input)
+        return said
+      },
+      extra: {
+        ...(visits?.about && { [VISIT_TOOL_NAME]: (input) => (toolsRun++, visits.note(input)) }),
+        ...(orders &&
+          Object.fromEntries(
+            Object.entries(orderRunners(orders)).map(([name, run]) => [
+              name,
+              async (input: AgentToolInput) => {
+                toolsRun++
+                const said = await run(input)
+                orderFacts.push(said)
+                return said
+              },
+            ]),
+          )),
       },
     })
 
@@ -387,7 +421,7 @@ export async function dispatchInboundToSalesAgent(
   // A second look before the client gets it. What fails is written once
   // more; tools stay out of reach, their work is already done.
   const sent = sentTexts(messages)
-  const sources = [...system.map((b) => b.text), ...sent].join('\n')
+  const sources = [...system.map((b) => b.text), ...sent, ...orderFacts].join('\n')
   let reply = result.reply
   let review = reviewReply(reply, sent, sources)
   if (review.fix.length > 0 && Date.now() - startedAt < REVIEW_DEADLINE_MS) {

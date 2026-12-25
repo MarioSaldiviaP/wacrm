@@ -8,7 +8,9 @@
 // language the customer writes in.
 // ============================================================
 
+import type { OrderToolName } from './order-tools'
 import type { AgentSalesProfile } from './profile'
+import type { VISIT_TOOL_NAME } from './visit-tools'
 
 export const AGENT_TOOL_NAMES = [
   'guardar_lead',
@@ -41,17 +43,27 @@ export interface AgentAction {
 }
 
 export interface AgentToolDefinition {
-  name: AgentToolName
+  name: AgentToolName | OrderToolName | typeof VISIT_TOOL_NAME
   description: string
   input_schema: Record<string, unknown>
 }
 
 /** Few words and always the same ones, so the reasons can be counted. */
-const WHY_NOT = {
+export const WHY_NOT = {
   type: 'string',
   description:
     'Solo si dijo por qué no compra, qué lo frena o qué no le gustó de lo que vio. En una a tres palabras, siempre las mismas: «Precio», «Ya tiene proveedor», «Plazo de entrega», «No es para ahora». Si es otra cosa, di cuál igual de corto, como «Falta de stock». Si no lo dijo, no lo incluyas.',
 }
+
+/** A day and an hour the calendar can read. */
+export const MOMENT = {
+  fecha: { type: 'string', description: 'Solo si dijo el día, como AAAA-MM-DD' },
+  hora: { type: 'string', description: 'Solo si dijo la hora, como HH:MM de 00 a 23' },
+}
+
+/** Whether what comes next in this account is a visit. */
+export const isVisitStep = (profile: Profile) =>
+  !!profile && /visit|방문/i.test(`${profile.stepLabel} ${profile.nextStep}`)
 
 export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
@@ -169,8 +181,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
  * the account's own signals, `guardar_lead` stops asking a person for a
  * company and an ERP, and `solicitar_demo` names the account's own next
  * step. Names never change: the CRM side keys on them.
+ *
+ * `visits`: the account looks after its visits, so asking for one also
+ * says what for and exactly when.
  */
-export function agentToolsFor(profile: Profile): AgentToolDefinition[] {
+export function agentToolsFor(profile: Profile, visits = false): AgentToolDefinition[] {
   if (!profile) return AGENT_TOOLS
   const companies = profile.sellsTo === 'empresas'
   return AGENT_TOOLS.map((tool): AgentToolDefinition => {
@@ -222,6 +237,18 @@ export function agentToolsFor(profile: Profile): AgentToolDefinition[] {
         return {
           ...tool,
           description: `Avisa al equipo que la persona pidió o aceptó el siguiente paso: ${step}. No agenda: el equipo confirma la hora.`,
+          ...(visits && isVisitStep(profile) && {
+            input_schema: {
+              type: 'object',
+              properties: {
+                cuando: { type: 'string', description: 'Día y hora propuestos, o «por definir»' },
+                ...MOMENT,
+                que: { type: 'string', description: 'Qué va a visitar, en pocas palabras' },
+                resumen: { type: 'string' },
+              },
+              required: ['cuando'],
+            },
+          }),
         }
       }
       default:

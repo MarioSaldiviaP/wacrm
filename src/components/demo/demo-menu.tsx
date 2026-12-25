@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Check, Clapperboard, Loader2, Lock, LogOut, RotateCcw, X } from 'lucide-react'
+import { Check, Clapperboard, Loader2, Lock, LogOut, Play, RotateCcw, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 const post = async (url: string, body: unknown) => {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   if (!res.ok) throw new Error(`${url}: ${res.status}`)
+  return res.json()
 }
 
 /** Back to the account the demo was opened from. */
@@ -67,6 +68,7 @@ export function DemoMenu() {
   const [busy, go] = useGo()
   if (!account || accountRole !== 'owner') return null
   const open = account.demo_world
+  const industry = INDUSTRIES.find((i) => i.id === open)
 
   return (
     <DropdownMenu>
@@ -105,10 +107,27 @@ export function DemoMenu() {
         {open && (
           <>
             <DropdownMenuSeparator />
-            {INDUSTRIES.find((i) => i.id === open)?.erp && (
+            {industry?.erp && (
               <DropdownMenuCheckboxItem checked={erpShown} onCheckedChange={setErpShown} className="cursor-pointer py-1.5 pl-7.5">
                 {t('withErp')}
               </DropdownMenuCheckboxItem>
+            )}
+            {industry && 'live' in industry && (
+              <DropdownMenuItem
+                closeOnClick={false}
+                disabled={busy !== null}
+                onClick={() =>
+                  void go('live', async () => {
+                    const { chat } = await post('/api/demo', { world: industry.id, live: true })
+                    setErpShown(true)
+                    return `/inbox?c=${chat}`
+                  })
+                }
+                className="cursor-pointer gap-2 py-1.5"
+              >
+                {busy === 'live' ? <Loader2 className="animate-spin" /> : <Play />}
+                {t('live', { erp: industry.erp })}
+              </DropdownMenuItem>
             )}
             <DropdownMenuItem
               closeOnClick={false}

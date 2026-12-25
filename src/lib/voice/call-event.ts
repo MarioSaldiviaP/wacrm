@@ -4,6 +4,7 @@ import { addContactTagAndDispatch } from '@/lib/contacts/tag-events'
 import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation'
 import { SendMessageError } from '@/lib/whatsapp/send-message'
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils'
+import { applyVisitCall } from '@/lib/visits/run'
 import type { VoiceConfigRow } from './config'
 import type { DemoRecord } from './demo'
 
@@ -120,7 +121,7 @@ export async function applyVoiceEvent(
   const accountId = config.account_id
   const { data: known, error: knownError } = await db
     .from('voice_calls')
-    .select('id, contact_id, processed_at, interest, pain, questions, agreement, next_step')
+    .select('id, contact_id, callee, processed_at, interest, pain, questions, agreement, next_step')
     .eq('account_id', accountId)
     .eq('conversation_id', conversationId)
     .maybeSingle()
@@ -134,7 +135,8 @@ export async function applyVoiceEvent(
   const phone = phoneOf(data)
 
   let contactId = (known?.contact_id as string | null | undefined) ?? null
-  if (!contactId && phone) {
+  // A salesperson who was asked about their visits is not a customer.
+  if (!contactId && phone && !known?.callee) {
     // Only an outgoing call is given the person's name. On an incoming
     // one these are the agent's sample values, i.e. somebody else.
     const vars =
@@ -177,6 +179,7 @@ export async function applyVoiceEvent(
     ...(startedAt ? { started_at: new Date(startedAt * 1000).toISOString() } : {}),
   }
   await saveCall(db, accountId, conversationId, known?.id as string | undefined, row)
+  if (known) await applyVisitCall(db, accountId, { id: known.id, callee: known.callee ?? null }, analysis, row.answered === true)
 
   if (
     contactId &&
@@ -253,7 +256,8 @@ async function applyFailure(
     .eq('account_id', accountId)
     .eq('conversation_id', conversationId)
     .eq('status', 'started')
-    .select('id')
+    .select('id, callee')
   if (error) throw new Error(`voice_calls: ${error.message}`)
+  for (const call of rows ?? []) await applyVisitCall(db, accountId, { id: call.id, callee: call.callee ?? null }, null, false)
   return rows && rows.length > 0 ? 'saved' : 'ignored'
 }

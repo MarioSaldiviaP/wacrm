@@ -37,17 +37,20 @@ import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
 import { hasDemoTag } from "@/lib/contacts/demo-chat";
+import { ErpPanel } from "@/components/clients/erp-panel";
 import { ContactOrigin } from "@/components/contacts/contact-referral-source";
 import { InboxCalls } from "./inbox-calls";
 import { DemoChatControl } from "./demo-chat-control";
 
 interface ContactSidebarProps {
   contact: Contact | null;
+  /** When the chat last moved: what sits beside it may have changed. */
+  movedAt?: string | null;
   /** The contact's tags changed here — lets the list re-file the chat. */
   onTagsChange?: (contactId: string, tags: Tag[]) => void;
 }
 
-export function ContactSidebar({ contact, onTagsChange }: ContactSidebarProps) {
+export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const dateLocale = getDateLocale(useLocale());
   const tThread = useTranslations("Inbox.messageThread");
@@ -238,6 +241,8 @@ export function ContactSidebar({ contact, onTagsChange }: ContactSidebarProps) {
             )}
             <ContactOrigin contact={contact} className="px-3 py-2" />
           </div>
+
+          <ErpPanel key={contact.id} beside contactId={contact.id} phone={contact.phone ?? null} movedAt={movedAt} />
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />

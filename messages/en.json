@@ -3788,6 +3788,16 @@
     "demo": {
       "unknown": "That industry has no demo.",
       "nothingToAnswer": "There is nothing to answer in this chat."
+    },
+    "visits": {
+      "title": "Visit",
+      "invalid": "Check the day, the time and the phone.",
+      "past": "That visit was more than 14 days ago.",
+      "notFound": "We couldn't find that visit.",
+      "saveFailed": "The visit could not be saved.",
+      "callsNeedVoice": "First set up outgoing calls in Settings, Voice: key, agent, number and the notice when a call ends.",
+      "callsFailed": "The voice for visits could not be set up. Try again.",
+      "agentName": "Visit results"
     }
   },
   "Brand": {
@@ -4061,7 +4071,7 @@
     "zone": "Zone",
     "monthly": "Bought per month",
     "last": "Last purchase",
-    "rhythm": "{days, plural, =0 {Bought today} =1 {1 day since their last purchase} other {# days since their last purchase}} · usually buys every {every}",
+    "rhythm": "{days, plural, =0 {Bought today} =1 {1 day since their last purchase} other {# days since their last purchase}} · usually buys {every, plural, =1 {every day} other {every # days}}",
     "rhythmHint": "To win back once they are half a turn past their usual rhythm",
     "why": "Why they stopped",
     "pending": "Pending",
@@ -4338,6 +4348,7 @@
     "again": "Load it again from scratch",
     "noErp": "No ERP",
     "withErp": "Show ERP data",
+    "live": "Watch an order get into {erp}",
     "back": "Back to my account",
     "exit": "Exit",
     "failed": "Couldn't switch. Try again.",
@@ -4355,7 +4366,22 @@
       "total": "Total with tax",
       "credit": "Credit used: {used} of {limit}",
       "usual": "Usual order",
-      "stock": "{count, number} in stock"
+      "stock": "{count, number} in stock",
+      "order": {
+        "customer": "Customer",
+        "known": "Recognised",
+        "prices": "Price and stock",
+        "net": "net, {count, plural, one {# product} other {# products}}",
+        "credit": "Credit",
+        "approved": "Approved",
+        "refused": "Refused",
+        "unchecked": "To check",
+        "number": "Order",
+        "quoted": "Waiting for their yes",
+        "review": "To validate",
+        "unclear": "Under review",
+        "person": "With a person"
+      }
     }
   },
   "Stream": {
@@ -4392,5 +4418,111 @@
     "auto": "From what is on record",
     "open": "See the ad",
     "notSaved": "The medium couldn't be saved."
+  },
+  "Visits": {
+    "one": "Visit",
+    "what": "What will they visit?",
+    "done": "Done",
+    "title": "Visits",
+    "subtitle": "Confirms, reminds and finds out how each visit went.",
+    "someCustomer": "A customer",
+    "someSeller": "whoever received them",
+    "steps": {
+      "confirm": "Confirms",
+      "remind": "Reminds",
+      "ask": "Asks",
+      "seller": "Calls the salesperson",
+      "customer": "Calls the customer"
+    },
+    "when": {
+      "confirm": "When booked",
+      "remind": "1 day before",
+      "ask": "1 day after",
+      "seller": "After 3 days",
+      "customer": "The next day"
+    },
+    "detail": {
+      "confirm": "Day, time and who receives them",
+      "remind": "And changes it if they can't make it",
+      "ask": "What they liked and what held them back",
+      "seller": "If nobody wrote down the result",
+      "customer": "If it is still unknown"
+    },
+    "template": {
+      "missing": "Template missing",
+      "pending": "Template in review",
+      "rejected": "Template rejected",
+      "approved": "Template approved"
+    },
+    "createTemplates": "Create templates",
+    "templatesSent": "Templates sent to WhatsApp for review",
+    "templatesFailed": "The templates could not be created",
+    "turnOn": "Look after visits",
+    "calls": "Calls",
+    "callsHint": "Monday to Friday, 10:00 to 19:00. They use your voice credits.",
+    "callsOff": "Without calls, it lets you know so you can ask.",
+    "waiting": "{count, plural, one {Once on, # visit under way will get its messages.} other {Once on, # visits under way will get their messages.}}",
+    "saveFailed": "Could not be saved",
+    "book": "Book a visit",
+    "status": {
+      "todo": "To confirm",
+      "doing": "Confirmed"
+    },
+    "attending": "Said they are going",
+    "day": "Day",
+    "hour": "Time",
+    "seller": "Who receives them",
+    "sellerPhone": "Their phone",
+    "confirm": "Confirm",
+    "change": "Change",
+    "cancel": "Back",
+    "save": "Save",
+    "result": "Write down the result",
+    "why": "Why?",
+    "seeCall": "See the call",
+    "outcome": {
+      "interested": "Interested",
+      "thinking": "Thinking it over",
+      "declined": "Not interested",
+      "no_show": "Didn't go",
+      "cancelled": "Cancelled",
+      "no_answer": "No answer"
+    },
+    "by": {
+      "customer": "The customer said it",
+      "seller": "{seller} said it",
+      "team": "Your team wrote it down"
+    },
+    "alert": {
+      "confirm": "A visit could not be confirmed",
+      "remind": "A visit reminder could not be sent",
+      "ask": "Could not ask about a visit",
+      "seller": "A visit has no result yet",
+      "customer": "A visit has no result yet",
+      "interested": "Visited and is interested",
+      "result": "Result of a visit",
+      "silent": "Visited and didn't answer",
+      "change": "Wants to change their visit",
+      "cancelled": "Cancelled their visit"
+    },
+    "problem": {
+      "no_phone": "They have no phone on file.",
+      "no_seller_phone": "The phone of {seller} is missing: ask them yourself.",
+      "opted_out": "They asked not to get more messages.",
+      "not_connected": "WhatsApp is not connected.",
+      "no_template": "The template “{template}” has to be approved in Automations.",
+      "not_sent": "WhatsApp did not accept the message.",
+      "calls_off": "Calls are off: ask {seller} yourself.",
+      "wrote": "They wrote after the visit: the answer is in the chat.",
+      "not_called": "The call did not go out: ask them yourself."
+    },
+    "call": {
+      "sellerHello": "{named, select, yes {Hi {name}} other {Hi}}, this is the AI assistant of {business}. It's a quick one: {count, plural, one {how did the visit of {customer} on {day} go?} other {you have # visits with no result. Let's start with {customer}, on {day}: how did it go?}}",
+      "sellerWho": "{seller}, who received these visits",
+      "sellerGoal": "How each visit went: interested, thinking it over, not interested or didn't show up, and the main reason.",
+      "customerHello": "{named, select, yes {Hi {name}} other {Hi}}, this is the AI assistant of {business}. You had a visit on {day} and I'd like to know how it went. Do you have a minute?",
+      "customerWho": "{customer}, who had this visit",
+      "customerGoal": "What they thought of it, whether they want to go ahead and, if not, the main reason."
+    }
   }
 }

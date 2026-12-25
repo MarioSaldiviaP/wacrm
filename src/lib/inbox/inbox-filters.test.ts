@@ -85,7 +85,17 @@ describe("applyInboxFilter", () => {
   it("keeps the existing unread and status filters", () => {
     expect(applyInboxFilter(list, "unread", NOW).map((c) => c.id)).toEqual(["unread"]);
     expect(applyInboxFilter(list, "pending", NOW).map((c) => c.id)).toEqual(["pending"]);
-    expect(applyInboxFilter(list, "all", NOW)).toBe(list);
+    expect(applyInboxFilter(list, "all", NOW)).toHaveLength(list.length);
+  });
+
+  it("puts whoever wrote last first, in whatever order they came", () => {
+    const moved = [
+      conv("days", { last_message_at: ago(3000) }),
+      conv("now", { last_message_at: ago(1) }),
+      conv("empty", { created_at: ago(10) }),
+      conv("hour", { last_message_at: ago(60) }),
+    ];
+    expect(applyInboxFilter(moved, "all", NOW).map((c) => c.id)).toEqual(["now", "empty", "hour", "days"]);
   });
 
   it("does not reorder the caller's array", () => {
@@ -142,7 +152,7 @@ describe("demo chats", () => {
 
   it("changes nothing for an inbox without demo chats", () => {
     const plain = [conv("x"), conv("y", { status: "closed" })];
-    expect(applyInboxFilter(plain, "all", NOW)).toBe(plain);
+    expect(applyInboxFilter(plain, "all", NOW)).toEqual(plain);
     expect(applyInboxFilter(plain, "demo", NOW)).toEqual([]);
   });
 

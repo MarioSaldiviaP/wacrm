@@ -3788,6 +3788,16 @@
     "demo": {
       "unknown": "해당 업종의 데모가 없습니다.",
       "nothingToAnswer": "이 채팅에는 답할 내용이 없습니다."
+    },
+    "visits": {
+      "title": "방문",
+      "invalid": "날짜, 시간, 전화번호를 확인하세요.",
+      "past": "14일이 넘은 방문입니다.",
+      "notFound": "방문을 찾을 수 없습니다.",
+      "saveFailed": "방문을 저장할 수 없습니다.",
+      "callsNeedVoice": "먼저 설정의 음성에서 발신 전화를 준비하세요: 키, 에이전트, 번호, 통화 종료 알림.",
+      "callsFailed": "방문용 음성을 준비할 수 없습니다. 다시 시도하세요.",
+      "agentName": "방문 결과"
     }
   },
   "Brand": {
@@ -4338,6 +4348,7 @@
     "again": "처음부터 다시 불러오기",
     "noErp": "ERP 없음",
     "withErp": "ERP 데이터 표시",
+    "live": "{erp}에 주문이 들어오는 모습 보기",
     "back": "내 계정으로 돌아가기",
     "exit": "나가기",
     "failed": "전환하지 못했습니다. 다시 시도하세요.",
@@ -4355,7 +4366,22 @@
       "total": "세금 포함 합계",
       "credit": "사용한 신용: {used} / {limit}",
       "usual": "평소 주문",
-      "stock": "재고 {count, number}"
+      "stock": "재고 {count, number}",
+      "order": {
+        "customer": "고객",
+        "known": "확인됨",
+        "prices": "가격과 재고",
+        "net": "세전, 품목 {count, number}개",
+        "credit": "신용",
+        "approved": "승인",
+        "refused": "거절",
+        "unchecked": "확인 전",
+        "number": "주문",
+        "quoted": "고객 확인 대기",
+        "review": "검증 대기",
+        "unclear": "확인 중",
+        "person": "담당자 확인"
+      }
     }
   },
   "Stream": {
@@ -4392,5 +4418,111 @@
     "auto": "기록에 따라 자동",
     "open": "광고 보기",
     "notSaved": "유입 경로를 저장하지 못했습니다."
+  },
+  "Visits": {
+    "one": "방문",
+    "what": "무엇을 보러 오나요?",
+    "done": "완료",
+    "title": "방문",
+    "subtitle": "방문을 확정하고, 알리고, 결과를 알아봅니다.",
+    "someCustomer": "고객",
+    "someSeller": "담당자",
+    "steps": {
+      "confirm": "확정 안내",
+      "remind": "알림",
+      "ask": "소감 질문",
+      "seller": "담당자에게 전화",
+      "customer": "고객에게 전화"
+    },
+    "when": {
+      "confirm": "예약 시",
+      "remind": "1일 전",
+      "ask": "1일 후",
+      "seller": "3일 후",
+      "customer": "다음 날"
+    },
+    "detail": {
+      "confirm": "날짜, 시간, 담당자",
+      "remind": "못 오면 일정을 바꿉니다",
+      "ask": "좋았던 점과 망설인 점",
+      "seller": "결과가 기록되지 않았으면",
+      "customer": "그래도 알 수 없으면"
+    },
+    "template": {
+      "missing": "템플릿 없음",
+      "pending": "템플릿 검토 중",
+      "rejected": "템플릿 거절됨",
+      "approved": "템플릿 승인됨"
+    },
+    "createTemplates": "템플릿 만들기",
+    "templatesSent": "템플릿을 WhatsApp에 검토 요청했습니다",
+    "templatesFailed": "템플릿을 만들 수 없습니다",
+    "turnOn": "방문 관리",
+    "calls": "전화",
+    "callsHint": "월요일부터 금요일, 10:00~19:00. 음성 크레딧을 사용합니다.",
+    "callsOff": "전화를 끄면 직접 물어보도록 알려 드립니다.",
+    "waiting": "{count, plural, other {켜면 진행 중인 방문 #건에 메시지가 전송됩니다.}}",
+    "saveFailed": "저장할 수 없습니다",
+    "book": "방문 예약",
+    "status": {
+      "todo": "확정 대기",
+      "doing": "확정됨"
+    },
+    "attending": "온다고 답함",
+    "day": "날짜",
+    "hour": "시간",
+    "seller": "담당자",
+    "sellerPhone": "담당자 전화번호",
+    "confirm": "확정",
+    "change": "변경",
+    "cancel": "뒤로",
+    "save": "저장",
+    "result": "결과 기록",
+    "why": "이유는?",
+    "seeCall": "통화 보기",
+    "outcome": {
+      "interested": "관심 있음",
+      "thinking": "고민 중",
+      "declined": "관심 없음",
+      "no_show": "오지 않음",
+      "cancelled": "취소됨",
+      "no_answer": "응답 없음"
+    },
+    "by": {
+      "customer": "고객이 말함",
+      "seller": "{seller}님이 말함",
+      "team": "팀이 기록함"
+    },
+    "alert": {
+      "confirm": "방문 확정 안내를 보내지 못했습니다",
+      "remind": "방문 알림을 보내지 못했습니다",
+      "ask": "방문 소감을 묻지 못했습니다",
+      "seller": "방문 결과가 아직 없습니다",
+      "customer": "방문 결과가 아직 없습니다",
+      "interested": "방문 후 관심을 보였습니다",
+      "result": "방문 결과",
+      "silent": "방문 후 응답이 없습니다",
+      "change": "방문 변경을 원합니다",
+      "cancelled": "방문을 취소했습니다"
+    },
+    "problem": {
+      "no_phone": "저장된 전화번호가 없습니다.",
+      "no_seller_phone": "{seller}님의 전화번호가 없습니다. 직접 물어보세요.",
+      "opted_out": "더 이상 메시지를 원하지 않습니다.",
+      "not_connected": "WhatsApp이 연결되어 있지 않습니다.",
+      "no_template": "자동화에서 “{template}” 템플릿 승인이 필요합니다.",
+      "not_sent": "WhatsApp이 메시지를 거부했습니다.",
+      "calls_off": "전화가 꺼져 있습니다. {seller}님에게 직접 물어보세요.",
+      "wrote": "방문 후 메시지를 보냈습니다. 답은 채팅에 있습니다.",
+      "not_called": "전화를 걸지 못했습니다. 직접 물어보세요."
+    },
+    "call": {
+      "sellerHello": "{named, select, yes {안녕하세요 {name}님} other {안녕하세요}}, {business}의 AI 어시스턴트입니다. 짧게 여쭤볼게요. {count, plural, other {{day} {customer}님의 방문은 어땠나요?}}",
+      "sellerWho": "이 방문을 맞이한 {seller}님",
+      "sellerGoal": "각 방문의 결과: 관심이 있는지, 고민 중인지, 원하지 않는지, 오지 않았는지와 주된 이유.",
+      "customerHello": "{named, select, yes {안녕하세요 {name}님} other {안녕하세요}}, {business}의 AI 어시스턴트입니다. {day} 방문이 어떠셨는지 여쭤보려고 전화드렸습니다. 잠시 시간 괜찮으신가요?",
+      "customerWho": "이 방문이 있었던 {customer}님",
+      "customerGoal": "방문이 어땠는지, 계속 진행하고 싶은지, 아니라면 주된 이유."
+    }
   }
 }

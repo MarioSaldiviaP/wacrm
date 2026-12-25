@@ -45,6 +45,8 @@ type Row = VoiceCall & {
 const FILTERS = ['all', 'pending', 'failed'] as const;
 type Filter = (typeof FILTERS)[number];
 
+const nameOf = (c: Row) => c.contact?.name || c.callee || c.phone;
+
 const matches = (filter: Filter, c: Row) =>
   filter === 'all' || (filter === 'pending' ? needsFollowUp(c) : c.answered === false);
 
@@ -116,7 +118,7 @@ function Calls() {
   const shown = calls.filter(
     (c) =>
       matches(filter, c) &&
-      `${c.contact?.name ?? ''} ${c.contact?.company ?? ''} ${c.phone ?? ''}`
+      `${c.contact?.name ?? ''} ${c.callee ?? ''} ${c.contact?.company ?? ''} ${c.phone ?? ''}`
         .toLowerCase()
         .includes(words),
   );
@@ -146,7 +148,7 @@ function Calls() {
       </div>
 
       <CallProcess
-        calls={calls.map((c) => ({ ...c, name: c.contact?.name || c.phone || t('unknown') }))}
+        calls={calls.map((c) => ({ ...c, name: nameOf(c) || t('unknown') }))}
         onPick={(id) => {
           setFilter('all');
           setSearch('');
@@ -192,7 +194,7 @@ function Calls() {
                   )}
                 >
                   <Avatar className="mt-0.5 size-9">
-                    <AvatarFallback className="text-xs">{initialsOf(c.contact?.name)}</AvatarFallback>
+                    <AvatarFallback className="text-xs">{initialsOf(c.contact?.name ?? c.callee)}</AvatarFallback>
                     {(c.status === 'started' || c.answered === false) && (
                       <AvatarBadge
                         className={c.status === 'started' ? 'animate-pulse' : 'bg-status-critical'}
@@ -202,7 +204,7 @@ function Calls() {
                   <span className="min-w-0">
                   <span className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="truncate font-medium">
-                      {c.contact?.name || c.phone || t('unknown')}
+                      {nameOf(c) || t('unknown')}
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {format.dateTime(new Date(c.started_at), {
@@ -245,11 +247,11 @@ function Calls() {
               header={
                 <div className="flex flex-wrap items-center gap-3">
                   <Avatar size="lg">
-                    <AvatarFallback>{initialsOf(current.contact?.name)}</AvatarFallback>
+                    <AvatarFallback>{initialsOf(current.contact?.name ?? current.callee)}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate text-base font-semibold">
-                      {current.contact?.name || current.phone || t('unknown')}
+                      {nameOf(current) || t('unknown')}
                     </h2>
                     <p className="truncate text-xs text-muted-foreground">
                       {[current.contact?.company, current.phone].filter(Boolean).join(' · ')}

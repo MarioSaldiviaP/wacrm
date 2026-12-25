@@ -9,11 +9,13 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/use-auth'
-import { CARE_KINDS, isLapsed, isOverdue, moveItem, readAmount, rhythm, type CareItem, type CareKind } from '@/lib/clients/care'
+import { useVisits } from '@/hooks/use-visits'
+import { CARE_KINDS, isLapsed, isOverdue, momentOf, moveItem, readAmount, rhythm, type CareItem, type CareKind } from '@/lib/clients/care'
 import type { ClientFile } from '@/lib/clients/file'
 import { formatCurrency } from '@/lib/currency'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import { VisitPanel, visitOf } from './visit-panel'
 
 export const KIND_ICON: Record<CareKind, LucideIcon> = {
   order: ShoppingBasket,
@@ -28,16 +30,19 @@ const field = 'h-9 rounded-md border border-input bg-card px-2 text-sm text-fore
 /** When something is due, and whose move it is. */
 export function DueLine({ item, now }: { item: CareItem; now: number }) {
   const t = useTranslations('Care')
+  const tVisits = useTranslations('Visits')
   const format = useFormatter()
   const late = isOverdue(item, now)
+  const day = item.starts_at
+    ? format.dateTime(new Date(item.starts_at), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : item.due_at && format.dateTime(new Date(`${item.due_at}T12:00:00`), { day: 'numeric', month: 'short' })
   return (
     <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-      {item.due_at && item.status !== 'done' && (
-        <span className={cn('tabular-nums', late && 'font-medium text-status-warning')}>
-          {late && `${t('late')} · `}{format.dateTime(new Date(`${item.due_at}T12:00:00`), { day: 'numeric', month: 'short' })}
-        </span>
+      {day && item.status !== 'done' && (
+        <span className={cn('tabular-nums', late && 'font-medium text-status-warning')}>{late && `${t('late')} · `}{day}</span>
       )}
-      {item.waits_on === 'customer' && item.status !== 'done' && <span>{t('onCustomer')}</span>}
+      {item.outcome && <span className="font-medium text-primary">{tVisits(`outcome.${item.outcome}`)}</span>}
+      {item.waits_on === 'customer' && item.status !== 'done' && !item.starts_at && <span>{t('onCustomer')}</span>}
       {item.source === 'agent' && <span>{t('byAgent')}</span>}
     </span>
   )
@@ -51,10 +56,13 @@ export function CarePanel({ file, now, onChanged }: { file: ClientFile; now: num
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState(false)
+  const { visits } = useVisits()
   const care = file.customer_care
+  // The visit has a place of its own, right above.
+  const shown = visits && (visits.on || visitOf(file.care_items)?.starts_at) ? visitOf(file.care_items) : undefined
   const open = file.care_items
-    .filter((i) => i.status !== 'done')
-    .sort((a, b) => (a.due_at ?? '9').localeCompare(b.due_at ?? '9'))
+    .filter((i) => i.status !== 'done' && i.id !== shown?.id)
+    .sort((a, b) => momentOf(a).localeCompare(momentOf(b)))
   const turn = rhythm(care, now)
   const lapsed = isLapsed(care, now)
 
@@ -121,6 +129,8 @@ export function CarePanel({ file, now, onChanged }: { file: ClientFile; now: num
 
   return (
     <>
+      {visits && (visits.on || shown) && <VisitPanel file={file} visits={visits} now={now} onChanged={onChanged} />}
+
       <section className="rise" style={{ animationDelay: '120ms' }}>
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-medium">{t('buying')}</h3>

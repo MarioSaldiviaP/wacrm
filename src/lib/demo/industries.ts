@@ -1,9 +1,10 @@
 // The industries a demo can show, light enough for the menu to load.
-// What happens in each one lives in ./worlds.
+// What happens in each one lives in ./worlds. `live`: orders can be
+// watched coming in (./live).
 
 export const INDUSTRIES = [
   { id: 'alimentos', erp: 'Random ERP' },
-  { id: 'ferreteria', erp: 'SAP Business One' },
+  { id: 'ferreteria', erp: 'SAP Business One', live: true },
   { id: 'clinicos', erp: 'Defontana' },
   { id: 'corredora', erp: null },
 ] as const

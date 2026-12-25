@@ -254,10 +254,18 @@ export const ferreteria: DemoWorld = {
       ['CAS-BL', 'Casco de seguridad blanco', 'un.', 5490, 380],
       ['CIN-50', 'Cinta reflectante 50 m', 'rollos', 12900, 90],
     ],
+    volume: [['CIN-50', 50, 10900]],
     baskets: [
       [['DIS-115', 60], ['ELE-6011', 4], ['GUA-L', 12]],
       [['SIL-300', 24], ['PER-12', 150], ['DIS-115', 40]],
       [['CAS-BL', 10], ['GUA-L', 20], ['CIN-50', 3]],
     ],
   },
+  live: [
+    { who: 'Lorena Cifuentes', says: 'Hola, partimos otra faena. Aparte de lo mensual necesito 100 rollos de cinta reflectante y 30 cascos blancos', wants: [['CIN-50', 100], ['CAS-BL', 30]] },
+    { who: 'Lorena Cifuentes', says: 'Con 90 me alcanza', wants: [['CIN-50', 90], ['CAS-BL', 30]] },
+    { who: 'Lorena Cifuentes', says: 'Dale, confirmado' },
+    // Little credit left: SAP won't take this one, and a person sees it.
+    { who: 'Sergio Almonacid', says: '¿Sale lo mío? Son 30 cajas de autoperforante y 200 pernos', wants: [['AUT-8X1', 30], ['PER-12', 200]] },
+  ],
 }

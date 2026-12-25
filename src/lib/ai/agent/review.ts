@@ -1,5 +1,7 @@
 import { AGENT_SILENT_SENTINEL } from './defaults'
+import { ORDER_TOOL_NAMES } from './order-tools'
 import { AGENT_TOOL_NAMES } from './tools'
+import { VISIT_TOOL_NAME } from './visit-tools'
 import type { AgentMessage } from './anthropic'
 import { isTextBlock } from './anthropic'
 
@@ -42,7 +44,7 @@ export function reviewReply(reply: string, sent: string[], sources: string): Rep
   const fix: string[] = []
   const block =
     /\{\{.*?\}\}|\[(?:nombre|empresa|producto|fecha|completar)[^\]]*\]/i.test(reply) ||
-    [...AGENT_TOOL_NAMES, AGENT_SILENT_SENTINEL].some((name) => reply.includes(name)) ||
+    [...AGENT_TOOL_NAMES, ...ORDER_TOOL_NAMES, VISIT_TOOL_NAME, AGENT_SILENT_SENTINEL].some((name) => reply.includes(name)) ||
     /\b(?:la|tu|su) ficha (?:de|interna)\b|base de conocimiento/i.test(reply)
   if (block) fix.push('muestra algo interno (una herramienta, la ficha o un espacio sin completar). Quítalo')
 

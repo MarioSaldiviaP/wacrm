@@ -6,6 +6,7 @@ import { MEDIA } from '@/lib/contacts/media'
 import { firstOrigin } from '@/lib/engine/origin'
 import { isAsideStage } from '@/lib/pipeline-path'
 import { STOPPED_MS } from '@/lib/stream'
+import type { Visit } from '@/lib/visits/plan'
 import { sendMessageToConversation } from '@/lib/whatsapp/send-message'
 import { INDUSTRIES } from './industries'
 import { WORLDS, demoErp, demoReply, demoRows } from './worlds'
@@ -114,6 +115,35 @@ describe.each(INDUSTRIES.map((i) => [i.id, i.erp] as const))('%s', (id, erp) => 
     expect(short).toEqual({ alimentos: ['Jorge Lillo'], clinicos: ['Teresa Cid'] }[id as string] ?? [])
   })
 })
+
+// Any day it is opened: early, late, a weekend, after a long one.
+it.each(['2026-12-24T15:10', '2026-12-25T09:30', '2026-12-28T08:20', '2026-12-31T10:00', '2027-01-04T08:20', '2027-03-13T12:00', '2027-07-09T23:50', '2027-09-20T09:05'])(
+  'shows visits looked after just as the system does, on %s', (day) => {
+    const now = Date.parse(`${day}:00-03:00`)
+    const rows = demoRows(WORLDS.corredora, 'acct', 'user', now)
+    const visits = rows.care_items.filter((i) => i.kind === 'visit') as unknown as (Visit & { contact_id: string; done_at: string | null })[]
+    const calls = new Map(rows.voice_calls.map((c) => [c.id, c]))
+    expect(new Set(visits.map((v) => v.outcome))).toEqual(new Set([null, 'interested', 'thinking', 'declined']))
+    expect(visits.filter((v) => v.status === 'todo').length, 'somebody has to confirm one').toBeGreaterThan(0)
+    expect(visits.some((v) => v.status === 'doing' && v.attending_at && Date.parse(v.starts_at!) > now), 'one ahead').toBe(true)
+    for (const v of visits.filter((x) => x.confirmed_at)) {
+      // The visit falls between its reminder and its question, and nothing is still to come.
+      const steps = [v.confirmed_at, v.reminded_at, v.starts_at, v.asked_at, v.seller_called_at, v.customer_called_at].filter(Boolean) as string[]
+      expect(steps).toEqual([...steps].sort())
+      if (!v.outcome) continue
+      expect(Date.parse(v.done_at!)).toBeLessThanOrEqual(now)
+      expect(v.asked_at! < v.done_at!, 'nobody answers before being asked').toBe(true)
+      const call = calls.get(v.call_id)
+      expect(call ? [call.status, call.contact_id === v.contact_id, !!call.callee] : v.outcome_by).toEqual(call ? ['done', v.outcome_by === 'customer', v.outcome_by === 'seller'] : 'customer')
+    }
+    expect(new Set(visits.filter((v) => v.call_id).map((v) => v.outcome_by))).toEqual(new Set(['seller', 'customer']))
+    // The reminder was answered before the visit, and the message is in the chat.
+    const going = visits.find((v) => v.outcome && v.attending_at)!
+    expect([going.reminded_at! < going.attending_at!, going.attending_at! < going.starts_at!]).toEqual([true, true])
+    expect(rows.messages.filter((m) => String(m.content_text).includes('te recuerdo tu visita')).length).toBeGreaterThan(3)
+    expect(rows.message_templates.map((m) => m.name)).toEqual(expect.arrayContaining(['visita_confirmada', 'visita_recordatorio', 'visita_seguimiento']))
+  },
+)
 
 describe('a demo sends nothing', () => {
   afterEach(() => vi.unstubAllGlobals())

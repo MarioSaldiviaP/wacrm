@@ -25,6 +25,7 @@ import { useCan } from "@/hooks/use-can"
 import { useTranslations } from "next-intl"
 import type { Automation, AutomationStep } from "@/types"
 import { SequenceRail } from "@/components/automations/sequence-rail"
+import { VisitsCard } from "@/components/automations/visits-card"
 import { Skeleton } from "@/components/dashboard/skeleton"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { GatedButton } from "@/components/ui/gated-button"
@@ -218,6 +219,8 @@ export default function AutomationsPage() {
           </div>
         </section>
       )}
+
+      <VisitsCard />
 
       {automations.length === 0 ? (
         <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40">

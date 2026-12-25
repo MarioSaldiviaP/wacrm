@@ -7,4 +7,4 @@ import { ferreteria } from './ferreteria'
 
 export const WORLDS: Record<IndustryId, DemoWorld> = { alimentos, ferreteria, clinicos, corredora }
 
-export { demoErp, demoReply, demoRows } from '../world'
+export { attendsVisits, demoErp, demoReply, demoRows } from '../world'

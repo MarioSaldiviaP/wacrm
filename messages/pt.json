@@ -3788,6 +3788,16 @@
     "demo": {
       "unknown": "Esse setor não tem demo.",
       "nothingToAnswer": "Não há nada para responder neste chat."
+    },
+    "visits": {
+      "title": "Visita",
+      "invalid": "Confira o dia, a hora e o telefone.",
+      "past": "Essa visita foi há mais de 14 dias.",
+      "notFound": "Não encontramos essa visita.",
+      "saveFailed": "Não foi possível salvar a visita.",
+      "callsNeedVoice": "Primeiro deixe prontas as ligações em Configurações, Voz: chave, agente, número e aviso de término.",
+      "callsFailed": "Não foi possível preparar a voz das visitas. Tente de novo.",
+      "agentName": "Resultado das visitas"
     }
   },
   "Brand": {
@@ -4061,7 +4071,7 @@
     "zone": "Zona",
     "monthly": "Compra por mês",
     "last": "Última compra",
-    "rhythm": "{days, plural, =0 {Comprou hoje} =1 {1 dia desde a última compra} other {# dias desde a última compra}} · costuma comprar a cada {every}",
+    "rhythm": "{days, plural, =0 {Comprou hoje} =1 {1 dia desde a última compra} other {# dias desde a última compra}} · costuma comprar {every, plural, =1 {todos os dias} other {a cada # dias}}",
     "rhythmHint": "A recuperar quando passa uma vez e meia do ritmo normal",
     "why": "Por que não compra",
     "pending": "Pendências",
@@ -4338,6 +4348,7 @@
     "again": "Carregar de novo do zero",
     "noErp": "Sem ERP",
     "withErp": "Mostrar dados do ERP",
+    "live": "Ver um pedido entrar no {erp}",
     "back": "Voltar à minha conta",
     "exit": "Sair",
     "failed": "Não foi possível trocar. Tente de novo.",
@@ -4355,7 +4366,22 @@
       "total": "Total com imposto",
       "credit": "Crédito usado: {used} de {limit}",
       "usual": "O habitual",
-      "stock": "{count, number} em estoque"
+      "stock": "{count, number} em estoque",
+      "order": {
+        "customer": "Cliente",
+        "known": "Reconhecido",
+        "prices": "Preço e estoque",
+        "net": "líquido, {count, plural, one {# produto} other {# produtos}}",
+        "credit": "Crédito",
+        "approved": "Aprovado",
+        "refused": "Recusado",
+        "unchecked": "A revisar",
+        "number": "Pedido",
+        "quoted": "Espera o sim",
+        "review": "A validar",
+        "unclear": "Em revisão",
+        "person": "Com uma pessoa"
+      }
     }
   },
   "Stream": {
@@ -4392,5 +4418,111 @@
     "auto": "Pelo que está registrado",
     "open": "Ver o anúncio",
     "notSaved": "Não foi possível salvar o canal."
+  },
+  "Visits": {
+    "one": "Visita",
+    "what": "O que vai visitar?",
+    "done": "Realizada",
+    "title": "Visitas",
+    "subtitle": "Confirma, lembra e descobre como foi cada visita.",
+    "someCustomer": "Um cliente",
+    "someSeller": "quem recebeu",
+    "steps": {
+      "confirm": "Confirma",
+      "remind": "Lembra",
+      "ask": "Pergunta",
+      "seller": "Liga para o vendedor",
+      "customer": "Liga para o cliente"
+    },
+    "when": {
+      "confirm": "Ao agendar",
+      "remind": "1 dia antes",
+      "ask": "1 dia depois",
+      "seller": "Após 3 dias",
+      "customer": "No dia seguinte"
+    },
+    "detail": {
+      "confirm": "Dia, hora e quem recebe",
+      "remind": "E muda se não puder ir",
+      "ask": "Do que gostou e o que travou",
+      "seller": "Se ninguém anotou o resultado",
+      "customer": "Se ainda não se sabe"
+    },
+    "template": {
+      "missing": "Falta o modelo",
+      "pending": "Modelo em análise",
+      "rejected": "Modelo recusado",
+      "approved": "Modelo aprovado"
+    },
+    "createTemplates": "Criar modelos",
+    "templatesSent": "Modelos enviados ao WhatsApp para análise",
+    "templatesFailed": "Não foi possível criar os modelos",
+    "turnOn": "Cuidar das visitas",
+    "calls": "Ligações",
+    "callsHint": "De segunda a sexta, das 10:00 às 19:00. Usam seu saldo de voz.",
+    "callsOff": "Sem ligações, avisa para que você pergunte.",
+    "waiting": "{count, plural, one {Ao ligar, # visita em andamento receberá suas mensagens.} other {Ao ligar, # visitas em andamento receberão suas mensagens.}}",
+    "saveFailed": "Não foi possível salvar",
+    "book": "Agendar visita",
+    "status": {
+      "todo": "A confirmar",
+      "doing": "Confirmada"
+    },
+    "attending": "Disse que vai",
+    "day": "Dia",
+    "hour": "Hora",
+    "seller": "Quem recebe",
+    "sellerPhone": "Telefone",
+    "confirm": "Confirmar",
+    "change": "Mudar",
+    "cancel": "Voltar",
+    "save": "Salvar",
+    "result": "Anotar resultado",
+    "why": "Por quê?",
+    "seeCall": "Ver a ligação",
+    "outcome": {
+      "interested": "Se interessou",
+      "thinking": "Está pensando",
+      "declined": "Não se interessou",
+      "no_show": "Não foi",
+      "cancelled": "Cancelada",
+      "no_answer": "Não respondeu"
+    },
+    "by": {
+      "customer": "O cliente disse",
+      "seller": "{seller} disse",
+      "team": "Sua equipe anotou"
+    },
+    "alert": {
+      "confirm": "Não foi possível confirmar uma visita",
+      "remind": "Não foi possível lembrar uma visita",
+      "ask": "Não foi possível perguntar sobre uma visita",
+      "seller": "Falta o resultado de uma visita",
+      "customer": "Falta o resultado de uma visita",
+      "interested": "Visitou e se interessou",
+      "result": "Resultado de uma visita",
+      "silent": "Visitou e não respondeu",
+      "change": "Quer mudar a visita",
+      "cancelled": "Cancelou a visita"
+    },
+    "problem": {
+      "no_phone": "Não tem telefone salvo.",
+      "no_seller_phone": "Falta o telefone de {seller}: pergunte você.",
+      "opted_out": "Pediu para não receber mais mensagens.",
+      "not_connected": "O WhatsApp não está conectado.",
+      "no_template": "Falta aprovar o modelo “{template}” em Automações.",
+      "not_sent": "O WhatsApp não aceitou a mensagem.",
+      "calls_off": "As ligações estão desligadas: pergunte você a {seller}.",
+      "wrote": "Escreveu depois da visita: a resposta está no chat.",
+      "not_called": "A ligação não saiu: pergunte você."
+    },
+    "call": {
+      "sellerHello": "{named, select, yes {Olá {name}} other {Olá}}, aqui é o assistente com inteligência artificial de {business}. É rápido: {count, plural, one {como foi a visita de {customer} de {day}?} other {você tem # visitas sem resultado. Vamos começar por {customer}, de {day}: como foi?}}",
+      "sellerWho": "{seller}, que recebeu estas visitas",
+      "sellerGoal": "Como foi cada visita: se interessou, está pensando, não quer ou não apareceu, e o motivo principal.",
+      "customerHello": "{named, select, yes {Olá {name}} other {Olá}}, aqui é o assistente com inteligência artificial de {business}. Você tinha uma visita em {day} e queria saber como foi. Tem um minuto?",
+      "customerWho": "{customer}, que tinha esta visita",
+      "customerGoal": "O que achou, se quer seguir em frente e, se não, o motivo principal."
+    }
   }
 }

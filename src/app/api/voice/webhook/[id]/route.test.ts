@@ -239,6 +239,31 @@ describe('POST /api/voice/webhook/[id]: the demonstration', () => {
   })
 })
 
+describe('POST /api/voice/webhook/[id]: a call about a visit', () => {
+  const asked = (callee: string | null) => {
+    tables.voice_calls.push({ id: 'k1', account_id: 'acc-a', contact_id: callee ? null : 'c1', callee, conversation_id: 'conv_1', status: 'started' })
+    tables.contacts.push({ id: 'c1', account_id: 'acc-a', name: 'Felipe Ejemplo', phone: '56900000005' })
+    tables.care_items = [{
+      id: 'v1', account_id: 'acc-a', contact_id: 'c1', kind: 'visit', status: 'doing', call_id: 'k1', starts_at: '2027-01-04T14:00:00.000Z', seller: callee,
+    }]
+  }
+  const said = { data_collection_results: { resultados: { value: 'Felipe Ejemplo | thinking | Precio | Lo va a conversar' } } }
+
+  it('writes down what the salesperson said, and never files them as a customer', async () => {
+    asked('Vendedor Ejemplo')
+    expect((await send(CONFIG_A, event({ analysis: said }))).status).toBe(200)
+    expect(tables.contacts).toHaveLength(1)
+    expect(tables.voice_calls[0]).toMatchObject({ contact_id: null, status: 'done' })
+    expect(tables.care_items[0]).toMatchObject({ outcome: 'thinking', outcome_note: 'Precio: Lo va a conversar', outcome_by: 'seller' })
+  })
+
+  it('a customer who did not pick up is an answer too', async () => {
+    asked(null)
+    await send(CONFIG_A, { type: 'call_initiation_failure', data: { conversation_id: 'conv_1', failure_reason: 'no-answer' } })
+    expect(tables.care_items[0]).toMatchObject({ status: 'done', outcome: 'no_answer' })
+  })
+})
+
 describe('POST /api/voice/webhook/[id]: other events', () => {
   it("marks a call nobody answered, but never another account's", async () => {
     tables.voice_calls.push(

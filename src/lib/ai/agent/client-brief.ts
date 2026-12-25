@@ -28,6 +28,8 @@ export interface ClientFacts {
   quietSince?: string | null
   /** Our latest messages in a row that asked for something. */
   askedInARow?: number
+  /** Their visit in one line; '' = none in hand, absent = visits are not looked after here. */
+  visit?: string
 }
 
 /** `texts`: what we sent, newest first. */
@@ -79,6 +81,8 @@ export function describeClient(facts: ClientFacts, now: number = Date.now()): st
   if (facts.deal?.status === 'won') known.push('Ya es cliente: atiéndelo como cliente, no le vendas de nuevo.')
   else if (facts.deal?.stage) known.push(`Etapa en el pipeline: ${line(facts.deal.stage, 60)}.`)
 
+  if (facts.visit) known.push(facts.visit)
+
   // A call counts as talking: whoever was on the phone this morning isn't "back".
   const spoke = [facts.quietSince, facts.calls[0]?.started_at]
     .flatMap((at) => (at ? [at] : []))
@@ -100,7 +104,7 @@ Antes de escribir, decide qué necesita esta persona ahora:
 - No lo canses. Si ya le pediste algo y no lo mandó, no se lo vuelvas a pedir: sigue con lo que tienes. No todos los mensajes tienen que terminar en una pregunta.
 - Si quiere ver cómo funciona y ya sabes a qué se dedica, muéstraselo en este mismo mensaje con un ejemplo corto de su rubro: lo que escribiría un cliente suyo y cómo queda el pedido. Di que es un ejemplo, sin precios ni marcas inventadas, y que se puede hacer con sus productos si quiere. No esperes a que te mande datos.
 - Si quedó un acuerdo o un próximo paso pendiente, avanza hacia él.
-- Tú solo escribes en este chat. Si lo pendiente es una propuesta, un contrato o una visita, le toca a una persona del equipo: avísale con pasar_a_humano si no está avisada, y di que el equipo se lo hace llegar. No lo ofrezcas como si lo enviaras tú ni le pongas fecha.
+- Tú solo escribes en este chat. Si lo pendiente es una propuesta${facts.visit === undefined ? ', un contrato o una visita' : ' o un contrato'}, le toca a una persona del equipo: avísale con pasar_a_humano si no está avisada, y di que el equipo se lo hace llegar. No lo ofrezcas como si lo enviaras tú ni le pongas fecha.
 - Si ayuda, retoma una cosa concreta que ella dijo, una sola y con naturalidad. Si la dijo por teléfono, puedes decir que la conversaron en la llamada.
 - Si su último mensaje contradice la ficha, vale su último mensaje.`
 }
@@ -109,6 +113,7 @@ Antes de escribir, decide qué necesita esta persona ahora:
 export async function loadClientBrief(
   db: SupabaseClient,
   ids: { accountId: string; contactId: string; conversationId: string },
+  visit?: string,
 ): Promise<string> {
   try {
     const [contact, calls, deals, messages] = await Promise.all([
@@ -147,6 +152,7 @@ export async function loadClientBrief(
       deal: deal ? { status: deal.status, stage: deal.stage?.name ?? null } : null,
       quietSince: ours[0]?.created_at,
       askedInARow: askedInARow(ours.map((m) => m.content_text)),
+      visit,
     })
   } catch (err) {
     console.error('[ai agent] could not load the client brief:', err)

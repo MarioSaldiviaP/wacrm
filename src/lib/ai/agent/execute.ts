@@ -196,9 +196,15 @@ async function logAction(
   if (error) console.error('[ai agent] action log insert failed:', error)
 }
 
+/** What an alert needs. Outside a chat there may be no conversation to open. */
+export type AlertContext = Pick<
+  AgentExecContext,
+  'db' | 'accountId' | 'contactId' | 'handoffAgentId' | 'alertPhone' | 'demoChat'
+> & { conversationId: string | null }
+
 /** Alert the handoff agent, or the owner and admins when none is set. */
 export async function notifyTeam(
-  ctx: AgentExecContext,
+  ctx: AlertContext,
   type: 'ai_agent_handoff' | 'ai_agent_demo' | 'ai_agent_hot_lead',
   title: string,
   body: string,
@@ -506,16 +512,35 @@ async function fileForService(ctx: AgentExecContext, reason: string) {
   if (error) console.error('[ai agent] service item insert failed:', error)
 }
 
-async function optOut(ctx: AgentExecContext) {
-  const { error } = await ctx.db
-    .from('conversations')
-    .update({
-      ai_autoreply_disabled: true,
-      ai_handoff_summary: t('optOutNote'),
-    })
-    .eq('id', ctx.conversationId)
-    .eq('account_id', ctx.accountId)
-  if (error) console.error('[ai agent] opt-out update failed:', error)
+/** They asked not to be written to again. */
+export async function hasOptedOut(db: SupabaseClient, accountId: string, contactId: string): Promise<boolean> {
+  const { data: tags, error } = await db.from('tags').select('id').eq('account_id', accountId).eq('name', t('optOutTag'))
+  if (error) throw new Error(`tags: ${error.message}`)
+  if (!tags?.length) return false
+  const { data, error: linkError } = await db
+    .from('contact_tags')
+    .select('tag_id')
+    .eq('contact_id', contactId)
+    .in('tag_id', tags.map((tag) => tag.id as string))
+    .limit(1)
+  if (linkError) throw new Error(`contact_tags: ${linkError.message}`)
+  return !!data?.length
+}
+
+export async function optOut(
+  ctx: Pick<AgentExecContext, 'db' | 'accountId' | 'contactId' | 'ownerUserId'> & { conversationId: string | null },
+) {
+  if (ctx.conversationId) {
+    const { error } = await ctx.db
+      .from('conversations')
+      .update({
+        ai_autoreply_disabled: true,
+        ai_handoff_summary: t('optOutNote'),
+      })
+      .eq('id', ctx.conversationId)
+      .eq('account_id', ctx.accountId)
+    if (error) console.error('[ai agent] opt-out update failed:', error)
+  }
 
   const tagName = t('optOutTag')
   const { data: tags } = await ctx.db

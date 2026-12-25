@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { IndustryId } from './industries'
-import { WORLDS, demoRows } from './worlds'
+import { WORLDS, attendsVisits, demoRows } from './worlds'
 
 /**
  * The demo of an industry for a person: its account is created the first
@@ -21,7 +21,7 @@ export async function openDemo(
   const { data: demo, error } = await admin
     .from('accounts')
     .upsert(
-      { name: WORLDS[world].company, owner_user_id: userId, default_currency: 'CLP', demo_world: world, own_medium: WORLDS[world].own },
+      { name: WORLDS[world].company, owner_user_id: userId, default_currency: 'CLP', demo_world: world, own_medium: WORLDS[world].own, visits_on: attendsVisits(WORLDS[world]) },
       { onConflict: 'owner_user_id,demo_world' },
     )
     .select('id')

@@ -40,6 +40,8 @@ function byOldestInbound(a: Conversation, b: Conversation): number {
   return (a.last_inbound_at ?? "").localeCompare(b.last_inbound_at ?? "");
 }
 
+const lastMoved = (c: Conversation) => c.last_message_at ?? c.created_at ?? "";
+
 /** A conversation the team filed as a demo (a test of the system). */
 export function isDemoConversation(c: Conversation): boolean {
   return hasDemoTag(c.contact?.tags);
@@ -49,16 +51,18 @@ export function isDemoConversation(c: Conversation): boolean {
  * Demo chats live in a list of their own. Every other filter leaves
  * them out, so trying the system never crowds the working inbox or its
  * "waiting" and "unread" counts.
+ *
+ * Whoever wrote last goes first: chats change under an open inbox, so the
+ * order they were loaded in doesn't hold.
  */
 export function applyInboxFilter(
   all: Conversation[],
   filter: InboxFilter,
   now: number,
 ): Conversation[] {
-  if (filter === "demo") return all.filter(isDemoConversation);
-  const conversations = all.some(isDemoConversation)
-    ? all.filter((c) => !isDemoConversation(c))
-    : all;
+  const latest = [...all].sort((a, b) => lastMoved(b).localeCompare(lastMoved(a)));
+  if (filter === "demo") return latest.filter(isDemoConversation);
+  const conversations = latest.filter((c) => !isDemoConversation(c));
   switch (filter) {
     case "all":
       return conversations;

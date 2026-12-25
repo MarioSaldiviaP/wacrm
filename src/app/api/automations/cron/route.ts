@@ -11,6 +11,7 @@ import {
   resumePendingExecution,
 } from '@/lib/automations/engine'
 import type { AutomationContext } from '@/lib/automations/engine'
+import { runVisits } from '@/lib/visits/run'
 
 // Scheduled broadcasts are fanned out in after() below; one pass is up
 // to 1 000 sequential sends.
@@ -81,6 +82,13 @@ export async function GET(request: Request) {
   // status and explains the outcome on the log.
   const broadcasts = await runScheduledBroadcasts()
 
+  // The steps of each visit that are due. A problem there must not stop
+  // the automation queue below.
+  const visits = await runVisits(supabaseAdmin()).catch((err) => {
+    console.error('[automations-cron] visits failed:', err instanceof Error ? err.message : err)
+    return 0
+  })
+
   const expired = await expireAwaitingReplies()
   const requeued = await requeueStalledExecutions()
 
@@ -94,7 +102,7 @@ export async function GET(request: Request) {
     .limit(50)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued, broadcasts })
+  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued, broadcasts, visits })
 
   let processed = 0
   for (const row of due) {
@@ -118,5 +126,5 @@ export async function GET(request: Request) {
     processed++
   }
 
-  return NextResponse.json({ processed, expired, requeued, broadcasts })
+  return NextResponse.json({ processed, expired, requeued, broadcasts, visits })
 }

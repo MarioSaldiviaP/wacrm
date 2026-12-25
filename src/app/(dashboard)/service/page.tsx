@@ -13,7 +13,8 @@ import { Skeleton } from '@/components/dashboard/skeleton'
 import { StatTile } from '@/components/dashboard/stat-tile'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
-import { CARE_STATUS, isOverdue, moveItem, type CareItem, type CareKind } from '@/lib/clients/care'
+import { useVisits } from '@/hooks/use-visits'
+import { CARE_STATUS, isOverdue, momentOf, moveItem, type CareItem, type CareKind } from '@/lib/clients/care'
 import { loadService, type ClientFile } from '@/lib/clients/file'
 import { morph } from '@/lib/morph'
 import { createClient } from '@/lib/supabase/client'
@@ -40,6 +41,7 @@ function Service() {
   const tClients = useTranslations('Clients')
   const params = useSearchParams()
   const { canSendMessages: canWrite } = useAuth()
+  const { visits } = useVisits()
   const [data, setData] = useState<(Awaited<ReturnType<typeof loadService>> & { now: number }) | null>(null)
   const [failed, setFailed] = useState(false)
   const asked = params.get('kind')
@@ -120,12 +122,17 @@ function Service() {
                 .filter(({ item }) => item.status === status)
                 .sort((a, b) => status === 'done'
                   ? (b.item.done_at ?? '').localeCompare(a.item.done_at ?? '')
-                  : (a.item.due_at ?? '9').localeCompare(b.item.due_at ?? '9'))
+                  : momentOf(a.item).localeCompare(momentOf(b.item)))
               return (
                 <section key={status} className="rounded-xl bg-muted/40 p-3">
                   <h2 className="mb-3 flex items-center justify-between text-sm font-medium">{t(`status.${status}`)}<span className="text-muted-foreground tabular-nums">{column.length}</span></h2>
                   <ul className="space-y-2">
-                    {column.map(({ file, item }) => <ItemCard key={item.id} file={file} item={item} now={now} onOpen={() => morph(() => setOpenId(file.id))} onMove={canWrite ? () => void move(item) : undefined} />)}
+                    {column.map(({ file, item }) => {
+                      const open = () => morph(() => setOpenId(file.id))
+                      // A visit needs its hour or its result: both are in the file.
+                      const visit = item.kind === 'visit' && (visits?.on || !!item.starts_at)
+                      return <ItemCard key={item.id} file={file} item={item} visit={visit} now={now} onOpen={open} onMove={canWrite ? (visit ? open : () => void move(item)) : undefined} />
+                    })}
                   </ul>
                   {column.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t('none')}</p>}
                 </section>
@@ -139,8 +146,9 @@ function Service() {
   )
 }
 
-function ItemCard({ file, item, now, onOpen, onMove }: { file: ClientFile; item: CareItem; now: number; onOpen: () => void; onMove?: () => void }) {
+function ItemCard({ file, item, visit, now, onOpen, onMove }: { file: ClientFile; item: CareItem; visit: boolean; now: number; onOpen: () => void; onMove?: () => void }) {
   const t = useTranslations('Care')
+  const tVisits = useTranslations('Visits')
   const Icon = KIND_ICON[item.kind]
   return (
     <li
@@ -153,13 +161,13 @@ function ItemCard({ file, item, now, onOpen, onMove }: { file: ClientFile; item:
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-foreground">{item.title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{[file.company ?? file.name, file.customer_care?.seller].filter(Boolean).join(' · ')}</span>
+          <span className="block truncate text-xs text-muted-foreground">{[file.company ?? file.name, item.seller ?? file.customer_care?.seller].filter(Boolean).join(' · ')}</span>
           <DueLine item={item} now={now} />
         </span>
       </button>
       {onMove && item.status !== 'done' && (
         <div className="mt-2 flex justify-end">
-          <Button size="sm" variant="outline" className="relative z-10" onClick={onMove}>{t(item.status === 'todo' ? 'start' : 'finish')}<ArrowRight /></Button>
+          <Button size="sm" variant="outline" className="relative z-10" onClick={onMove}>{visit ? tVisits(item.status === 'todo' ? 'confirm' : momentOf(item) > new Date(now).toISOString() ? 'change' : 'result') : t(item.status === 'todo' ? 'start' : 'finish')}<ArrowRight /></Button>
         </div>
       )}
     </li>

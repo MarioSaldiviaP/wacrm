@@ -122,6 +122,11 @@ export const createTool = async (apiKey: string, tool: unknown): Promise<string>
 export const createAgent = async (apiKey: string, agent: unknown): Promise<string> =>
   (await create(apiKey, '/convai/agents/create', agent)).agent_id
 
+/** An agent of the workspace as it is set up, for another one to take after it. */
+export async function getAgent(apiKey: string, agentId: string): Promise<{ conversation_config?: Record<string, unknown> }> {
+  return (await request(apiKey, `/convai/agents/${encodeURIComponent(agentId)}`)).json()
+}
+
 /** The address one browser can use to talk to a private agent. Good for a few minutes. */
 export async function getSignedUrl(apiKey: string, agentId: string): Promise<string> {
   const res = await request(apiKey, `/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`)

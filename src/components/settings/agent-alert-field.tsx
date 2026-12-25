@@ -23,7 +23,7 @@ import {
 // from here, once, because an alert cannot be sent without it.
 // ------------------------------------------------------------
 
-type TemplateState = 'loading' | 'missing' | 'pending' | 'approved' | 'rejected';
+export type TemplateState = 'loading' | 'missing' | 'pending' | 'approved' | 'rejected';
 
 interface LastAlert {
   status: 'sent' | 'failed';
@@ -31,7 +31,7 @@ interface LastAlert {
   created_at: string;
 }
 
-function stateOf(statuses: string[]): TemplateState {
+export function stateOf(statuses: string[]): TemplateState {
   const all = statuses.map((s) => s.toUpperCase());
   if (all.includes('APPROVED')) return 'approved';
   if (all.includes('PENDING') || all.includes('DRAFT')) return 'pending';

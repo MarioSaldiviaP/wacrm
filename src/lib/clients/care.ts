@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { detectDelimiter, parseCsvLine } from '@/lib/contacts/parse-contact-csv'
 import { normalizeKey } from '@/lib/contacts/dedupe'
+import type { Visit } from '@/lib/visits/plan'
 
 // What comes after the sale: how each customer buys, who looks after them
 // and what is owed to them.
@@ -19,7 +20,8 @@ export const CARE_KINDS = ['order', 'visit', 'claim', 'delivery', 'task'] as con
 export type CareKind = (typeof CARE_KINDS)[number]
 export const CARE_STATUS = ['todo', 'doing', 'done'] as const
 export type CareStatus = (typeof CARE_STATUS)[number]
-export interface CareItem {
+/** Only a visit fills in the part about visits. */
+export interface CareItem extends Visit {
   id: string
   kind: CareKind
   title: string
@@ -48,6 +50,9 @@ export const isLapsed = (care: Care | null, now: number) => (rhythm(care, now) ?
 
 export const isOverdue = (item: Pick<CareItem, 'status' | 'due_at'>, now: number) =>
   item.status !== 'done' && !!item.due_at && item.due_at < dayOf(now)
+
+/** When it is: the hour of a visit, or the day something is due. */
+export const momentOf = (item: Pick<CareItem, 'starts_at' | 'due_at'>) => item.starts_at ?? item.due_at ?? '9'
 
 /** A reason the way it is counted: «precio.» and «Precio» are the same one. */
 export function cleanReason(text: string): string | null {

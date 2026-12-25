@@ -34,7 +34,8 @@ import {
   interactivePayloadPreviewText,
   type InteractiveMessagePayload,
 } from '@/lib/whatsapp/interactive';
-import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
+import { getT } from '@/lib/i18n/translate';
+import { EncryptionConfigError, decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
 import { demoWorldOf, saveDemoMessage } from '@/lib/demo/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import {
@@ -276,7 +277,17 @@ export async function sendMessageToConversation(
     );
   }
 
-  const accessToken = decrypt(config.access_token);
+  let accessToken: string;
+  try {
+    accessToken = decrypt(config.access_token);
+  } catch (err) {
+    // The same database opened from another machine: only the server that
+    // holds the key sends.
+    if (err instanceof EncryptionConfigError) {
+      throw new SendMessageError('server_key_missing', getT('Api')('whatsappConfig.keyMissing'), 503);
+    }
+    throw err;
+  }
 
   // Self-heal legacy CBC ciphertexts. Fire-and-forget; idempotent.
   if (isLegacyFormat(config.access_token)) {

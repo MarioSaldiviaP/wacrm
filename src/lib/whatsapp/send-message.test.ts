@@ -176,8 +176,9 @@ vi.mock('@/lib/whatsapp/meta-api', async (importOriginal) => ({
   sendInteractiveList: vi.fn(async () => ({ messageId: 'wamid.list' })),
 }));
 
-vi.mock('@/lib/whatsapp/encryption', () => ({
-  decrypt: (v: string) => v,
+vi.mock('@/lib/whatsapp/encryption', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  decrypt: vi.fn((v: string) => v),
   encrypt: (v: string) => v,
   isLegacyFormat: () => false,
 }));
@@ -463,6 +464,26 @@ describe('sendMessageToConversation — BSUID recipients (#519)', () => {
     expect(vi.mocked(sendTextMessage)).toHaveBeenCalledWith(
       expect.objectContaining({ to: '15551234567' })
     );
+  });
+
+  it('sends and stores nothing on a machine without the encryption key', async () => {
+    const captured: CapturedWrites = {};
+    const { sendTextMessage } = await import('@/lib/whatsapp/meta-api');
+    const { decrypt, EncryptionConfigError } = await import('@/lib/whatsapp/encryption');
+    vi.mocked(sendTextMessage).mockClear();
+    vi.mocked(decrypt).mockImplementationOnce(() => {
+      throw new EncryptionConfigError('no key');
+    });
+
+    await expect(
+      sendMessageToConversation(
+        sendPathDb([], captured, { id: 'ct-1', phone: '+15551234567' }),
+        'acct-1',
+        { conversationId: 'cv-1', messageType: 'text', contentText: 'hi' }
+      )
+    ).rejects.toMatchObject({ code: 'server_key_missing', status: 503 });
+    expect(vi.mocked(sendTextMessage)).not.toHaveBeenCalled();
+    expect(captured).toEqual({});
   });
 
   it('falls back to the BSUID when the stored phone is unusable', async () => {

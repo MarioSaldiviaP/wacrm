@@ -3689,6 +3689,7 @@
       "fetchFailed": "Error al obtener la configuración",
       "noConfig": "Aún no hay ninguna configuración de WhatsApp guardada. Completa el formulario y haz clic en Guardar configuración.",
       "tokenCorrupted": "El token de acceso guardado no se puede descifrar con la ENCRYPTION_KEY actual. Normalmente significa que la clave cambió o que es distinta entre entornos (local vs Hostinger vs Vercel). Haz clic en \"Restablecer configuración\" abajo y vuelve a guardar.",
+      "keyMissing": "Desde este equipo no se envían mensajes: no tiene la clave de la conexión. Tu WhatsApp sigue funcionando en la versión publicada.",
       "credentialsRequired": "access_token y phone_number_id son obligatorios",
       "phoneIdDigits": "El Phone Number ID debe contener solo dígitos: es el ID numérico que aparece en Meta → WhatsApp → API Setup, no el número de teléfono en sí.",
       "wabaIdDigits": "El WhatsApp Business Account ID debe contener solo dígitos: cópialo de Meta → WhatsApp → API Setup.",

@@ -25,7 +25,7 @@ import {
   isNumericMetaId,
   phoneNumberBelongsToWaba,
 } from '@/lib/whatsapp/waba-pairing'
-import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
+import { EncryptionConfigError, encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { resolveVerifyTokenForSave } from '@/lib/whatsapp/verify-token'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
@@ -78,6 +78,7 @@ function metaFailure(err: unknown, step: MetaConnectStep, ctx: MetaErrorContext)
  *     waba_subscription: { checked, subscribed, app_id_match, error? } }
  *   { connected: false, reason: 'no_config',        message: '...' }
  *   { connected: false, reason: 'token_corrupted',  message: '...', needs_reset: true }
+ *   { connected: false, reason: 'server_key_missing', message: '...', needs_reset: false }
  *   { connected: false, reason: 'meta_api_error',   message: '...',
  *     meta: { code, subcode, fbtrace_id, step, field, message } }
  */
@@ -131,13 +132,15 @@ export async function GET() {
       accessToken = decrypt(config.access_token)
     } catch (err) {
       console.error('[whatsapp/config GET] Token decryption failed:', err)
+      // A server without the key can't tell a good token from a broken one,
+      // and the reset would unplug a number that works on the server that has it.
+      const noKey = err instanceof EncryptionConfigError
       return NextResponse.json(
         {
           connected: false,
-          reason: 'token_corrupted',
-          needs_reset: true,
-          message:
-            t('whatsappConfig.tokenCorrupted'),
+          reason: noKey ? 'server_key_missing' : 'token_corrupted',
+          needs_reset: !noKey,
+          message: t(noKey ? 'whatsappConfig.keyMissing' : 'whatsappConfig.tokenCorrupted'),
         },
         { status: 200 }
       )

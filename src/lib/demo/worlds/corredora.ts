@@ -307,7 +307,7 @@ export const corredora: DemoWorld = {
     [['b', 'Hola {n}, tu arrendatario ya pagó. Te deposito hoy.'], ['c', 'Excelente, gracias'], ['b', 'Te llega la liquidación por aquí.']],
   ],
   order: 'Arriendo del mes',
-  ask: 'Hola {n}, hace tiempo que no hablamos. ¿Qué pasó?',
+  ask: 'Hace tiempo que no hablamos. ¿Qué pasó?',
   why: { 'Bajó la dotación': 'Este semestre no traemos gente de fuera', 'Lo ve por su cuenta': 'Lo estoy viendo yo directamente' },
   docs: [
     ['Qué preguntar', 'Si compra o arrienda, para cuántas personas, comuna, presupuesto, fecha de mudanza y si tiene crédito aprobado.'],

@@ -221,7 +221,7 @@ export const ferreteria: DemoWorld = {
     [['c', 'Les mando la orden de compra'], ['b', 'Recibida, {n}. ¿Se entrega en bodega o en obra?'], ['c', 'En obra'], ['b', 'Anotado, en obra. Te aviso cuando salga.']],
   ],
   order: 'Reposición del mes',
-  ask: 'Hola {n}, hace tiempo que no nos compras. ¿Qué pasó?',
+  ask: 'Hace tiempo que no nos compras. ¿Qué pasó?',
   why: { Precio: 'Encontré mejor precio en otro lado', 'Terminó la obra': 'Terminamos la obra, partimos otra en unos meses', 'Cerró una sucursal': 'Cerramos un local y bajamos las compras' },
   docs: [
     ['Despachos', 'Pedidos hasta las 17:00 salen al día siguiente en Santiago. Regiones: 48 a 72 horas. Se entrega en bodega o dentro de la obra.'],

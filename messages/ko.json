@@ -87,7 +87,7 @@
     "waiting": {
       "pipelines": "정체 {count}건",
       "calls": "후속 조치 {count}건",
-      "customers": "구매 중단 {count}곳",
+      "customers": "되찾을 고객 {count}곳",
       "service": "오늘까지 또는 지연 {count}건",
       "automations": "오류 {count}건"
     },
@@ -3903,13 +3903,13 @@
       "panel": "현재 현황입니다. 지난 24시간 동안 고객 {talked}명과 대화했고, 관리 중인 고객은 {portfolio}명입니다.",
       "waiting": "고객 {count}명이 답변을 기다립니다. 가장 오래 기다린 고객은 {name}이며, {since}에 메시지를 보냈습니다.",
       "late": "지연된 약속이 {count}건 있습니다. 첫 번째는 {who}의 {title}입니다.",
-      "lapsed": "고객 {count}명이 평소 주기대로 구매하지 않고 있습니다.",
-      "lapsedValue": "되찾을 금액은 월 {value}입니다.",
+      "lapsed": "되찾을 고객이 {count}명 있습니다.",
+      "lapsedValue": "월 {value} 규모입니다.",
       "lapsedReason": "가장 많은 이유는 「{reason}」, {count}건입니다.",
       "pipelines": "진행 중인 거래는 {count}건, 금액은 {value}입니다.",
       "firstWaiting": "{name}에게 먼저 답변하는 것이 좋겠습니다. 다음은 무엇을 할까요?",
       "firstLate": "{name} 건을 먼저 해결하는 것이 좋겠습니다. 다음은 무엇을 할까요?",
-      "firstLapsed": "구매를 멈춘 고객에게 먼저 연락하는 것이 좋겠습니다. 다음은 무엇을 할까요?",
+      "firstLapsed": "되찾을 고객에게 먼저 연락하는 것이 좋겠습니다. 다음은 무엇을 할까요?",
       "firstNone": "급한 일은 없습니다. 다음은 무엇을 할까요?"
     },
     "homeTeam": "안녕하세요{name}. 답변을 기다리는 고객은 {waiting}명입니다. 무엇부터 할까요?",
@@ -3986,7 +3986,7 @@
     "state": {
       "waiting": "답변 대기",
       "quiet": "연락 없음",
-      "lapsed": "구매 중단"
+      "lapsed": "되찾을 고객"
     },
     "moments": {
       "first": "첫 접촉",

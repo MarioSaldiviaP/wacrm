@@ -223,7 +223,7 @@ export const clinicos: DemoWorld = {
     [['b', 'Hola {n}, ¿cómo vas de insumos?'], ['c', 'Bien, repite el pedido de siempre'], ['b', 'Hecho. Llega esta semana.']],
   ],
   order: 'Reposición del mes',
-  ask: 'Hola {n}, hace más de dos meses que no pides. ¿Qué pasó?',
+  ask: 'Hace más de dos meses que no pides. ¿Qué pasó?',
   why: { Precio: 'Encontré los guantes más baratos', 'Tiene stock': 'Compramos de más y todavía nos queda' },
   docs: [
     ['Entregas', 'Santiago: 24 horas para pedidos antes de las 16:00. Se puede pedir una hora de entrega antes de los pacientes.'],

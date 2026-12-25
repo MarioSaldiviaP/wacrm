@@ -222,7 +222,7 @@ export const alimentos: DemoWorld = {
     [['c', '¿Qué día pasan esta semana?'], ['b', 'La ruta sale mañana. ¿Te dejo lo de siempre?'], ['c', 'Ya, dale'], ['b', 'Listo, {n}.']],
   ],
   order: 'Pedido de la semana',
-  ask: 'Hola {n}, hace varias semanas que no pides. ¿Qué pasó?',
+  ask: 'Hace varias semanas que no pides. ¿Qué pasó?',
   why: { Precio: 'Me sale más barato en otra parte', 'Compra en el mayorista': 'Paso yo mismo al mayorista los lunes', 'Tiene mercadería': 'Todavía me queda mercadería' },
   docs: [
     ['Rutas y entregas', 'Talca y San Clemente: lunes, miércoles y viernes. Curicó y Molina: martes y jueves. Linares, Parral y San Carlos: miércoles. Pedidos hasta las 18:00 del día anterior.'],

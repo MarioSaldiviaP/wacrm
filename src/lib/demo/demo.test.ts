@@ -42,6 +42,9 @@ describe.each(INDUSTRIES.map((i) => [i.id, i.erp] as const))('%s', (id, erp) => 
     const again = rows.customer_care.filter((c) => Math.abs((rhythm(c as unknown as Care, NOW) ?? 0) - 1) < 0.15)
     expect(again.some((c) => of('care_items', c.contact_id).some((i) => i.kind === 'order' && i.source === 'agent'))).toBe(true)
     expect(rows.customer_care.some((c) => isLapsed(c as unknown as Care, NOW) && c.no_buy_reason)).toBe(true)
+    // They are asked in the words of their business: nobody buys from a broker every month.
+    expect(rows.messages.some((m) => String(m.content_text).endsWith(world.ask))).toBe(true)
+    expect(rows.voice_calls.some((c) => JSON.stringify(c).includes(world.ask))).toBe(true)
   })
 
   it('shows people coming in every way', () => {

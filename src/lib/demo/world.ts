@@ -213,7 +213,7 @@ function everybody(world: DemoWorld): DemoPerson[] {
     // An order came out of its chat; whoever stopped buying was asked these days.
     const from = noBuy ? (1 + (i % 4)) * 24 + 6 + (i % 12) : last * 24 + 1 + (i % 5)
     const said: Said[] = noBuy
-      ? [['b', world.ask], ['c', world.why[noBuy]], ['b', 'Gracias por contarme, {n}. Lo dejo anotado para el equipo.']]
+      ? [['b', `Hola {n}. ${world.ask}`], ['c', world.why[noBuy]], ['b', 'Gracias por contarme, {n}. Lo dejo anotado para el equipo.']]
       : world.usual[i % world.usual.length]
     return {
       company, name, tag, zone, seller, noBuy,
@@ -226,7 +226,7 @@ function everybody(world: DemoWorld): DemoPerson[] {
         call: {
           hoursAgo: from + 3,
           minutes: 0.8,
-          scenario: 'Lleva más tiempo del normal sin comprar',
+          scenario: 'Se salió de su ritmo de siempre',
           objective: 'Saber por qué y qué falta para que vuelva',
           summary: `${world.why[noBuy]}. Motivo anotado en su ficha.`,
           interest: 'low',
@@ -234,7 +234,7 @@ function everybody(world: DemoWorld): DemoPerson[] {
           lines: [
             ['a', `Hola {n}, soy Sophie, asistente con inteligencia artificial de ${world.company}. ¿Tienes un minuto?`],
             ['u', 'Sí, dígame'],
-            ['a', 'Hace tiempo que no nos compras. ¿Qué pasó?'],
+            ['a', world.ask],
             ['u', world.why[noBuy]],
             ['a', 'Gracias por la franqueza. Lo dejo anotado y el equipo te escribe por WhatsApp.'],
           ],

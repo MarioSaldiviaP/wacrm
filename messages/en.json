@@ -87,7 +87,7 @@
     "waiting": {
       "pipelines": "{count} not moving",
       "calls": "{count} to follow up",
-      "customers": "{count} stopped buying",
+      "customers": "{count} to win back",
       "service": "{count} late or due today",
       "automations": "{count} failed"
     },
@@ -3903,13 +3903,13 @@
       "panel": "This is how the business is going. In the last 24 hours we talked with {talked, plural, =0 {nobody} one {one customer} other {# customers}}{portfolio, plural, =0 {.} one {, and you have one customer in your portfolio.} other {, and you have # customers in your portfolio.}}",
       "waiting": "{count, plural, one {One customer is waiting for a reply: {name}, who wrote {since}.} other {# customers are waiting for a reply. The longest is {name}, who wrote {since}.}}",
       "late": "{count, plural, one {One commitment is late: {title}, for {who}.} other {# commitments are late. The first: {title}, for {who}.}}",
-      "lapsed": "{count, plural, one {One customer stopped buying at their usual pace.} other {# customers stopped buying at their usual pace.}}",
-      "lapsedValue": "That is {value} a month to win back.",
+      "lapsed": "{count, plural, one {There is one customer to win back.} other {There are # customers to win back.}}",
+      "lapsedValue": "That is {value} a month.",
       "lapsedReason": "The most common reason is “{reason}”, in {count, plural, one {one case} other {# cases}}.",
       "pipelines": "{count, plural, one {There is one open deal} other {There are # open deals}} worth {value}.",
       "firstWaiting": "I would start by replying to {name}. What is next?",
       "firstLate": "I would start by solving it for {name}. What is next?",
-      "firstLapsed": "I would start by writing to those who stopped buying. What is next?",
+      "firstLapsed": "I would start by writing to the customers to win back. What is next?",
       "firstNone": "Nothing is urgent. What is next?"
     },
     "homeTeam": "Hi{name}. {waiting, plural, =0 {Nobody is waiting for a reply} one {One customer is waiting for a reply} other {# customers are waiting for a reply}}. Where do we start?",
@@ -3986,7 +3986,7 @@
     "state": {
       "waiting": "Waiting for a reply",
       "quiet": "No contact",
-      "lapsed": "Stopped buying"
+      "lapsed": "To win back"
     },
     "moments": {
       "first": "First contact",

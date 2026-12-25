@@ -87,7 +87,7 @@
     "waiting": {
       "pipelines": "{count} sem avançar",
       "calls": "{count} para acompanhar",
-      "customers": "{count, plural, one {# parou de comprar} other {# pararam de comprar}}",
+      "customers": "{count} a recuperar",
       "service": "{count, plural, one {# para hoje ou atrasado} other {# para hoje ou atrasados}}",
       "automations": "{count} com erro"
     },
@@ -3903,13 +3903,13 @@
       "panel": "Assim vai o negócio. Nas últimas 24 horas falamos com {talked, plural, =0 {ninguém} one {um cliente} other {# clientes}}{portfolio, plural, =0 {.} one {, e você tem um cliente na carteira.} other {, e você tem # clientes na carteira.}}",
       "waiting": "{count, plural, one {Um cliente espera resposta: {name}, que escreveu {since}.} other {# clientes esperam resposta. Quem espera há mais tempo é {name}, que escreveu {since}.}}",
       "late": "{count, plural, one {Há um compromisso atrasado: {title}, de {who}.} other {Há # compromissos atrasados. O primeiro: {title}, de {who}.}}",
-      "lapsed": "{count, plural, one {Um cliente deixou de comprar no seu ritmo.} other {# clientes deixaram de comprar no seu ritmo.}}",
-      "lapsedValue": "São {value} por mês a recuperar.",
+      "lapsed": "{count, plural, one {Há um cliente a recuperar.} other {Há # clientes a recuperar.}}",
+      "lapsedValue": "São {value} por mês.",
       "lapsedReason": "O motivo mais comum é «{reason}», em {count, plural, one {um caso} other {# casos}}.",
       "pipelines": "{count, plural, one {Há um negócio aberto} other {Há # negócios abertos}} no valor de {value}.",
       "firstWaiting": "Eu começaria respondendo a {name}. Com o que seguimos?",
       "firstLate": "Eu começaria resolvendo o caso de {name}. Com o que seguimos?",
-      "firstLapsed": "Eu começaria escrevendo a quem deixou de comprar. Com o que seguimos?",
+      "firstLapsed": "Eu começaria escrevendo aos clientes a recuperar. Com o que seguimos?",
       "firstNone": "Não há nada urgente. Com o que seguimos?"
     },
     "homeTeam": "Olá{name}. {waiting, plural, =0 {Ninguém espera resposta} one {Um cliente espera resposta} other {# clientes esperam resposta}}. Por onde começamos?",
@@ -3986,7 +3986,7 @@
     "state": {
       "waiting": "Espera resposta",
       "quiet": "Sem contato",
-      "lapsed": "Parou de comprar"
+      "lapsed": "A recuperar"
     },
     "moments": {
       "first": "Primeiro contato",

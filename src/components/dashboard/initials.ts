@@ -1,3 +1,6 @@
+/** "Ana Rojas" → "Ana R.": who it is, where the whole name doesn't fit. */
+export const shortName = (name: string) => name.trim().replace(/^(\S+)\s+(\p{L}).*$/u, '$1 $2.')
+
 export function initialsOf(name: string | null | undefined): string {
   const parts = (name ?? '')
     .replace(/[^\p{L}\s]/gu, ' ')

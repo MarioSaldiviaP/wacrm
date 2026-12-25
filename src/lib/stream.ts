@@ -1,26 +1,26 @@
 // The shape of a process: every line is somebody who comes in from the
-// left with the rest, and falls out of the current at the stage where
-// they are now. Pure geometry; stream components draw it.
+// left with the rest, goes through the agent, and falls out of the current
+// at the stage where they are now. Pure geometry; stream components draw it.
 
 export interface Traveler {
   id: string
   name: string
-  /** The stage they are in, counting from 0. */
+  /** The stage they are in, counting from 0, or OUT. */
   at: number
   /** Somebody is taking them forward. */
   moving: boolean
   /** How recently they moved, 0 to 1: it sets how fast their line runs. */
   pace: number
-  /** Which way in they came through, counting from the top… */
-  from?: number
-  /** …and the medium. */
+  /** What brought them in… */
   medium?: string
+  /** …and which of the ways in that is, counting from the top. */
+  from?: number
 }
 
-/** Room on the left for the ways in: how wide it is and how many there are. */
+/** Room on the left for the ways in: how wide it is, and how high each one leaves from. */
 export interface Lead {
   width: number
-  gates: number
+  gates: number[]
 }
 
 export interface Strand {
@@ -33,6 +33,10 @@ export interface Strand {
   length: number
   /** The fraction of it that runs with the current, before falling. */
   level: number
+  /** They left the path… */
+  out: boolean
+  /** …and go down with the others who did, as one thread. How far from it each one falls when it opens. */
+  fan: number
 }
 
 export const SAMPLES = 72
@@ -74,59 +78,82 @@ export function even(points: [number, number][], samples = SAMPLES): { path: Flo
 
 const TOP = 14
 const TURN = 34
-const EDGE = 21
-/** Where the lines of all the ways in mix into one current. */
-export const MIX = 72
+const EDGE = 16
+/** `at` of whoever left the path: from the agent they go down, not on. */
+export const OUT = -1
+/** Where the agent stands: that part of the lead, and of the height. */
+export const HUB = { x: 0.8, y: 0.4 }
+/** Where the lines of the ways in begin: that part of the lead. */
+export const GATE = 0.55
+/** By here they are level with the agent, under its plate: none runs over its name. */
+const DOOR = HUB.x - 0.075
+
+type Point = [x: number, y: number]
+/** From one height to another without a corner. */
+const glide = ([x, y]: Point, to: Point): Point[] =>
+  Array.from({ length: 17 }, (_, k) => {
+    const u = k / 16
+    return [x + (to[0] - x) * u, y + (to[1] - y) * u * u * (3 - 2 * u)]
+  })
+/** A quarter turn, from running across to falling. */
+const turn = ([x, y]: Point, to: Point): Point[] =>
+  Array.from({ length: 21 }, (_, a) => {
+    const angle = (Math.PI / 2) * (a / 20)
+    return [x + (to[0] - x) * Math.sin(angle), to[1] - (to[1] - y) * Math.cos(angle)]
+  })
 
 /**
  * One line per person inside a box. Who goes furthest runs on top, so no
- * line ever crosses another, and each stage gets its own in the order given.
- * With a `lead`, each one leaves its way in and joins the current from there.
+ * line crosses another, and each stage gets its own in the order given.
+ * With a `lead`, each one leaves its way in and goes through the agent:
+ * from there it goes on, or down with the rest of those who left the path.
  */
 export function processStrands(people: Traveler[], stages: number, w: number, h: number, lead?: Lead): Strand[] {
   const step = perLine(people.length)
-  const shown = (step === 1 ? people : people.filter((_, i) => i % step === 0)).filter((p) => p.at >= 0 && p.at < stages)
+  const last = lead ? OUT : 0
+  const shown = (step === 1 ? people : people.filter((_, i) => i % step === 0)).filter((p) => p.at >= last && p.at < stages)
   if (!shown.length || w <= 0) return []
   const left = lead?.width ?? 0
   const column = (w - left) / stages
+  const hub = lead && { x: left * HUB.x, y: h * HUB.y }
   // Who is still to leave each way in: the highest in the current goes first.
-  const leaving = Array.from({ length: lead?.gates ?? 0 }, (_, gate) => ({ all: shown.filter((p) => p.from === gate).length, gone: 0 }))
-  const dy = Math.min(7, (h * 0.46) / shown.length)
-  let below = 0 // lines of later stages, which run above
-  const out: Strand[] = []
-  for (let at = stages - 1; at >= 0; at--) {
+  const leaving = (lead?.gates ?? []).map((y, gate) => ({ y, all: shown.filter((p) => p.from === gate).length, gone: 0 }))
+  // Those of the first stage fall as they leave the agent; the current is of the ones that go on.
+  const going = shown.filter((p) => p.at > 0).length
+  const dy = hub ? Math.min(10, (hub.y - TOP) / Math.max(1, going - 1)) : Math.min(7, (h * 0.46) / shown.length)
+  const top = hub ? hub.y - Math.max(0, going - 1) * dy : TOP
+  let above = 0 // lines of later stages, which run above
+  const strands: Strand[] = []
+  for (let at = stages - 1; at >= last; at--) {
     const here = shown.filter((p) => p.at === at)
-    const dx = Math.min(20, (column - EDGE * 2) / Math.max(1, here.length - 1))
+    const dx = at === OUT ? Math.min(3, 60 / here.length) : Math.min(20, (column - EDGE * 2) / Math.max(1, here.length - 1))
     // Backwards: the last one of the stage is its highest line.
     here.map((p, i) => [p, i] as const).reverse().forEach(([p, i]) => {
       // The first of the stage falls first: it is the lowest line of its group.
-      const y = TOP + (below + here.length - 1 - i) * dy
-      const x = left + column * at + EDGE + i * dx
-      const rx = TURN + i * dx
-      const ry = Math.min(TURN + i * dy, h - 10 - y)
-      const gate = lead && p.from !== undefined ? leaving[p.from] : undefined
-      const start = gate ? left - MIX : Math.min(left - 8, x - rx - 1)
-      const points: [number, number][] = gate ? [] : [[start, y]]
-      if (lead && gate) {
-        const spread = Math.min(1.6, 16 / gate.all)
-        const from = [start, (h * (p.from! + 0.5)) / lead.gates + (gate.gone++ - (gate.all - 1) / 2) * spread]
-        const to = Math.min(left, x - rx - 1)
-        for (let k = 0; k <= 16; k++) {
-          const u = k / 16
-          points.push([from[0] + (to - from[0]) * u, from[1] + (y - from[1]) * u * u * (3 - 2 * u)])
-        }
+      const rank = above + here.length - 1 - i
+      const y = top + rank * dy
+      const x = hub && at === OUT ? hub.x : left + column * at + EDGE + i * dx
+      const fall = x - TURN - i * dx
+      const points: Point[] = []
+      if (hub) {
+        const inside: Point = [hub.x, hub.y + (rank - (shown.length - 1) / 2) * Math.min(2, 28 / shown.length)]
+        const gate = p.from === undefined ? undefined : leaving[p.from]
+        if (gate) points.push(...glide([left * GATE, gate.y + (gate.gone++ - (gate.all - 1) / 2) * Math.min(1.6, 24 / gate.all)], [left * DOOR, inside[1]]), inside)
+        if (at === OUT) points.push([x, hub.y + 20])
+        else if (at === 0) points.push(...turn(inside, [x, Math.min(inside[1] + x - hub.x, h - 10)]))
+        // All of them open as far, whatever stage they go to: that way none crosses.
+        else points.push(...glide(inside, [Math.min(hub.x + 170, left + column + EDGE - TURN - 1), y]))
       }
-      for (let a = 0; a <= 20; a++) {
-        const angle = (Math.PI / 2) * (a / 20)
-        points.push([x - rx + rx * Math.sin(angle), y + ry - ry * Math.cos(angle)])
-      }
-      points.push([x, h - 9])
+      if (!hub) points.push([Math.min(-8, fall - 1), y])
+      if (!hub || at > 0) points.push(...turn([fall, y], [x, Math.min(y + TURN + i * dy, h - 10)]))
+      points.push([x, at === OUT ? h : h - 9])
       const { path, length } = even(points)
-      out.push({ id: p.id, moving: p.moving, pace: p.pace, path, length, level: Math.max(0, x - rx - Math.max(0, start)) / length })
+      const runs = hub && at === OUT ? length - (h - hub.y) : hub && at === 0 ? 0 : Math.max(0, fall - Math.max(0, points[0][0]))
+      strands.push({ id: p.id, moving: p.moving, pace: p.pace, path, length, level: runs / length, out: at === OUT, fan: at === OUT ? (i - (here.length - 1) / 2) * dx : 0 })
     })
-    below += here.length
+    above += here.length
   }
-  return out
+  return strands
 }
 
 /** The stage where most people stopped, or null when everybody moves. */

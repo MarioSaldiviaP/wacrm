@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Sparkles, Hand, Undo2, Loader2 } from "lucide-react";
+import { Hand, Undo2, Loader2 } from "lucide-react";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useFormatter, useTranslations } from "next-intl";
@@ -179,7 +180,7 @@ export function AiThreadBanner({
     <Banner tone="primary">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
+          <BrandMark size={16} className="shrink-0" />
           <span className="truncate font-medium text-foreground">
             {t("activeText")}
           </span>
@@ -209,10 +210,8 @@ function Banner({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 border-b px-3 py-2 text-xs sm:px-4",
-        tone === "primary"
-          ? "border-primary/20 bg-primary/5"
-          : "border-border bg-muted/40",
+        "flex items-center gap-3 border-t border-(--rim) px-3 py-2 text-xs sm:px-4",
+        tone === "muted" && "bg-(--fill)",
       )}
     >
       {children}

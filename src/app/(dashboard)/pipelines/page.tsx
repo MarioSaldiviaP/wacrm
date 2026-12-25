@@ -5,18 +5,21 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { Pipeline, PipelineStage, Deal } from "@/types";
 import { busiestPipelineId } from "@/lib/pipelines/busiest";
-import { PipelineBoard, isStopped } from "@/components/pipelines/pipeline-board";
+import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
 import { ReasonChips } from "@/components/clients/reason-chips";
 import { countReasons } from "@/lib/clients/care";
 import { PipelineFigures, PipelineFunnel, inView, type DealView } from "@/components/pipelines/pipeline-analytics";
 import { StagePeople } from "@/components/pipelines/stage-people";
+import { StreamSummary } from "@/components/stream/stream-legend";
 import { loadFiles, type ClientFile } from "@/lib/clients/file";
 import { formatCurrencyShort } from "@/lib/currency";
+import type { EngineData } from "@/lib/engine/flow";
 import { biggestLeak } from "@/lib/engine/funnel";
 import { loadOrigins, type Origin } from "@/lib/engine/origin";
-import { isAsideStage, pathFunnel } from "@/lib/pipeline-path";
+import { asideIds, isAsideStage, pathFunnel, stoppedIds } from "@/lib/pipeline-path";
+import { perLine } from "@/lib/stream";
 import { Skeleton } from "@/components/dashboard/skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,10 +39,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Check, ChevronDown, GitBranch, Plus, Settings } from "lucide-react";
+import { Check, ChevronDown, GitBranch, Plus, Settings, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
+import { usePolled } from "@/hooks/use-polled";
 import { GatedButton } from "@/components/ui/gated-button";
 import { Title } from "@/components/layout/title";
 import { useTranslations } from "next-intl";
@@ -54,6 +58,13 @@ import { useTranslations } from "next-intl";
 // language. The database asks for a colour; no screen shows it.
 const STAGE_COLOR = "#00a844";
 const SPEC_DEFAULT_STAGES = ["newLead", "qualified", "proposalSent", "negotiation", "won"] as const;
+
+/** The stage with the most of those deals, and how many. */
+const fullest = (stages: PipelineStage[], deals: Deal[]) =>
+  stages
+    .map((stage) => ({ stage, count: deals.filter((d) => d.stage_id === stage.id).length }))
+    .sort((a, b) => b.count - a.count)
+    .at(0);
 
 export default function PipelinesPage() {
   return (
@@ -73,15 +84,19 @@ function Pipelines() {
   const [days, setDays] = useState(0);
   const [reason, setReason] = useState<string | null>(null);
   const [openStageId, setOpenStageId] = useState<string | null>(null);
+  // The one a phone starts with.
+  const [startStageId, setStartStageId] = useState<string | null>(null);
   const [litStageId, setLitStageId] = useState<string | null>(null);
   const t = useTranslations("Pipelines.page");
   const tGate = useTranslations("GatedButton");
   const tEngine = useTranslations("Engine");
+  const tFigures = useTranslations("Pipelines.analytics");
   const tRange = useTranslations("Dashboard.overview.header.range");
   const supabase = createClient();
   const canEditSettings = useCan("edit-settings");
   const canCreateDeals = useCan("send-messages");
   const { accountId, defaultCurrency } = useAuth();
+  const { data: agent } = usePolled<EngineData>(report ? null : "/api/engine?range=30", 60_000);
 
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
@@ -136,7 +151,7 @@ function Pipelines() {
     async (pipelineId: string) => {
       const { data } = await supabase
         .from("deals")
-        .select("*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*)")
+        .select("*, contact:contacts(*, conversations(last_message_at), voice_calls(started_at)), assignee:profiles!deals_assigned_to_fkey(*)")
         .eq("pipeline_id", pipelineId)
         .order("created_at", { ascending: false });
       return (data ?? []) as Deal[];
@@ -246,6 +261,13 @@ function Pipelines() {
       if (cancelled) return;
       setStages(s);
       setDeals(d);
+      // The columns don't fit in a phone: it starts with the people of the
+      // stage asked for or, without one, of the stage that holds back the most.
+      if (new URLSearchParams(window.location.search).get("view") === "report" || !window.matchMedia("(max-width: 639px)").matches) return;
+      const held = stoppedIds(d, s, Date.now());
+      const start = s.find((one) => one.id === asked.current.stage) ?? fullest(s, d.filter((one) => (held.size ? held.has(one.id) : one.status !== "lost")))?.stage;
+      setStartStageId(start?.id ?? null);
+      setOpenStageId(start?.id ?? null);
     })();
     return () => {
       cancelled = true;
@@ -291,7 +313,11 @@ function Pipelines() {
       setEditingDeal(found);
       setDefaultStageId(found.stage_id);
       setDealFormOpen(true);
-    } else if (stage) goToStage(stage);
+    } else if (stage) {
+      goToStage(stage);
+      // Off the path there is no column: its people open below.
+      if (stages.some((s) => s.id === stage && isAsideStage(s.name))) setOpenStageId(stage);
+    }
   }, [loading, report, stages, deals, goToStage]);
 
   const refreshPipelines = useCallback(async () => {
@@ -414,52 +440,43 @@ function Pipelines() {
     return at;
   }, [stages, deals]);
 
+  const stopped = useMemo(() => stoppedIds(deals, stages, now), [deals, stages, now]);
   const reasons = countReasons(counted.map((d) => (d.status === "won" ? null : d.lost_reason)));
   // The last one with that reason may have just left: then nobody stands out.
   const why = reasons.some(([r]) => r === reason) ? reason : null;
   const focus = useMemo(
     () =>
       view || why
-        ? new Set(deals.filter((d) => (view ? inView(view, d) : d.lost_reason === why && d.status !== "won")).map((d) => d.id))
+        ? new Set(deals.filter((d) => (view ? inView(view, d, stopped) : d.lost_reason === why && d.status !== "won")).map((d) => d.id))
         : null,
-    [view, why, deals],
+    [view, why, deals, stopped],
   );
   const going = deals.filter((d) => d.status !== "lost");
-  const stopped = going.filter((d) => isStopped(d, now));
+  const aside = asideIds(stages);
+  const onPath = going.filter((d) => !aside.has(d.stage_id));
   // Where the needle is: the stage that holds back the most.
-  const holding = stages
-    .map((stage) => ({ stage, count: stopped.filter((d) => d.stage_id === stage.id).length }))
-    .sort((a, b) => b.count - a.count)[0];
+  const holding = fullest(stages, deals.filter((d) => stopped.has(d.id)));
 
   const selectedPipeline = pipelines.find((p) => p.id === selectedPipelineId);
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-14 w-72" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-28 rounded-xl" />
-          ))}
-        </div>
-        <div className="flex gap-3 overflow-hidden">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-80 min-w-64 flex-1 rounded-xl" />
-          ))}
-        </div>
+        <Skeleton className="h-14 w-72 rounded-2xl" />
+        <Skeleton className="h-[50dvh] w-full rounded-3xl" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* The pipeline names the page; the one in use is also how to change it. */}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <DropdownMenu>
             <DropdownMenuTrigger className="group flex max-w-full items-center gap-1.5 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               <Title className="truncate">{selectedPipeline?.name ?? t("title")}</Title>
-              <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground group-data-popup-open:rotate-180" />
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground group-data-popup-open:rotate-180" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64 border-border bg-popover text-popover-foreground">
               {pipelines.map((p) => (
@@ -483,32 +500,55 @@ function Pipelines() {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {going.length === 0
-              ? t("subtitle")
-              : report
-              ? leak && tEngine("leak", { lost: leak.lost, total: funnel[leak.step].count, step: funnel[leak.step].name })
-              : t.rich(holding?.count ? "movingHeld" : "moving", {
-                  moving: going.length - stopped.length,
-                  stopped: stopped.length,
-                  stage: holding?.stage.name ?? "",
-                  go: (chunks) => (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setView(null);
-                        setReason(null);
-                        setOpenStageId(holding.stage.id);
-                      }}
-                      className="rounded font-medium text-foreground underline decoration-muted-foreground/60 underline-offset-4 transition-colors hover:decoration-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      {chunks}
-                    </button>
-                  ),
-                })}
-          </p>
+          {report || going.length === 0 ? (
+            <p className="mt-2 text-sm text-(--ink-2)">
+              {going.length === 0 ? t("subtitle") : leak && tEngine("leak", { lost: leak.lost, total: funnel[leak.step].count, step: funnel[leak.step].name })}
+            </p>
+          ) : (
+            <StreamSummary
+              className="mt-2"
+              moving={onPath.length - stopped.size}
+              stopped={stopped.size}
+              each={perLine(going.length)}
+              held={
+                holding?.count
+                  ? {
+                      stage: holding.stage.name,
+                      go: (stage) => (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setView(null);
+                            setReason(null);
+                            setOpenStageId(holding.stage.id);
+                          }}
+                          className="rounded text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          {stage}
+                        </button>
+                      ),
+                    }
+                  : undefined
+              }
+            />
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* What was picked in the report, forward in the lines. */}
+          {!report && focus && (
+            <button
+              type="button"
+              className="pill"
+              data-on
+              onClick={() => {
+                setView(null);
+                setReason(null);
+              }}
+            >
+              {view ? tFigures(view) : why}
+              <X aria-hidden className="size-3.5" />
+            </button>
+          )}
           {report && (
             <Tabs value={String(days)} onValueChange={(v) => setDays(Number(v))}>
               <TabsList aria-label={t("period")} title={t("period")}>
@@ -532,9 +572,12 @@ function Pipelines() {
             gateReason={tGate("reasons.createDeals")}
             disabled={!selectedPipelineId || stages.length === 0}
             onClick={() => handleAddDeal()}
+            variant="outline"
+            size="icon"
+            title={t("addDeal")}
+            aria-label={t("addDeal")}
           >
-            <Plus className="size-4" />
-            {t("addDeal")}
+            <Plus />
           </GatedButton>
         </div>
       </div>
@@ -561,52 +604,44 @@ function Pipelines() {
         </div>
       ) : (
         <>
-          <PipelineFigures
-            stages={stages}
-            deals={counted}
-            view={view}
-            onView={(next) => {
-              showReport(false);
-              setReason(null);
-              setView(next === view ? null : next);
-            }}
-          />
-          <ReasonChips
-            label={t("whyNot")}
-            reasons={reasons}
-            picked={why}
-            note={(r) => {
-              const held = counted.reduce((sum, d) => (d.lost_reason === r && d.status !== "won" ? sum + Number(d.value || 0) : sum), 0);
-              return held > 0 ? formatCurrencyShort(held, defaultCurrency) : null;
-            }}
-            onPick={(next) => {
-              showReport(false);
-              setView(null);
-              setReason(next);
-            }}
-          />
-          {report && <PipelineFunnel funnel={funnel} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)} />}
-          {openStage && (
-            <StagePeople
-              stage={openStage}
-              stageOf={stageOf}
-              onBoard={() => {
-                if (!report) return goToStage(openStage.id);
-                // The column is on screen once the lines are.
-                asked.current = { stage: openStage.id, deal: null };
-                showReport(false);
-              }}
-              onClose={() => setOpenStageId(null)}
-              onChanged={refreshDeals}
-            />
-          )}
-          {!report && (
+          {report ? (
+            <>
+              <PipelineFunnel funnel={funnel} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)} />
+              <PipelineFigures
+                stages={stages}
+                deals={counted}
+                stopped={stopped}
+                view={view}
+                onView={(next) => {
+                  showReport(false);
+                  setReason(null);
+                  setView(next === view ? null : next);
+                }}
+              />
+              <ReasonChips
+                label={t("whyNot")}
+                reasons={reasons}
+                picked={why}
+                note={(r) => {
+                  const held = counted.reduce((sum, d) => (d.lost_reason === r && d.status !== "won" ? sum + Number(d.value || 0) : sum), 0);
+                  return held > 0 ? formatCurrencyShort(held, defaultCurrency) : null;
+                }}
+                onPick={(next) => {
+                  showReport(false);
+                  setView(null);
+                  setReason(next);
+                }}
+              />
+            </>
+          ) : (
             <PipelineBoard
               stages={stages}
               deals={deals}
+              stopped={stopped}
               focus={focus}
               files={files}
               origins={origins}
+              agent={agent}
               now={now}
               litStageId={litStageId}
               openStageId={openStageId}
@@ -618,6 +653,22 @@ function Pipelines() {
               onDealMoved={handleDealMoved}
               onAddDeal={handleAddDeal}
               onEditDeal={handleEditDeal}
+            />
+          )}
+          {openStage && (
+            <StagePeople
+              stage={openStage}
+              settled={openStageId === startStageId}
+              stopped={new Set(deals.flatMap((d) => (d.contact_id && d.stage_id === openStage.id && stopped.has(d.id) ? d.contact_id : [])))}
+              stageOf={stageOf}
+              onBoard={() => {
+                if (!report) return goToStage(openStage.id);
+                // The column is on screen once the lines are.
+                asked.current = { stage: openStage.id, deal: null };
+                showReport(false);
+              }}
+              onClose={() => setOpenStageId(null)}
+              onChanged={refreshDeals}
             />
           )}
         </>

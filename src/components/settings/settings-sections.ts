@@ -1,20 +1,46 @@
 import {
+  BookOpen,
+  Bot,
   Coins,
   FileText,
+  GitBranch,
   Inbox,
   KeyRound,
   LayoutGrid,
+  MessageSquareReply,
+  MessageSquareText,
   Palette,
   Phone,
   PlugZap,
+  Radio,
   Shield,
+  Siren,
+  Smartphone,
   Tags,
   User,
   UsersRound,
   Waypoints,
+  Workflow,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+
+import type { PieceKey } from '@/lib/engine/flow';
+
+/** Every part of the system, and where it is set up. */
+export const PARTS: Record<PieceKey, { icon: LucideIcon; href: string }> = {
+  whatsapp: { icon: Smartphone, href: '/settings?tab=whatsapp' },
+  agent: { icon: Bot, href: '/agents' },
+  knowledge: { icon: BookOpen, href: '/agents' },
+  sequences: { icon: Zap, href: '/automations' },
+  templates: { icon: MessageSquareText, href: '/settings?tab=templates' },
+  voice: { icon: Phone, href: '/settings?tab=voice' },
+  pipeline: { icon: GitBranch, href: '/pipelines' },
+  flows: { icon: Workflow, href: '/flows' },
+  broadcasts: { icon: Radio, href: '/broadcasts' },
+  quickReplies: { icon: MessageSquareReply, href: '/settings?tab=quick-replies' },
+  teamAlert: { icon: Siren, href: '/agents' },
+};
 
 /**
  * Settings information architecture for the redesigned page.

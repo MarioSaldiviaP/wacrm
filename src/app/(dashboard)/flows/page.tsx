@@ -19,6 +19,7 @@ import {
 import { useFormatter, useTranslations } from "next-intl";
 import { Skeleton } from "@/components/dashboard/skeleton";
 import { useCan } from "@/hooks/use-can";
+import { EmptyState } from "@/components/dashboard/empty-state";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
 import {
@@ -219,22 +220,21 @@ export default function FlowsPage() {
             {t("description")}
           </p>
         </div>
-        <GatedButton
-          canAct={canCreate}
-          gateReason={tGate("reasons.createFlows")}
-          onClick={() => setCreateOpen(true)}
-        >
-          <Plus className="h-4 w-4" />
-          {t("newFlow")}
-        </GatedButton>
+        {flows.length > 0 && (
+          <GatedButton canAct={canCreate} gateReason={tGate("reasons.createFlows")} onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" />
+            {t("newFlow")}
+          </GatedButton>
+        )}
       </header>
 
       {flows.length === 0 ? (
-        <EmptyState
-          onCreate={() => setCreateOpen(true)}
-          canCreate={canCreate}
-          t={t}
-        />
+        <EmptyState icon={Workflow} title={t("emptyTitle")} hint={t("emptyDesc")} className="min-h-[50dvh]">
+          <GatedButton canAct={canCreate} gateReason={tGate("reasons.createFlows")} onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" />
+            {t("createFirst")}
+          </GatedButton>
+        </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {flows.map((flow, i) => (
@@ -330,40 +330,6 @@ export default function FlowsPage() {
   );
 }
 
-function EmptyState({
-  onCreate,
-  canCreate,
-  t,
-}: {
-  onCreate: () => void;
-  canCreate: boolean;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  const tGate = useTranslations("GatedButton");
-  return (
-    <div className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-16 ring-1 ring-foreground/10 text-center">
-      <div className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
-        <Workflow className="size-6" />
-      </div>
-      <h2 className="mt-4 text-base font-medium text-foreground">
-        {t("emptyTitle")}
-      </h2>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">
-        {t("emptyDesc")}
-      </p>
-      <GatedButton
-        canAct={canCreate}
-        gateReason={tGate("reasons.createFlows")}
-        onClick={onCreate}
-        className="mt-5"
-      >
-        <Plus className="h-4 w-4" />
-        {t("createFirst")}
-      </GatedButton>
-    </div>
-  );
-}
-
 function FlowCard({
   index,
   flow,
@@ -386,16 +352,6 @@ function FlowCard({
       className="rise relative flex flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-colors focus-within:ring-ring hover:bg-muted/50"
     >
       <div className="flex items-start gap-3">
-        <span
-          className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-lg",
-            flow.status === "active"
-              ? "bg-primary-soft text-primary"
-              : "bg-muted text-muted-foreground",
-          )}
-        >
-          <Workflow className="size-4" />
-        </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-semibold text-foreground">
             {/* The whole card opens the flow; delete sits above it. */}
@@ -413,10 +369,7 @@ function FlowCard({
         </div>
         <Badge variant="outline" className={cn("shrink-0 gap-1.5", STATUS_COLORS[flow.status])}>
           {flow.status === "active" ? (
-            <span className="relative flex size-1.5" aria-hidden>
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
-              <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
-            </span>
+            <span aria-hidden className="size-1.5 rounded-full bg-primary" />
           ) : (
             <StatusIcon />
           )}

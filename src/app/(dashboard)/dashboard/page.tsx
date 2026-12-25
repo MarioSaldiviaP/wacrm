@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
@@ -16,9 +16,7 @@ import {
   type DashboardOverview,
   type OverviewRange,
 } from '@/lib/dashboard/overview'
-import { derivePresence } from '@/lib/presence'
 
-import { AttentionRow } from '@/components/dashboard/attention-row'
 import { CareStrip } from '@/components/dashboard/care-strip'
 import { EngineCard } from '@/components/dashboard/engine-card'
 import { KpiRow } from '@/components/dashboard/kpi-row'
@@ -110,14 +108,6 @@ function DashboardPageInner() {
 
   const data = overview?.days === range ? overview : null
 
-  const onlineCount = useMemo(
-    () =>
-      (overview?.replies.team ?? []).filter(
-        (m) => derivePresence(m.presence ?? undefined, m.lastSeenAt, now) === 'online',
-      ).length,
-    [overview, now],
-  )
-
   if (failed && !data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
@@ -130,28 +120,18 @@ function DashboardPageInner() {
   }
 
   return (
-    <div className="space-y-5">
-      <OverviewHeader
-        data={data}
-        now={now}
-        range={range}
-        onRangeChange={handleRangeChange}
-      />
+    <div className="space-y-10">
+      <div className="space-y-5">
+        <OverviewHeader data={data} range={range} onRangeChange={handleRangeChange} />
+        {!(data && needsSetup(data.setup)) && <ReplyQueueCard data={data} now={now} />}
+      </div>
 
       {data && needsSetup(data.setup) ? (
         <SetupChecklist setup={data.setup} />
       ) : (
         <>
-          {/* What needs somebody now. */}
-          <section aria-label={t('toDo')} className="space-y-3">
-            <h2 className="text-[11px] text-(--ink-2) uppercase">{t('toDo')}</h2>
-            <AttentionRow data={data} onlineCount={onlineCount} />
-            <div className="grid gap-4 xl:grid-cols-2 xl:[&>:only-child]:col-span-2">
-              <NotificationFeed panel />
-              <ReplyQueueCard data={data} now={now} />
-            </div>
-          </section>
           <EngineCard range={range} />
+          <NotificationFeed panel />
           <KpiRow data={data} currency={defaultCurrency} />
           <CareStrip />
           {(data?.replies.team.length ?? 0) > 1 && <TeamCard data={data} now={now} />}

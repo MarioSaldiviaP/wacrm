@@ -59,7 +59,7 @@ export function StatTile({
 
 /** Under a figure you can pick: it draws itself when you are on it, and carries the light while it is the one. */
 export function FigureLine({ on }: { on: boolean }) {
-  return <span aria-hidden className={cn('mt-1.5 block h-0.5 origin-left rounded-full transition-transform duration-300', on ? 'aurora-live' : 'scale-x-0 bg-(--rim-2) group-hover:scale-x-100')} />
+  return <span aria-hidden className={cn('mt-1.5 block h-0.5 origin-left rounded-full transition-transform duration-300', on ? 'bg-primary' : 'scale-x-0 bg-(--rim-2) group-hover:scale-x-100')} />
 }
 
 /** Parts of a whole, side by side: a value and its bg class. */

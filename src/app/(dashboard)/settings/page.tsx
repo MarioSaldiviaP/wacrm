@@ -63,9 +63,7 @@ function SettingsPageInner() {
     router.replace(`/settings?${params.toString()}`, { scroll: false });
   };
 
-  // Cheap, fetch-free rail hints. The Overview landing carries the
-  // full live status/counts; the rail just surfaces the two that are
-  // already in context.
+  // Cheap, fetch-free rail hints: the two that are already in context.
   const hints: Partial<Record<SettingsSection, ReactNode>> = useMemo(
     () => ({
       appearance: <span className="capitalize">{t(`appearance.modes.${mode}`)}</span>,
@@ -76,8 +74,8 @@ function SettingsPageInner() {
 
   const panel: Record<SettingsSection, ReactNode> = {
     overview: (
-      <div className="space-y-6">
-        <SettingsOverview onSelect={go} />
+      <div className="space-y-10">
+        <SettingsOverview />
         <SpendCard />
       </div>
     ),
@@ -98,12 +96,7 @@ function SettingsPageInner() {
 
   return (
     <div>
-      <div>
-        <Title>{t('pageTitle')}</Title>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t('pageDesc')}
-        </p>
-      </div>
+      <Title>{t('pageTitle')}</Title>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start">
         <SettingsRail active={section} onSelect={go} hints={hints} />

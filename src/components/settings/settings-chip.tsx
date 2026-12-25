@@ -3,8 +3,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Small status / role pill used across the settings redesign
- * (Overview tiles, WhatsApp banner, the "Active" appearance markers).
+ * Small status / role pill used across the settings.
  *
  * Status colours (emerald = good, amber = attention) follow the same
  * Tailwind palette the members tab already uses for role chips — they
@@ -40,25 +39,5 @@ export function SettingsChip({
     >
       {children}
     </span>
-  );
-}
-
-/** A small live status dot (e.g. WhatsApp connected indicator). */
-export function StatusDot({
-  tone = 'ok',
-  className,
-}: {
-  tone?: 'ok' | 'muted';
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'inline-block size-1.5 shrink-0 rounded-full',
-        tone === 'ok' ? 'bg-emerald-500' : 'bg-muted-foreground',
-        className,
-      )}
-    />
   );
 }

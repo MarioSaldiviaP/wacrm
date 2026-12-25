@@ -8,13 +8,12 @@ import { useOwnMedium, useWaysIn } from "@/components/stream/origins";
 import { FlowFunnel } from "@/components/ui/flow-funnel";
 import { useAuth } from "@/hooks/use-auth";
 import { formatCurrency, formatCurrencyShort } from "@/lib/currency";
-import { sourcesOf, type Origin, type Share } from "@/lib/engine/origin";
+import { bestWay, sourcesOf, type Origin, type Share } from "@/lib/engine/origin";
 import { isAsideStage, type pathFunnel } from "@/lib/pipeline-path";
-import { STOPPED_MS } from "@/lib/stream";
 import { cn } from "@/lib/utils";
 import type { Deal, PipelineStage } from "@/types";
 
-export type DealView = "totalDeals" | "idle" | "pipelineValue" | "avgDealSize" | "weightedValue" | "wonThisMonth" | "lostThisMonth";
+export type DealView = "idle" | "pipelineValue" | "avgDealSize" | "weightedValue" | "wonThisMonth" | "lostThisMonth";
 
 function changedThisMonth(d: Deal) {
   const now = new Date();
@@ -22,9 +21,9 @@ function changedThisMonth(d: Deal) {
   return !!ts && new Date(ts) >= new Date(now.getFullYear(), now.getMonth(), 1);
 }
 
-/** Which deals a figure counts. */
-export function inView(view: DealView, d: Deal) {
-  if (view === "idle") return d.status === "open" && Date.now() - Date.parse(d.updated_at ?? d.created_at) > STOPPED_MS;
+/** Which deals a figure counts. `stopped`: the ones nobody takes forward. */
+export function inView(view: DealView, d: Deal, stopped: ReadonlySet<string>) {
+  if (view === "idle") return stopped.has(d.id);
   if (view === "wonThisMonth") return d.status === "won" && changedThisMonth(d);
   if (view === "lostThisMonth") return d.status === "lost" && changedThisMonth(d);
   return d.status !== "lost" && (view !== "weightedValue" || d.status !== "won");
@@ -55,11 +54,14 @@ function computeStageProbability(
 export function PipelineFigures({
   stages,
   deals,
+  stopped,
   view,
   onView,
 }: {
   stages: PipelineStage[];
   deals: Deal[];
+  /** Of those, the ones nobody takes forward. */
+  stopped: ReadonlySet<string>;
   /** The figure whose deals are forward, if one was picked. */
   view: DealView | null;
   onView: (view: DealView) => void;
@@ -79,10 +81,10 @@ export function PipelineFigures({
     return { count: active.length, totalValue, weightedValue };
   }, [deals, stages]);
 
-  const count = (key: DealView) => ({ key, text: String(deals.filter((d) => inView(key, d)).length), full: undefined });
+  const count = (key: DealView) => ({ key, text: String(deals.filter((d) => inView(key, d, stopped)).length), full: undefined });
   const money = (key: DealView, value: number) => ({ key, text: formatCurrencyShort(value, defaultCurrency), full: formatCurrency(value, defaultCurrency) });
+  // The funnel says how many there are.
   const figures = [
-    count("totalDeals"),
     count("idle"),
     // Without amounts the money figures only say zero.
     ...(stats.totalValue > 0
@@ -94,10 +96,10 @@ export function PipelineFigures({
       : []),
     count("wonThisMonth"),
     count("lostThisMonth"),
-  ];
+  ].filter((f) => f.text !== "0");
 
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-4 min-[1100px]:gap-x-6 xl:gap-x-9">
+    <div className="grid grid-cols-3 gap-x-4 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
       {figures.map(({ key, text, full }, i) => (
         <button
           key={key}
@@ -108,7 +110,7 @@ export function PipelineFigures({
           style={{ animationDelay: `${i * 40}ms` }}
           className="rise group rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <span className={cn("block w-fit text-2xl leading-tight xl:text-[28px] font-light tracking-tight tabular-nums group-hover:text-primary", view === key && "text-primary")}>{text}</span>
+          <span className={cn("block w-fit text-xl leading-tight tabular-nums")}>{text}</span>
           <span className={cn("block text-xs transition-colors group-hover:text-foreground", view === key ? "text-foreground" : "text-muted-foreground")}>{t(key)}</span>
           <FigureLine on={view === key} />
         </button>
@@ -150,13 +152,19 @@ export function PipelineFunnel({
     };
   }, [funnel, deals, origins, own]);
   const ways = useWaysIn(sources);
+  const best = bestWay(funnel.map((s) => s.count), sources);
   if (!funnel[0]?.count) {
-    return <p className="rounded-xl bg-card py-20 text-center text-sm text-muted-foreground ring-1 ring-foreground/10">{t("funnelEmpty")}</p>;
+    return <p className="py-20 text-center text-sm text-(--ink-2)">{t("funnelEmpty")}</p>;
   }
   return (
     <FlowFunnel
       title={t("funnel")}
-      hint={t("funnelHint")}
+      hint={
+        best
+          ? t("best", { way: ways.find((w) => w.key === best.key)!.name, start: Math.round(best.start * 100), end: Math.round(best.end * 100), stage: funnel[best.stage].name })
+          : t("funnelHint")
+      }
+      className="h-64 sm:h-[clamp(19rem,55dvh,31rem)]"
       ways={ways}
       stages={funnel.map((s, i) => ({
         key: s.id,

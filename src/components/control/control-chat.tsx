@@ -8,7 +8,7 @@ import type { VoiceConversation } from '@elevenlabs/client'
 import { ArrowUp, ChevronDown, ChevronUp, Mic, Play, SkipForward, Square, X } from 'lucide-react'
 
 import { CallLauncher } from '@/components/contacts/call-launcher'
-import { PARTS } from '@/components/dashboard/engine-card'
+import { PARTS } from '@/components/settings/settings-sections'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { useCan } from '@/hooks/use-can'
@@ -563,18 +563,20 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
           onClose()
         }}
         className={cn(
-          'control-dock relative z-30 mx-auto mb-4 w-[calc(100%-1.5rem)] max-w-[860px] shrink-0 flex-col overflow-hidden rounded-[26px] bg-card/90 shadow-lg',
+          'control-dock relative z-30 mx-auto mb-4 w-[calc(100%-1.5rem)] shrink-0 flex-col overflow-hidden rounded-[22px]',
+          // It waits small and quiet, and grows when you talk to it.
+          open ? 'max-w-[860px] bg-card' : 'max-w-[30rem] bg-(--fill) hover:bg-(--fill-2)',
           // The chats have their own place to write; on a phone it is a button on top.
           open ? 'flex' : pathname.startsWith('/inbox') ? 'hidden' : 'hidden lg:flex',
-          !open ? 'h-15' : small ? 'h-44' : options.length || busy ? 'h-[52dvh] max-h-[32rem]' : 'h-[40dvh] max-h-[24rem]',
+          !open ? 'h-11' : small ? 'h-44' : options.length || busy ? 'h-[52dvh] max-h-[32rem]' : 'h-[40dvh] max-h-[24rem]',
         )}
       >
         {open && (
           <>
             <div className="flex h-12 shrink-0 items-center gap-2 pr-2.5 pl-5">
-              <p role="status" className="hero-count min-w-0 truncate text-sm">{talking === 'off' ? t('title') : t(`voice.${talking}`)}</p>
+              <p role="status" className="min-w-0 truncate text-sm text-(--ink-2)">{talking === 'off' ? t('title') : t(`voice.${talking}`)}</p>
               <div className="ml-auto flex shrink-0 items-center gap-1">
-                <Button variant="ghost" size="icon-sm" onClick={() => setSmall(!small)} aria-expanded={!small} data-plain aria-label={t(small ? 'grow' : 'shrink')} title={t(small ? 'grow' : 'shrink')}>
+                <Button variant="ghost" size="icon-sm" onClick={() => setSmall(!small)} aria-label={t(small ? 'grow' : 'shrink')} title={t(small ? 'grow' : 'shrink')}>
                   {small ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                 </Button>
                 <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('close')}>
@@ -620,11 +622,11 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
           </>
         )}
 
-        <form onSubmit={submit} className="mt-auto flex h-15 shrink-0 items-center gap-1 px-2.5">
+        <form onSubmit={submit} className={cn('mt-auto flex shrink-0 items-center gap-1', open ? 'h-15 px-2.5' : 'h-11 px-1')}>
           <button type="button" onClick={open ? onClose : onOpen} aria-expanded={open} aria-label={t('title')} className="flex h-9.5 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <span aria-hidden className={cn('flex items-center gap-[3px]', moving && 'voice-wave')}>
               {[0, 1, 2, 3, 4].map((i) => (
-                <span key={i} className={cn('aurora-live h-5 w-[2.5px] rounded-full transition-transform', !moving && ['scale-y-[.3]', 'scale-y-[.6]', 'scale-y-[.95]', 'scale-y-[.5]', 'scale-y-[.3]'][i])} style={{ animationDelay: moving ? `${i * 110}ms` : undefined }} />
+                <span key={i} className={cn('h-5 w-[2.5px] rounded-full transition-transform', moving ? 'aurora-live' : open ? 'bg-primary' : 'bg-(--ink-3)', !moving && ['scale-y-[.3]', 'scale-y-[.6]', 'scale-y-[.95]', 'scale-y-[.5]', 'scale-y-[.3]'][i])} style={{ animationDelay: moving ? `${i * 110}ms` : undefined }} />
               ))}
             </span>
           </button>
@@ -639,7 +641,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
             placeholder={t(open ? 'placeholder' : 'ask')}
             aria-label={t(open ? 'placeholder' : 'ask')}
             maxLength={200}
-            className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-(--ink-3)"
+            className={cn('h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-(--ink-3)', open ? 'text-[17px]' : 'text-sm')}
           />
           {talking === 'off' ? (
             <>
@@ -673,9 +675,11 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
               </Button>
             </>
           )}
-          <Button type="submit" variant={typed.trim() ? 'default' : 'secondary'} size="icon-lg" className="size-9.5" disabled={busy || !typed.trim()} aria-label={t('send')}>
-            <ArrowUp className="size-4.5" />
-          </Button>
+          {open && (
+            <Button type="submit" variant={typed.trim() ? 'default' : 'secondary'} size="icon-lg" className="size-9.5" disabled={busy || !typed.trim()} aria-label={t('send')}>
+              <ArrowUp className="size-4.5" />
+            </Button>
+          )}
         </form>
       </aside>
 

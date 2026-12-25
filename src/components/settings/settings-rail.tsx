@@ -16,6 +16,11 @@ import {
 // drives the row→column switch in the markup below — keep the two in sync.
 const RAIL_DESKTOP_MIN_PX = 1024;
 
+// Like the main menu: while you are in one section the rest steps back,
+// and comes forward when somebody goes for it.
+const AWAY =
+  'text-(--ink-2) transition-colors duration-300 pointer-fine:lg:group-[:not(:hover,:has(:focus-visible))]/rail:text-(--ink-3)';
+
 /**
  * The settings left rail — grouped, vertical on desktop and a
  * horizontal scroller on narrow screens (mirrors the mockup's ≤920px
@@ -50,7 +55,7 @@ export function SettingsRail({
     <nav
       aria-label={t('sectionsNav')}
       className={cn(
-        'flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        'group/rail flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
         'border-b border-border',
         'lg:sticky lg:top-0 lg:flex-col lg:overflow-visible lg:border-b-0 lg:pb-0',
       )}
@@ -65,7 +70,7 @@ export function SettingsRail({
             className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5"
           >
             {label ? (
-              <div className="hidden px-3 pt-3.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground uppercase lg:block">
+              <div className={cn('hidden px-3 pt-3.5 pb-1 text-xs lg:block', AWAY)}>
                 {t(`groups.${group}`)}
               </div>
             ) : null}
@@ -82,17 +87,15 @@ export function SettingsRail({
                   aria-current={isActive ? 'page' : undefined}
                   data-here={isActive || undefined}
                   className={cn(
-                    'flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap transition-colors',
+                    'flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-(--fill-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                     'lg:w-full',
-                    isActive
-                      ? 'bg-muted text-foreground'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    isActive ? 'bg-(--fill-2) font-medium' : AWAY,
                   )}
                 >
-                  <Icon className={cn('size-4 shrink-0', isActive && 'text-primary')} />
+                  <Icon aria-hidden strokeWidth={1.5} className={cn('size-4 shrink-0', isActive && 'text-primary')} />
                   <span className="flex-1">{t(`sections.${s}`)}</span>
                   {hints?.[s] != null ? (
-                    <span className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:inline-flex">
+                    <span className="hidden items-center gap-1.5 text-xs lg:inline-flex">
                       {hints[s]}
                     </span>
                   ) : null}

@@ -100,8 +100,8 @@ describe('the brand registry', () => {
   it('gives WSP Commerce its name, its mark and its colours, and no more', () => {
     expect(BRANDS['wsp-commerce']).toMatchObject({
       name: 'WSP Commerce',
-      byline: 'by Bossmaker One',
-      title: 'WSP Commerce by Bossmaker One',
+      byline: 'by Bossmaker',
+      title: 'WSP Commerce by Bossmaker',
       iconSrc: '/brand/wsp-icon.svg',
       appleIconSrc: '/brand/apple-touch-icon.png',
       themeColor: '#ffffff',
@@ -235,9 +235,10 @@ describe('the texts the second brand needs', () => {
   it('has the home headline with its count words, in every language', () => {
     for (const [locale, c] of Object.entries(catalogues)) {
       const hero = (c.Dashboard.overview.header as unknown as { hero: Record<string, string> }).hero;
-      expect(hero.waiting, locale).toContain('<n>');
+      expect(hero.waiting, locale).toContain('{word}');
       expect(hero.waiting, locale).toContain('{count, plural,');
-      expect(hero.setup, locale).toMatch(/<n>.+<\/n>/);
+      // The light is for what happens: a text is all ink.
+      expect(hero.waiting + hero.setup, locale).not.toContain('<');
       // Two to twelve.
       expect(hero.words.split('|'), locale).toHaveLength(11);
     }

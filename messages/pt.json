@@ -17,6 +17,7 @@
     "linkInvalid": "Não foi possível entrar com esse link. Se estava confirmando seu e-mail, ele já pode estar verificado — basta entrar abaixo. Para redefinir a senha, peça um novo link e abra-o no mesmo navegador em que o solicitou."
   },
   "Sidebar": {
+    "skip": "Ir para o conteúdo",
     "title": "Modelo de CRM para WhatsApp",
     "primaryNav": "Principal",
     "dashboard": "Painel",
@@ -30,7 +31,6 @@
     "aiAgents": "Agentes de IA",
     "settings": "Configurações",
     "beta": "Beta",
-    "unreadConversations": "{count} {count, plural, =1 {conversa não lida} other {conversas não lidas}}",
     "unreadNotifications": "{count} {count, plural, =1 {notificação não lida} other {notificações não lidas}}",
     "roleOwner": "Proprietário",
     "roleAdmin": "Administrador",
@@ -175,8 +175,8 @@
       "loadFailed": "Não foi possível carregar o painel.",
       "retry": "Tentar novamente",
       "header": {
-        "contextWaiting": "{count, plural, =1 {1 cliente aguarda resposta há {wait}.} other {# clientes aguardam resposta; o maior tempo de espera é de {wait}.}}",
-        "contextClear": "Ninguém está aguardando resposta agora.",
+        "failed": "{count, plural, =1 {1 mensagem com falha} other {# mensagens com falha}}",
+        "failedMeta": "Últimas 24 horas · ver motivo",
         "contextSetup": "Conclua a configuração para começar a receber mensagens do WhatsApp aqui.",
         "rangeLabel": "Período",
         "range": {
@@ -191,8 +191,8 @@
         "newBroadcast": "Novo disparo",
         "newAutomation": "Nova automação",
         "hero": {
-          "waiting": "{count, plural, =0 {Nada espera por você.} =1 {<n>Um</n> chat espera por você.} other {<n>{word}</n> chats esperam por você.}}",
-          "setup": "Vamos deixar <n>tudo pronto</n>.",
+          "waiting": "{count, plural, =0 {Nada espera por você.} =1 {Um chat espera por você.} other {{word} chats esperam por você.}}",
+          "setup": "Vamos deixar tudo pronto.",
           "words": "Dois|Três|Quatro|Cinco|Seis|Sete|Oito|Nove|Dez|Onze|Doze"
         }
       },
@@ -208,17 +208,6 @@
         "unlimited": "Sem limite diário",
         "disconnected": "WhatsApp não conectado",
         "unavailable": "Não foi possível verificar seu número"
-      },
-      "attention": {
-        "waiting": "Aguardando resposta",
-        "waitingMeta": "Maior espera: {wait} · {count} acima da meta",
-        "waitingNone": "Todos foram respondidos",
-        "unassigned": "Sem responsável",
-        "onlineNow": "{count, plural, =0 {Nenhum colega online} =1 {1 colega online} other {# colegas online}}",
-        "closing": "Janelas de resposta fechando",
-        "closingMeta": "As respostas gratuitas terminam em menos de 2 horas",
-        "failed": "Mensagens com falha",
-        "failedMeta": "Últimas 24 horas · ver motivo"
       },
       "failedDialog": {
         "title": "Mensagens com falha",
@@ -278,17 +267,14 @@
         "emptyHint": "As mensagens aparecem aqui quando os clientes escrevem para você."
       },
       "queue": {
-        "title": "Fila de respostas",
-        "description": "Quem espera há mais tempo primeiro",
-        "openInbox": "Abrir caixa de entrada",
-        "empty": "Tudo em dia",
-        "emptyHint": "Nenhum cliente está aguardando resposta.",
+        "title": "Esperam por você",
         "unknownContact": "Contato desconhecido",
         "noPreview": "Sem prévia",
         "windowLeft": "Tempo restante para responder gratuitamente: {time}",
         "handedOff": "Transferida pela IA",
         "assigned": "Atribuída",
-        "unassigned": "Sem responsável"
+        "unassigned": "Sem responsável",
+        "rest": "{count, plural, =1 {Mais 1 espera} other {Mais # esperam}}"
       },
       "pipeline": {
         "title": "Pipeline",
@@ -323,28 +309,16 @@
         }
       },
       "campaigns": {
-        "title": "Campanhas e automações",
-        "description": "Neste período",
-        "link": "Disparos",
-        "sentAt": "{date} · {count, plural, =1 {1 destinatário} other {# destinatários}}",
-        "delivered": "Entregues",
-        "read": "Lidas",
-        "replied": "Respondidas",
-        "failed": "Com falha",
-        "noBroadcast": "Nenhum disparo enviado ainda.",
+        "title": "O que anda sozinho",
         "automations": "{count, plural, =1 {Automações · 1 execução} other {Automações · # execuções}}",
-        "noRuns": "Sem execuções",
         "succeeded": "{percent} com sucesso",
         "flows": "Fluxos",
         "flowNamed": "Fluxo “{name}”",
         "flowFailed": "{count, plural, =1 {1 execução com falha} other {# execuções com falha}}",
         "flowsOk": "Nenhuma execução com falha",
-        "aiReplies": "{count, plural, =1 {Respostas da IA · 1} other {Respostas da IA · #}}",
         "aiMedian": "Mediana {time}",
         "templates": "{count, plural, =1 {Modelos · 1 aprovado} other {Modelos · # aprovados}}",
-        "templatesRejected": "{count, plural, =1 {1 rejeitado} other {# rejeitados}}",
-        "templatesOk": "Nenhum rejeitado",
-        "none": "—"
+        "templatesRejected": "{count, plural, =1 {1 rejeitado} other {# rejeitados}}"
       },
       "setup": {
         "title": "Configure sua conta",
@@ -400,8 +374,7 @@
         "totalPartial": "Parcial: falta {missing}",
         "ai": "Inteligência artificial",
         "aiFoot": "Estimativa · {calls} respostas"
-      },
-      "toDo": "Para atender"
+      }
     }
   },
   "Inbox": {
@@ -453,7 +426,6 @@
       "noMessagesYet": "Nenhuma mensagem ainda",
       "sendTemplateHint": "Envie um modelo para iniciar a conversa",
       "selectConversation": "Selecione uma conversa",
-      "selectConversationHint": "Escolha uma conversa à esquerda para começar a enviar mensagens",
       "today": "Hoje",
       "yesterday": "Ontem",
       "customer": "Cliente",
@@ -475,12 +447,11 @@
       "noCustomerMessages": "Nenhuma mensagem do cliente"
     },
     "composer": {
-      "draftHint": "Toque em ✨ para redigir uma resposta com IA — você pode editá-la antes de enviar",
       "sessionExpiredHint": "A sessão de 24 horas expirou. Use um modelo para retomar o contato.",
       "templates": "Modelos",
       "readOnlyPlaceholder": "Somente leitura — visualizadores podem navegar, mas não responder",
       "sessionExpiredPlaceholder": "Sessão expirada - use um modelo",
-      "typeMessagePlaceholder": "Digite uma mensagem... (Shift+Enter para nova linha)",
+      "typeMessagePlaceholder": "Digite uma mensagem…",
       "readOnlyTitle": "Somente leitura — sua função não pode enviar mensagens",
       "recording": "Gravando… {current} / {max}",
       "cancel": "Cancelar",
@@ -498,7 +469,7 @@
       "recordingTooLong": "A gravação é muito longa (mais de 16 MB).",
       "recordingUnsupported": "A gravação de voz não é suportada neste navegador.",
       "microphoneDenied": "Acesso ao microfone negado ou indisponível.",
-      "draftWithAI": "Redigir uma resposta com IA",
+      "draftWithAI": "Redigir com IA; você revisa antes de enviar",
       "addCaption": "Adicionar uma legenda…",
       "removeAttachment": "Remover anexo",
       "moreActions": "Mais",
@@ -641,8 +612,8 @@
       }
     },
     "aiBanner": {
-      "pausedTitle": "O assistente de IA está pausado aqui",
-      "activeText": "O assistente de IA está respondendo automaticamente",
+      "pausedTitle": "O agente de IA está em pausa aqui",
+      "activeText": "O agente de IA responde este chat",
       "takeOver": "Assumir",
       "resume": "Retomar IA",
       "tookOver": "Você assumiu esta conversa.",
@@ -999,8 +970,6 @@
         "negotiation": "Negociação",
         "won": "Ganho"
       },
-      "moving": "{moving, plural, =0 {Nenhum avança} =1 {1 avança} other {# avançam}}. Nada está parado.",
-      "movingHeld": "{moving, plural, =0 {Nenhum avança} =1 {1 avança} other {# avançam}} e {stopped, plural, =1 {1 está parado} other {# estão parados}}. Onde mais param: <go>{stage}</go>.",
       "whyNot": "Por que não compram",
       "views": "Visualização",
       "live": "Ao vivo",
@@ -1011,7 +980,9 @@
     "board": {
       "addDeal": "Adicionar",
       "aside": "Fora do caminho",
-      "stopped": "{count, plural, =1 {1 parado} other {# parados}}"
+      "stopped": "{count, plural, =1 {1 parado} other {# parados}}",
+      "more": "e mais {count}",
+      "less": "Ver menos"
     },
     "card": {
       "noContact": "Sem contato",
@@ -1091,8 +1062,6 @@
       "toastDeleted": "Pipeline excluído"
     },
     "analytics": {
-      "totalDeals": "Em andamento",
-      "totalDealsTooltip": "Quantidade de negócios deste pipeline que não estão marcados como perdidos. Negócios ganhos continuam incluídos.",
       "pipelineValue": "Em jogo",
       "pipelineValueTooltip": "Soma dos valores de todos os negócios deste pipeline, excluindo os marcados como perdidos.",
       "avgDealSize": "Média",
@@ -1104,9 +1073,10 @@
       "lostThisMonth": "Perdidos no mês",
       "lostThisMonthTooltip": "Negócios marcados como perdidos desde o primeiro dia do mês atual.",
       "idle": "Parados",
-      "idleTooltip": "Negócios abertos que ninguém moveu nem editou há mais de 7 dias.",
+      "idleTooltip": "Negócios abertos sem mensagem, ligação nem mudança há mais de 7 dias.",
       "funnel": "Funil",
       "funnelHint": "Quantos negócios chegaram a cada etapa. Os perdidos não contam.",
+      "best": "{way} traz {start}% das pessoas e {end}% das que chegam a «{stage}».",
       "funnelEmpty": "Nenhum negócio novo neste período."
     },
     "people": {
@@ -1179,12 +1149,11 @@
         "error": "Erro"
       },
       "stats": {
-        "totalRecipients": "Total de destinatários",
+        "totalRecipients": "Destinatários",
         "sent": "Enviadas",
         "delivered": "Entregues",
         "read": "Lidas",
-        "replied": "Respondidas",
-        "failed": "Com falha"
+        "replied": "Respondidas"
       },
       "toastFailedDelete": "Falha ao excluir: {error}",
       "toastDeleted": "Disparo excluído",
@@ -1392,7 +1361,6 @@
       "cancel": "Cancelar",
       "deleteTitle": "Excluir automação",
       "deleteDesc": "Isso remove permanentemente {name} e seu histórico de execuções. Não é possível desfazer.",
-      "activeIndicator": "ativa",
       "openMenu": "Abrir menu",
       "toasts": {
         "activated": "Automação ativada",
@@ -1921,25 +1889,7 @@
   },
   "Settings": {
     "pageTitle": "Configurações",
-    "pageDesc": "Tudo em um só lugar — sua conta e seu espaço de trabalho. Escolha uma seção para gerenciá-la.",
     "sectionsNav": "Seções de configurações",
-    "overview": {
-      "notSetup": "Ainda não configurado",
-      "connected": "Conectado",
-      "needsReconnecting": "Precisa reconectar",
-      "viewTeamMembers": "Ver membros da equipe",
-      "membersCount": "{count} {count, plural, =1 {membro} other {membros}}",
-      "pendingInvites": "{count} {count, plural, =1 {convite pendente} other {convites pendentes}}",
-      "manageTemplates": "Gerenciar modelos de mensagem",
-      "templatesCount": "{count} {count, plural, =1 {modelo} other {modelos}}",
-      "pendingReview": "{count} em análise",
-      "tagsAndFields": "Tags e campos personalizados",
-      "tagsCount": "{count} {count, plural, =1 {tag} other {tags}}",
-      "fieldsCount": "{count} {count, plural, =1 {campo personalizado} other {campos personalizados}}",
-      "appearance": "modo {mode} · destaque {theme}",
-      "yourAccount": "Sua conta",
-      "loading": "Carregando…"
-    },
     "members": {
       "title": "Membros da equipe",
       "description": "Pessoas com acesso a esta conta. As funções controlam o que cada colega pode fazer.",
@@ -3813,14 +3763,10 @@
     "sample": "Dados de exemplo",
     "openAll": "Ver ligações",
     "title": "Ligações",
-    "total": "Ligações",
     "answered": "Atenderam",
     "answeredFoot": "{count} de {total}",
-    "interested": "Com interesse",
-    "minutes": "Minutos falados",
+    "minutes": "{count, plural, =1 {1 minuto falado} other {# minutos falados}}",
     "minutesFoot": "Custo: US${amount}",
-    "next": "Para acompanhar",
-    "nextFoot": "Algo combinado, sem resultado anotado",
     "search": "Buscar por nome ou empresa",
     "empty": "Nenhuma ligação com este filtro.",
     "none": "Ainda não há ligações. Prepare a primeira.",
@@ -3847,12 +3793,8 @@
     "title": "O sistema em andamento",
     "pause": "Pausar o movimento",
     "play": "Retomar o movimento",
-    "steps": {
-      "wrote": "Escreveram",
-      "answered": "Respondidos",
-      "talking": "Conversam"
-    },
-    "leak": "{lost} de {total} param em «{step}». Aí está a sua maior oportunidade.",
+    "talking": "Conversando",
+    "leak": "{lost} de {total} não passam de «{step}». Aí está a sua maior oportunidade.",
     "moves": "{answered} respostas · {followUp} acompanhamentos · {call} chamadas",
     "quiet": "Ninguém escreveu neste período.",
     "events": {
@@ -3862,7 +3804,7 @@
       "call": "teve uma chamada",
       "deal": "avançou no pipeline"
     },
-    "parts": "{ready} de {total} peças configuradas. Abra qualquer uma para ajustar.",
+    "parts": "{ready} de {total} peças configuradas",
     "toSet": "Falta configurar",
     "setBy": "Ajustado por {name} {when}",
     "running": "Em andamento",
@@ -3880,8 +3822,12 @@
       "teamAlert": "Avisos à equipe"
     },
     "reached": "{count} chegaram · {percent}%",
-    "all": "{count} no total",
-    "report": "Ver relatório"
+    "report": "Ver relatório",
+    "on": "Ligado",
+    "off": "Desligado",
+    "answers": "{count, plural, =0 {Ligado} =1 {1 resposta} other {# respostas}}",
+    "wrote": "Escreveram",
+    "latest": "Últimas atividades"
   },
   "Control": {
     "title": "Controle",
@@ -4351,7 +4297,6 @@
     "withErp": "Mostrar dados do ERP",
     "live": "Ver um pedido entrar no {erp}",
     "back": "Voltar à minha conta",
-    "exit": "Sair",
     "failed": "Não foi possível trocar. Tente de novo.",
     "industries": {
       "alimentos": "Distribuidora de alimentos",
@@ -4386,13 +4331,13 @@
     }
   },
   "Stream": {
-    "moving": "Avança",
-    "still": "7 dias sem movimento",
+    "now": "<on>{moving, plural, =0 {Nenhum avança} =1 {1 avança} other {# avançam}}</on>{stopped, plural, =0 {} =1 {<off>1 parado</off>} other {<off># parados</off>}}",
+    "held": "{stopped, plural, =1 {, em <go>{stage}</go>} other {, sobretudo em <go>{stage}</go>}}",
     "each": "Cada linha, {count} pessoas",
     "reached": "{percent}% chegou"
   },
   "Origins": {
-    "title": "Chegam por",
+    "title": "Chegaram",
     "share": "{count} de {total} · {percent}%",
     "inbound": "Inbound",
     "outbound": "Outbound",
@@ -4413,7 +4358,6 @@
     "automation": "Automático",
     "star": "Destacar {medium}",
     "unstar": "Deixar de destacar {medium}",
-    "journeys": "Cada sistema até a venda",
     "hello": "{medium, select, web {Olá, vi vocês no seu site} email {Olá, recebi seu e-mail} other {Olá, vi vocês no {name}}}",
     "cameFrom": "Chegou por",
     "auto": "Pelo que está registrado",

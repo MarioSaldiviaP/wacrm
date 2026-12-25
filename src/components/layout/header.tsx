@@ -19,7 +19,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ModeToggle } from "@/components/layout/mode-toggle";
-import { DemoMark } from "@/components/demo/demo-menu";
 import { cn } from "@/lib/utils";
 
 const pageTitles: Record<string, string> = {
@@ -47,10 +46,10 @@ function getPageTitleKey(pathname: string): string {
 }
 
 /** The bar on top of every page: where you are, a `mark` next to it, and what `children` do. */
-export function HeaderFrame({ title, from, mark, onOpenSidebar, children }: { title: string; /** What it hangs from. */ from?: ReactNode; mark?: ReactNode; onOpenSidebar?: () => void; children: ReactNode }) {
+export function HeaderFrame({ title, from, mark, onOpenSidebar, className, children }: { title: string; /** What it hangs from. */ from?: ReactNode; mark?: ReactNode; onOpenSidebar?: () => void; className?: string; children: ReactNode }) {
   const t = useTranslations("Header");
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4 lg:px-8">
+    <header className={cn("flex h-14 shrink-0 items-center justify-between gap-3 px-4 lg:px-8", className)}>
       <div className="flex min-w-0 items-center gap-2">
         {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
         <button
@@ -67,14 +66,21 @@ export function HeaderFrame({ title, from, mark, onOpenSidebar, children }: { ti
             <ChevronRight aria-hidden className="size-3.5 opacity-60" />
           </span>
         )}
-        {/* On a phone there is room for one of them: the page says its own name below. */}
-        <p className="hero-count truncate text-base max-sm:has-[+*]:sr-only lg:text-[15px]">{title}</p>
+        {/* With something next to it, the page says its own name below. */}
+        <p className="truncate text-base has-[+*]:sr-only lg:text-[15px]">{title}</p>
         {mark}
       </div>
       <div className="flex items-center gap-1 sm:gap-2">{children}</div>
     </header>
   );
 }
+
+/**
+ * From lg up the menu says where you are and the page says its name, so
+ * the bar is only there when it adds something: the control in the chats,
+ * the way back from a report, and whose example a client is looking at.
+ */
+export const hasBar = (pathname: string, guest: boolean) => guest || pathname.startsWith("/inbox") || pathname.startsWith("/calls/");
 
 interface HeaderProps {
   /** Wired to the shell's drawer state. Used only on mobile — the
@@ -95,11 +101,9 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
   const tSheet = useTranslations("Sheet");
   const pathname = usePathname();
   const guest = useSheetGuest();
-  const { profile, signOut } = useAuth();
+  const { profile, account, signOut } = useAuth();
   const titleKey = getPageTitleKey(pathname);
-  // The report of a call hangs from the calls; every other page, from the dashboard.
   const report = pathname.startsWith("/calls/");
-  const [up, upKey] = report ? ["/calls", "calls"] : [guest?.door ?? "/dashboard", "dashboard"];
 
   const initial =
     profile?.full_name?.charAt(0)?.toUpperCase() ??
@@ -109,9 +113,17 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
   return (
     <HeaderFrame
       title={report ? tSheet("title") : t(titleKey as string)}
-      from={titleKey !== "dashboard" && <Link href={up} className="transition-colors hover:text-foreground">{t(upKey)}</Link>}
-      mark={<DemoMark />}
+      from={report && <Link href="/calls" className="transition-colors hover:text-foreground">{t("calls")}</Link>}
+      mark={
+        guest &&
+        account?.demo_world && (
+          <Link href={`${guest.door}#para-avanzar`} title={tSheet("locked")} className="min-w-0 truncate text-sm text-muted-foreground transition-colors hover:text-foreground">
+            {tSheet("example")} · {account.name}
+          </Link>
+        )
+      }
       onOpenSidebar={onOpenSidebar}
+      className={cn(!hasBar(pathname, Boolean(guest)) && "lg:hidden")}
     >
       {/* From lg up the menu searches and holds the account, and the control is the bar below. */}
       <button
@@ -134,7 +146,7 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
         <MessageSquareCode className="size-4" />
         <span className="hidden sm:inline">{t("control")}</span>
       </button>
-      <ModeToggle />
+      <ModeToggle className={cn(!guest && "lg:hidden")} />
 
       {/* A client's own name is in the menu, as on their panel. */}
       {!guest && <DropdownMenu>
@@ -149,7 +161,7 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
               alt={profile.full_name ?? t("defaultAvatar")}
             />
           ) : null}
-          <AvatarFallback className="bg-primary/10 text-sm font-medium text-primary">
+          <AvatarFallback className="text-sm font-medium">
             {initial}
           </AvatarFallback>
         </Avatar>

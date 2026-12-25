@@ -30,11 +30,9 @@ describe('what the calls page draws', () => {
   it('drops each call at the furthest place it got to', () => {
     expect([
       call({ answered: false }),
-      call({}),
-      call({ interest: 'low' }),
-      call({ interest: 'medium' }),
-      call({ interest: 'high', accepts_whatsapp: true }),
-    ].map(callReach)).toEqual([0, 1, 1, 2, 3])
+      call({ interest: 'high' }),
+      call({ interest: 'low', accepts_whatsapp: true }),
+    ].map(callReach)).toEqual([0, 1, 2])
   })
 
   it('gives every turn the time until the next one', () => {

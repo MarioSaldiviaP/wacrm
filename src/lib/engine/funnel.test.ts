@@ -11,7 +11,6 @@ describe('the client funnel', () => {
     const steps = clientFunnel(
       [
         ...says('quiet', 'client'),
-        ...says('answered', 'client', 'us', 'us'),
         ...says('talks', 'client', 'us', 'client', 'us', 'client'),
         ...says('cold', 'client', 'us', 'client'),
         ...says('demo', 'client', 'us'),
@@ -25,18 +24,22 @@ describe('the client funnel', () => {
       stages,
     )
     expect(steps.map((s) => [s.key, s.count])).toEqual([
-      ['wrote', 5], ['answered', 4], ['talking', 3], ['Tibio', 1], ['Demo', 1], ['Cliente', 0],
+      ['talking', 4], ['Tibio', 1], ['Demo', 1], ['Cliente', 0],
     ])
-    expect(steps[2].here.map((p) => p.name)).toEqual(['talks'])
-    expect(biggestLeak(steps)).toEqual({ step: 2, lost: 2 })
+    expect(steps[0].here.map((p) => p.name)).toEqual(['talks', 'quiet'])
+    expect(steps[0].out.map((p) => p.name)).toEqual(['cold'])
+    // Nobody who came in goes missing.
+    expect(steps.reduce((sum, s) => sum + s.here.length + s.out.length, 0)).toBe(steps[0].count)
+    expect(biggestLeak(steps)).toEqual({ step: 0, lost: 3 })
     expect(steps.every((s) => s.reached.length === s.count)).toBe(true)
-    expect(stepHref(steps, 0, 7)).toBe('/dashboard/people?step=wrote&range=7')
-    expect(stepHref(steps, 5, 7)).toBe('/customers')
-    expect(stepHref(clientFunnel([], [], []), 2, 7)).toBe('/dashboard/people?step=talking&range=7')
+    expect(stepHref(steps, 0, 7)).toBe('/dashboard/people?step=talking&range=7')
+    expect(stepHref(steps, 3, 7)).toBe('/customers')
+    // Without a pipeline, talking is all there is, and it makes nobody a customer.
+    expect(stepHref(clientFunnel([], [], []), 0, 7)).toBe('/dashboard/people?step=talking&range=7')
   })
 
   it('works without a pipeline and without clients', () => {
-    expect(clientFunnel([], [], []).map((s) => s.count)).toEqual([0, 0, 0])
+    expect(clientFunnel([], [], []).map((s) => s.count)).toEqual([0])
     expect(biggestLeak(clientFunnel([], [], stages))).toBeNull()
   })
 
@@ -44,13 +47,32 @@ describe('the client funnel', () => {
     const lost = { contactId: 'a', stageId: 'Demo', won: false, lost: true }
     const talks = says('a', 'client', 'us', 'client')
     const alone = clientFunnel(talks, [lost], stages)
-    expect(alone.map((s) => s.count)).toEqual([1, 1, 1, 0, 0, 0])
+    expect(alone.map((s) => s.count)).toEqual([1, 0, 0, 0])
     expect(alone.flatMap((s) => s.here)).toEqual([])
+    expect(alone[0].out.map((p) => p.id)).toEqual(['a'])
     const again = clientFunnel(talks, [lost, { contactId: 'a', stageId: 'Tibio', won: false }], stages)
-    expect(again.map((s) => s.here.length)).toEqual([0, 0, 0, 1, 0, 0])
+    expect(again.map((s) => s.here.length)).toEqual([0, 1, 0, 0])
+    expect(again.flatMap((s) => s.out)).toEqual([])
+  })
+
+  it('dates each one by the last thing that happened: a message, a call or a change of their deal', () => {
+    const at = (day: number) => new Date(Date.UTC(2027, 0, day)).toISOString()
+    const deal = { contactId: 'a', stageId: 'Tibio', won: false, at: at(5) }
+    const dated = (deals: Parameters<typeof clientFunnel>[1]) =>
+      clientFunnel([{ contactId: 'a', conversationId: 'c', name: 'A', fromClient: true, at: at(1) }, { contactId: 'a', conversationId: '', name: '', fromClient: false, at: at(3) }], deals, stages)
+        .flatMap((s) => s.here).map((p) => p.at)
+    expect(dated([])).toEqual([at(3)])
+    expect(dated([deal])).toEqual([at(5)])
+  })
+
+  it('says who has a deal on its way, the only thing that can stop', () => {
+    const at = (stageId: string, won = false) =>
+      clientFunnel(says('a', 'client'), [{ contactId: 'a', stageId, won }], stages).flatMap((s) => [...s.here, ...s.out]).map((p) => !!p.deal)
+    expect(clientFunnel(says('a', 'client'), [], stages)[0].here[0].deal).toBeUndefined()
+    expect([at('Tibio'), at('Frío'), at('Cliente', true)]).toEqual([[true], [false], [false]])
   })
 
   it('takes a won deal to the end', () => {
-    expect(clientFunnel(says('a', 'client'), [{ contactId: 'a', stageId: 'Nuevo', won: true }], stages).map((s) => s.count)).toEqual([1, 1, 1, 1, 1, 1])
+    expect(clientFunnel(says('a', 'client'), [{ contactId: 'a', stageId: 'Nuevo', won: true }], stages).map((s) => s.count)).toEqual([1, 1, 1, 1])
   })
 })

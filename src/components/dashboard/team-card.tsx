@@ -1,24 +1,15 @@
 'use client'
 
-import Link from 'next/link'
 import { Sparkles } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
-import { buttonVariants } from '@/components/ui/button'
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { DashboardOverview } from '@/lib/dashboard/overview'
 import { derivePresence, type PresenceStatus } from '@/lib/presence'
 import { cn } from '@/lib/utils'
 import { initialsOf } from './initials'
+import { PanelSection } from './panel-section'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
 
@@ -37,19 +28,9 @@ export function TeamCard({ data, now }: { data: DashboardOverview | null; now: n
   const target = data?.replyTargetMinutes ?? 5
 
   return (
-    <Card className="h-full">
-      <CardHeader>
-        <CardTitle className="text-[11px] text-(--ink-2) uppercase">{t('title')}</CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
-        <CardAction>
-          <Link href="/settings?tab=members" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            {t('link')}
-          </Link>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="px-2">
+    <PanelSection title={t('title')} hint={t('description')} link={{ href: '/settings?tab=members', label: t('link') }}>
         {!data ? (
-          <Skeleton className="mx-2 h-40" />
+          <Skeleton className="h-40" />
         ) : (
           <Table>
             <TableHeader>
@@ -122,7 +103,6 @@ export function TeamCard({ data, now }: { data: DashboardOverview | null; now: n
             </TableBody>
           </Table>
         )}
-      </CardContent>
-    </Card>
+    </PanelSection>
   )
 }

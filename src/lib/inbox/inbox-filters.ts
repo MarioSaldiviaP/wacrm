@@ -24,7 +24,7 @@ export function parseInboxFilter(raw: string | null | undefined): InboxFilter {
     : "all";
 }
 
-export function isAwaitingReply(c: Conversation): boolean {
+export function isAwaitingReply(c: Pick<Conversation, "status" | "last_inbound_at" | "last_reply_at">): boolean {
   if (c.status === "closed" || !c.last_inbound_at) return false;
   if (!c.last_reply_at) return true;
   return new Date(c.last_reply_at).getTime() < new Date(c.last_inbound_at).getTime();

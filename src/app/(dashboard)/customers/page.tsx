@@ -22,6 +22,8 @@ import { morph } from '@/lib/morph'
 import { createClient } from '@/lib/supabase/client'
 import { Title } from '@/components/layout/title'
 
+/** Whoever needs something goes first; the rest, by the last time we spoke. */
+const NEED = { waiting: 0, lapsed: 1, quiet: 2, ok: 2 }
 const VIEWS = ['all', 'value', 'waiting', 'lapsed', 'quiet'] as const
 type View = (typeof VIEWS)[number]
 
@@ -88,7 +90,7 @@ function Customers() {
   const words = search.trim().toLowerCase()
   const picked = view === 'waiting' || view === 'lapsed' || view === 'quiet' ? inState(view)
     : view === 'value' ? [...files].sort((a, b) => valueOf(b) - valueOf(a))
-    : files
+    : [...files].sort((a, b) => NEED[clientState(a, now)] - NEED[clientState(b, now)])
   const shown = picked.filter((f) => (!reason || f.customer_care?.no_buy_reason === reason) && `${f.name ?? ''} ${f.company ?? ''} ${f.phone ?? ''}`.toLowerCase().includes(words))
   const tiles = [
     { key: 'all', value: seller ? files.length : total },
@@ -129,10 +131,9 @@ function Customers() {
       </div>
 
       {total === 0 ? (
-        <div className="flex flex-col items-center gap-4">
-          <EmptyState icon={Handshake} title={t('empty')} hint={t('emptyHint')} className="w-full" />
+        <EmptyState icon={Handshake} title={t('empty')} hint={t('emptyHint')} className="min-h-[50dvh]">
           <Link href="/pipelines" className={buttonVariants({ variant: 'outline' })}>{t('goPipeline')}</Link>
-        </div>
+        </EmptyState>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -148,7 +149,7 @@ function Customers() {
               now={now}
               onChanged={load}
               initialOpen={params.get('open')}
-              side={(f) => <span className="font-semibold text-foreground tabular-nums">{formatCurrency(valueOf(f), defaultCurrency)}</span>}
+              side={(f) => <span className="tabular-nums">{formatCurrency(valueOf(f), defaultCurrency)}</span>}
             />
           ) : (
             <p className="py-10 text-center text-sm text-muted-foreground">{t('nobody')}</p>

@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { Bar, StatTile } from '@/components/dashboard/stat-tile'
-import { Card } from '@/components/ui/card'
 
 type Failed = { error: string }
 interface Spend {
@@ -46,6 +45,11 @@ export function SpendCard() {
   ].filter(Boolean)
   const tiles = [
     {
+      title: t('total'),
+      value: usd(total),
+      foot: missing.length ? t('totalPartial', { missing: missing.join(', ') }) : t('totalFoot'),
+    },
+    {
       title: t('twilio'),
       value: !tw ? t('notConfigured') : 'error' in tw ? t('failed') : usd(tw.monthCost),
       foot:
@@ -75,21 +79,16 @@ export function SpendCard() {
       foot: 'error' in ai ? '' : t('aiFoot', { calls: ai.calls }),
     },
     { title: t('infra'), value: usd(data.fixedInfraUsd), foot: t('infraFoot') },
-    {
-      title: t('total'),
-      value: usd(total),
-      foot: missing.length ? t('totalPartial', { missing: missing.join(', ') }) : t('totalFoot'),
-    },
   ]
 
   return (
-    <Card className="p-4">
-      <h2 className="text-base font-medium">{t('title')}</h2>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <section>
+      <h2 className="mb-4 text-base">{t('title')}</h2>
+      <div className="grid grid-cols-2 gap-x-8 gap-y-6 lg:grid-cols-5">
         {tiles.map((tile, i) => (
           <StatTile key={tile.title} index={i} {...tile} />
         ))}
       </div>
-    </Card>
+    </section>
   )
 }

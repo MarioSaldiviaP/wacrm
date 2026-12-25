@@ -1,8 +1,9 @@
 'use client'
 
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Briefcase, ChevronDown, Plus, Radio, UserPlus, Zap } from 'lucide-react'
-import { useLocale, useTranslations } from 'next-intl'
+import { Briefcase, Plus, Radio, UserPlus, Zap } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
 import { buttonVariants } from '@/components/ui/button'
 import {
@@ -14,13 +15,13 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   OVERVIEW_RANGES,
-  minutesBetween,
   needsSetup,
   type DashboardOverview,
   type OverviewRange,
 } from '@/lib/dashboard/overview'
+import { cn } from '@/lib/utils'
+import { FailedMessagesDialog } from './failed-messages-dialog'
 import { Skeleton } from './skeleton'
-import { useFormatDuration } from './use-format-duration'
 import { WhatsAppHealthChip } from './whatsapp-health-chip'
 
 const NEW_ITEMS = [
@@ -30,54 +31,34 @@ const NEW_ITEMS = [
   { key: 'newAutomation', href: '/automations/new', icon: Zap },
 ] as const
 
+const FACT = 'rounded underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+
+/** One headline, how many chats wait, and under it only what fails: what is fine says nothing, and who waits comes below. */
 export function OverviewHeader({
   data,
-  now,
   range,
   onRangeChange,
 }: {
   data: DashboardOverview | null
-  now: number
   range: OverviewRange
   onRangeChange: (range: OverviewRange) => void
 }) {
   const t = useTranslations('Dashboard.overview.header')
-  const locale = useLocale()
   const router = useRouter()
-  const formatDuration = useFormatDuration()
-
-  let context: string | null = null
-  if (data) {
-    const a = data.attention
-    if (needsSetup(data.setup)) context = t('contextSetup')
-    else if (a.waiting > 0 && a.oldestWaitingSince)
-      context = t('contextWaiting', {
-        count: a.waiting,
-        wait: formatDuration(minutesBetween(a.oldestWaitingSince, now)),
-      })
-    else context = t('contextClear')
-  }
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex items-start justify-between gap-x-6 gap-y-3 max-sm:flex-wrap">
       <div className="min-w-0">
         {data ? (
-          <Hero
-            waiting={needsSetup(data.setup) ? null : data.attention.waiting}
-            context={context}
-            now={now}
-            locale={locale}
-          />
+          <Headline data={data} />
         ) : (
           <>
-            <Skeleton className="h-6 w-56 rounded-full" />
-            <Skeleton className="mt-3 h-11 w-80 max-w-full" />
-            <Skeleton className="mt-2.5 h-5 w-96 max-w-full" />
+            <Skeleton className="h-9 w-80 max-w-full" />
+            <Skeleton className="mt-2 h-5 w-96 max-w-full" />
           </>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <WhatsAppHealthChip />
+      <div className="flex shrink-0 items-center gap-3">
         <Tabs value={String(range)} onValueChange={(v) => onRangeChange(Number(v) as OverviewRange)}>
           <TabsList aria-label={t('rangeLabel')}>
             {OVERVIEW_RANGES.map((r) => (
@@ -88,10 +69,8 @@ export function OverviewHeader({
           </TabsList>
         </Tabs>
         <DropdownMenu>
-          <DropdownMenuTrigger className={buttonVariants({ size: 'sm' })}>
+          <DropdownMenuTrigger aria-label={t('new')} title={t('new')} className={buttonVariants({ variant: 'outline', size: 'icon' })}>
             <Plus aria-hidden />
-            {t('new')}
-            <ChevronDown className="opacity-70" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             {NEW_ITEMS.map(({ key, href, icon: Icon }) => (
@@ -107,54 +86,33 @@ export function OverviewHeader({
   )
 }
 
-/**
- * The date in a quiet pill, then one light headline that says how many
- * chats are waiting — the count as a word, with the brand's light in it —
- * and the usual context line under it.
- */
-function Hero({
-  waiting,
-  context,
-  now,
-  locale,
-}: {
-  /** Chats waiting for a reply; null while the account is still being set up. */
-  waiting: number | null
-  context: string | null
-  now: number
-  locale: string
-}) {
+function Headline({ data }: { data: DashboardOverview }) {
   const t = useTranslations('Dashboard.overview.header')
-  const date = new Date(now)
-  const day = new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(date)
-  const time = new Intl.DateTimeFormat(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date)
+  const [failedOpen, setFailedOpen] = useState(false)
+  const { waiting, failed, failedMessages } = data.attention
 
+  if (needsSetup(data.setup)) {
+    return (
+      <>
+        <h1 className="hero-title">{t('hero.setup')}</h1>
+        <p className="mt-2 text-sm text-(--ink-2)">{t('contextSetup')}</p>
+      </>
+    )
+  }
   // "Cinco", not "5" — up to twelve; past that the figure reads faster.
-  const words = t('hero.words').split('|')
-  const word =
-    waiting !== null && waiting >= 2 ? (words[waiting - 2] ?? String(waiting)) : String(waiting ?? '')
-  const aurora = (chunks: React.ReactNode) => <span className="hero-count">{chunks}</span>
-
+  const word = t('hero.words').split('|')[waiting - 2] ?? String(waiting)
   return (
     <>
-      <span className="hero-eyebrow">
-        <i aria-hidden />
-        {day} · {time}
-      </span>
-      <h1 className="hero-title">
-        {waiting === null
-          ? t.rich('hero.setup', { n: aurora })
-          : t.rich('hero.waiting', { count: waiting, word, n: aurora })}
-      </h1>
-      {context && <p className="mt-2.5 text-[15px] text-muted-foreground">{context}</p>}
+      <h1 className="hero-title">{t('hero.waiting', { count: waiting, word })}</h1>
+      <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-(--ink-2) tabular-nums">
+        <WhatsAppHealthChip className={FACT} />
+        {failed > 0 && (
+          <button type="button" title={t('failedMeta')} onClick={() => setFailedOpen(true)} className={cn(FACT, 'text-status-critical hover:text-status-critical')}>
+            {t('failed', { count: failed })}
+          </button>
+        )}
+      </div>
+      <FailedMessagesDialog open={failedOpen} onOpenChange={setFailedOpen} messages={failedMessages} total={failed} />
     </>
   )
 }

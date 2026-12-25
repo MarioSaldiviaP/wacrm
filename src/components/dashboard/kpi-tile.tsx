@@ -5,16 +5,15 @@ import Link from 'next/link'
 import { ArrowDown, ArrowUp, Info, Minus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
-import { Card } from '@/components/ui/card'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Change } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
 
 const TONE_CLASS = {
-  good: 'bg-(--veil) text-primary',
-  bad: 'bg-status-critical/12 text-status-critical',
-  neutral: 'bg-muted text-muted-foreground',
+  good: 'text-foreground',
+  bad: 'text-status-critical',
+  neutral: 'text-(--ink-3)',
 } as const
 
 export function DeltaBadge({ change }: { change: Change }) {
@@ -31,7 +30,7 @@ export function DeltaBadge({ change }: { change: Change }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums',
+        'inline-flex shrink-0 items-center gap-0.5 text-xs tabular-nums',
         TONE_CLASS[change.tone],
       )}
     >
@@ -63,9 +62,13 @@ export function KpiTile({
   footer: ReactNode
 }) {
   return (
-    <Card size="sm" className="relative gap-2 px-4">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Link href={href} className="truncate after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
+    <div className="group relative min-w-0">
+      <p className="text-[28px] leading-none font-light tracking-tight tabular-nums">
+        {value}
+        {unit ? <span className="ml-2 text-sm font-normal text-(--ink-2)">{unit}</span> : null}
+      </p>
+      <div className="mt-2 flex items-center gap-1.5 text-sm text-(--ink-2) transition-colors group-hover:text-foreground">
+        <Link href={href} className="truncate after:absolute after:-inset-3 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
           {title}
         </Link>
         <Tooltip>
@@ -78,27 +81,22 @@ export function KpiTile({
           <TooltipContent>{info}</TooltipContent>
         </Tooltip>
       </div>
-      <p className="text-[28px] leading-none font-light tracking-tight text-foreground tabular-nums">
-        {value}
-        {unit ? <span className="ml-1 text-sm font-medium text-muted-foreground">{unit}</span> : null}
-      </p>
-      <div className="flex items-center justify-between gap-2">
+      <p className="mt-1 mb-3 flex items-center gap-1.5 text-xs text-(--ink-3)">
         <DeltaBadge change={change} />
-        <span className="truncate text-xs text-muted-foreground">{comparisonLabel}</span>
-      </div>
+        <span className="truncate">{comparisonLabel}</span>
+      </p>
       {footer}
-    </Card>
+    </div>
   )
 }
 
 export function KpiTileSkeleton() {
   return (
-    <Card size="sm" className="gap-3 px-4">
-      <Skeleton className="h-3 w-24" />
+    <div className="space-y-3">
       <Skeleton className="h-7 w-16" />
       <Skeleton className="h-4 w-28" />
       <Skeleton className="h-9 w-full" />
-    </Card>
+    </div>
   )
 }
 
@@ -111,7 +109,7 @@ export function TargetBar({ value, target }: { value: number | null; target: num
     <div className="pt-1.5" role="img" aria-label={t('target', { minutes: target })}>
       <div className="relative h-2 rounded-full bg-muted">
         <div
-          className={cn('absolute inset-y-0 left-0 rounded-full', onTarget ? 'bg-primary' : 'bg-foreground/45')}
+          className={cn('absolute inset-y-0 left-0 rounded-full', onTarget ? 'bg-foreground/80' : 'bg-(--ink-3)')}
           style={{ width: `${fill}%` }}
         />
         <div className="absolute -inset-y-1 left-1/2 w-0.5 rounded-full bg-foreground/70" />

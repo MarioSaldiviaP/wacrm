@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Phone } from "lucide-react";
 
 import { CallLauncher } from "@/components/contacts/call-launcher";
 import { Button } from "@/components/ui/button";
@@ -55,12 +54,9 @@ export function InboxCalls({ contact }: { contact: Contact }) {
 
   if (!config?.configured) return null;
   return (
-    <div className="mt-4 border-t border-border pt-4">
+    <div className="mt-7">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          <Phone className="h-3 w-3" />
-          {t("title")}
-        </div>
+        <h4 className="text-xs text-(--ink-2)">{t("title")}</h4>
         {isAdmin && config.outbound_enabled && contact.phone && (
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
             {tTab("call")}
@@ -95,7 +91,7 @@ export function InboxCalls({ contact }: { contact: Contact }) {
           )}
         </Link>
       ) : (
-        <p className="mt-2 px-1 text-xs text-muted-foreground">{tTab("empty")}</p>
+        <p className="mt-2 text-sm text-(--ink-3)">{tTab("empty")}</p>
       )}
       {open && (
         <CallLauncher

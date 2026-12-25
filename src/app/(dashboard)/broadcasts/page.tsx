@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Broadcast } from '@/types';
+import { EmptyState } from '@/components/dashboard/empty-state';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -14,8 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import Link from 'next/link';
-import { CheckCheck, Eye, MessageCircle, Plus, Radio, Users } from 'lucide-react';
-import { CampaignsCard } from '@/components/dashboard/campaigns-card';
+import { Plus, Radio } from 'lucide-react';
 import { Skeleton } from '@/components/dashboard/skeleton';
 import { Bar, StatTile } from '@/components/dashboard/stat-tile';
 import { useCan } from '@/hooks/use-can';
@@ -152,11 +152,7 @@ export default function BroadcastsPage() {
   }
 
   const totals = broadcastTotals(broadcasts);
-  const rates = [
-    { key: 'delivered', icon: CheckCheck },
-    { key: 'read', icon: Eye },
-    { key: 'replied', icon: MessageCircle },
-  ] as const;
+  const rates = ['delivered', 'read', 'replied'] as const;
 
   return (
     <div className="space-y-6">
@@ -195,41 +191,26 @@ export default function BroadcastsPage() {
             {t('subtitle')}
           </p>
         </div>
-        <GatedButton
-          canAct={canCreate}
-          gateReason={tGate('reasons.createBroadcasts')}
-          onClick={() => router.push('/broadcasts/new')}
-          className="bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          <Plus className="h-4 w-4" />
-          {t('newBroadcast')}
-        </GatedButton>
-      </div>
-
-      {broadcasts.length === 0 ? (
-        <div className="flex h-64 flex-col items-center justify-center rounded-xl bg-card px-4 text-center ring-1 ring-foreground/10">
-          <span className="mb-3 flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
-            <Radio className="size-6" />
-          </span>
-          <p className="text-sm font-medium text-foreground">{t('noBroadcastsYet')}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t('createFirst')}
-          </p>
-          <GatedButton
-            canAct={canCreate}
-            gateReason={tGate('reasons.createBroadcasts')}
-            onClick={() => router.push('/broadcasts/new')}
-            className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90"
-          >
+        {broadcasts.length > 0 && (
+          <GatedButton canAct={canCreate} gateReason={tGate('reasons.createBroadcasts')} onClick={() => router.push('/broadcasts/new')}>
             <Plus className="h-4 w-4" />
             {t('newBroadcast')}
           </GatedButton>
-        </div>
+        )}
+      </div>
+
+      {broadcasts.length === 0 ? (
+        <EmptyState icon={Radio} title={t('noBroadcastsYet')} hint={t('createFirst')} className="min-h-[50dvh]">
+          <GatedButton canAct={canCreate} gateReason={tGate('reasons.createBroadcasts')} onClick={() => router.push('/broadcasts/new')}>
+            <Plus className="h-4 w-4" />
+            {t('newBroadcast')}
+          </GatedButton>
+        </EmptyState>
       ) : (
         <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile title={t('table.recipients')} value={totals.recipients} />
-          {rates.map(({ key, icon }, i) => (
+          {rates.map((key, i) => (
             <StatTile
               key={key}
               index={i + 1}
@@ -268,11 +249,8 @@ export default function BroadcastsPage() {
                       <Link
                         href={`/broadcasts/${broadcast.id}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                          <Radio className="size-4" />
-                        </span>
                         {broadcast.name}
                       </Link>
                     </TableCell>
@@ -326,7 +304,6 @@ export default function BroadcastsPage() {
             </TableBody>
           </Table>
         </div>
-        <CampaignsCard />
         </>
       )}
     </div>

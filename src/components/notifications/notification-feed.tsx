@@ -16,9 +16,8 @@ import {
   Route,
   UserPlus,
 } from "lucide-react";
-import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PanelSection } from "@/components/dashboard/panel-section";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -36,7 +35,7 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
 
 /** What the team has to look at first: somebody asked for the next step. */
 const URGENCY: Notification["type"][] = ["ai_agent_demo", "ai_agent_handoff", "sheet_opened", "ai_agent_hot_lead", "conversation_assigned"];
-const IN_PANEL = 5;
+const IN_PANEL = 6;
 
 /** The team's alerts. `panel`: only the unread ones, the most urgent first, inside the dashboard. */
 export function NotificationFeed({ panel = false }: { panel?: boolean }) {
@@ -223,7 +222,7 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
         .slice(0, IN_PANEL)
     : notifications;
   const list = (
-    <ul className={cn("space-y-1", panel && "-mx-3")}>
+    <ul className={panel ? "-mx-3 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2 xl:grid-cols-3" : "space-y-1"}>
       {shown.map((n) => {
         const Icon = TYPE_ICON[n.type] ?? Bell;
         const isUnread = !n.read_at;
@@ -286,18 +285,9 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
 
   if (panel) {
     return (
-      <Card className="h-full">
-        <CardHeader>
-          <CardTitle className="text-[11px] text-(--ink-2) uppercase">{t("panelTitle")}</CardTitle>
-          <CardDescription>{t("panelHint", { count: unreadIds.length })}</CardDescription>
-          <CardAction>
-            <Link href="/notifications" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              {t("seeAll")}
-            </Link>
-          </CardAction>
-        </CardHeader>
-        <CardContent>{list}</CardContent>
-      </Card>
+      <PanelSection title={t("panelTitle")} hint={t("panelHint", { count: unreadIds.length })} link={{ href: "/notifications", label: t("seeAll") }}>
+        {list}
+      </PanelSection>
     );
   }
 

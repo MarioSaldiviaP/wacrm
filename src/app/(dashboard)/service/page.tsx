@@ -107,7 +107,7 @@ function Service() {
         <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
       {all.length === 0 ? (
-        <EmptyState icon={HeartHandshake} title={t('empty')} hint={t('emptyHint')} />
+        <EmptyState icon={HeartHandshake} title={t('empty')} hint={t('emptyHint')} className="min-h-[50dvh]" />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -116,7 +116,7 @@ function Service() {
             ))}
             <StatTile index={4} title={t('tiles.late')} value={late.length} pressed={view === 'late'} onSelect={() => pick('late')} />
           </div>
-          <div className="grid items-start gap-3 lg:grid-cols-3">
+          <div className="grid items-start gap-6 pt-2 lg:grid-cols-3">
             {CARE_STATUS.map((status) => {
               const column = shown
                 .filter(({ item }) => item.status === status)
@@ -124,7 +124,7 @@ function Service() {
                   ? (b.item.done_at ?? '').localeCompare(a.item.done_at ?? '')
                   : momentOf(a.item).localeCompare(momentOf(b.item)))
               return (
-                <section key={status} className="rounded-xl bg-muted/40 p-3">
+                <section key={status}>
                   <h2 className="mb-3 flex items-center justify-between text-sm font-medium">{t(`status.${status}`)}<span className="text-muted-foreground tabular-nums">{column.length}</span></h2>
                   <ul className="space-y-2">
                     {column.map(({ file, item }) => {
@@ -153,7 +153,7 @@ function ItemCard({ file, item, visit, now, onOpen, onMove }: { file: ClientFile
   return (
     <li
       style={{ viewTransitionName: `care-${item.id}` }}
-      className={cn('relative rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md', item.status === 'done' && 'opacity-70')}
+      className={cn('group relative rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md', item.status === 'done' && 'opacity-70')}
     >
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-md text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
         <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', item.kind === 'claim' && item.status !== 'done' ? 'bg-status-warning/14 text-status-warning' : item.status === 'doing' ? 'bg-primary-soft text-primary' : 'bg-muted text-muted-foreground')} title={t(`kinds.${item.kind}`)}>
@@ -166,8 +166,9 @@ function ItemCard({ file, item, visit, now, onOpen, onMove }: { file: ClientFile
         </span>
       </button>
       {onMove && item.status !== 'done' && (
-        <div className="mt-2 flex justify-end">
-          <Button size="sm" variant="outline" className="relative z-10" onClick={onMove}>{visit ? tVisits(item.status === 'todo' ? 'confirm' : momentOf(item) > new Date(now).toISOString() ? 'change' : 'result') : t(item.status === 'todo' ? 'start' : 'finish')}<ArrowRight /></Button>
+        // Whose turn it is to decide is whoever comes near: the board itself stays quiet.
+        <div className="absolute right-2 bottom-2 z-10 flex justify-end rounded-full bg-card opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:static pointer-coarse:mt-2 pointer-coarse:opacity-100">
+          <Button size="sm" variant="outline" onClick={onMove}>{visit ? tVisits(item.status === 'todo' ? 'confirm' : momentOf(item) > new Date(now).toISOString() ? 'change' : 'result') : t(item.status === 'todo' ? 'start' : 'finish')}<ArrowRight /></Button>
         </div>
       )}
     </li>

@@ -8,12 +8,13 @@ import {
   normalizeConversations,
 } from "@/lib/inbox/conversations";
 import {
+  isAwaitingReply,
   applyInboxFilter,
   isDemoConversation,
   type InboxFilter,
 } from "@/lib/inbox/inbox-filters";
 import { cn, shortAge } from "@/lib/utils";
-import type { Conversation, ConversationStatus, Tag } from "@/types";
+import type { Conversation, Tag } from "@/types";
 import { Search, ChevronDown, X, SquarePen } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
@@ -43,12 +44,6 @@ interface ConversationListProps {
   initialFilter?: InboxFilter;
   onNewConversation?: () => void;
 }
-
-const STATUS_COLORS: Record<ConversationStatus, string> = {
-  open: "bg-muted-foreground/40",
-  pending: "bg-amber-500",
-  closed: "ring-1 ring-muted-foreground/40 ring-inset",
-};
 
 
 export function ConversationList({
@@ -246,9 +241,9 @@ export function ConversationList({
     // w-full on mobile so the list occupies the whole viewport when it's
     // the single pane showing; fixed 320px on desktop where it shares the
     // row with the thread + contact sidebar.
-    <div className="flex h-full w-full flex-col border-r border-border bg-card lg:w-60 xl:w-80">
+    <div className="flex h-full w-full flex-col lg:w-60 xl:w-80">
       {/* Search + Filter */}
-      <div className="space-y-2 border-b border-border p-3">
+      <div className="space-y-2 p-3">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -490,7 +485,7 @@ function ConversationItem({
       data-here={isActive || undefined}
       className={cn(
         "mx-2 flex w-[calc(100%-1rem)] items-start gap-3 rounded-[13px] px-3 py-3 text-left transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        isActive && "bg-(--fill)"
+        isActive && "bg-(--fill-2)"
       )}
     >
       {/* Avatar */}
@@ -509,7 +504,7 @@ function ConversationItem({
       {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">
+          <span className={cn("truncate text-sm", isActive || conversation.unread_count > 0 ? "font-medium" : !isAwaitingReply(conversation) && "text-(--ink-2)")}>
             {displayName}
           </span>
           {last && (
@@ -528,13 +523,13 @@ function ConversationItem({
                 {conversation.unread_count}
               </span>
             )}
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                STATUS_COLORS[conversation.status]
-              )}
-              title={conversation.status}
-            />
+            {/* Open is what they all are: only what isn't says so. */}
+            {conversation.status !== "open" && (
+              <span
+                className={cn("size-2 rounded-full", conversation.status === "pending" ? "bg-(--ink-2)" : "ring-1 ring-(--ink-3) ring-inset")}
+                title={t(conversation.status === "pending" ? "filterPending" : "filterClosed")}
+              />
+            )}
           </div>
         </div>
       </div>

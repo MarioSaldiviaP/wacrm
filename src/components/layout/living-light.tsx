@@ -3,9 +3,10 @@
 import { useEffect, useRef } from "react";
 
 /**
- * The light behind every page: one wide, faint gradient that comes from the
- * assistant's bar, barely moves, and swells while the assistant listens or
- * talks (`data-voice` on <html>, see control-chat.tsx). It is a backdrop:
+ * The light behind the page: one wide, faint gradient that comes from whoever
+ * is at work, the agent of the lines or else the assistant's bar. It stands
+ * still, and only while the assistant listens or talks (`data-voice` on
+ * <html>, see control-chat.tsx) it swells and runs forward. It is a backdrop:
  * no grain, no patches, nothing that competes with what is read on it.
  *
  * After the Bossmaker One app's `luz.js`, painted with the brand's own
@@ -15,15 +16,15 @@ const PAINT = `precision highp float;uniform vec2 r,o;uniform float t,f,d;unifor
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*u*(u*(u*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),u.x),mix(h(i+vec2(0,1)),h(i+1.),u.x),u.y);}
 void main(){vec2 u=gl_FragCoord.xy/r,p=(u-vec2(o.x,1.-o.y))*vec2(r.x/r.y,1.);
-vec2 w=vec2(n(p*.8+vec2(t*.03,2.)),n(p*.8+vec2(9.,-t*.025)))-.5;
+vec2 m=p-vec2(t*.05,0.),w=vec2(n(m*.8+vec2(0.,2.)),n(m*.8+vec2(9.,0.)))-.5;
 vec2 q=(p+w*vec2(.6,.3))*vec2(.85,1.15);
-float l=exp(-dot(q,q)*2.6),e=n(p*.6+vec2(4.,t*.03));
+float l=exp(-dot(q,q)*2.6),e=n(m*.6+vec2(4.,0.));
 vec3 k=mix(mix(b,c,smoothstep(.15,.85,e)),a,smoothstep(.55,.05,e)*.3);
 vec3 y=mix(mix(s,k,l*f*.5),s+k*l*f,d);
 gl_FragColor=vec4(y+(h(gl_FragCoord.xy)-.5)/255.,1.);}`;
 
 /** How much of it shows at its brightest. */
-const FAINT = 0.13;
+const FAINT = 0.09;
 
 /** How much it shines and how fast it flows, by what the assistant is doing. */
 const VOICE: Record<string, [shine: number, flow: number]> = {
@@ -87,16 +88,18 @@ export function LivingLight() {
     let last = 0;
     let seconds = 20;
     let strength = FAINT;
-    let pace = 1;
+    let pace = 0;
     let voice = 0;
+    let from = "";
     const draw = (ms: number) => {
       frame = requestAnimationFrame(draw);
-      // Thirty a second are plenty for something this slow.
-      if (ms - last < 30) return;
+      const [bright, flow] = VOICE[root.dataset.voice ?? ""] ?? [1, 0];
+      const goal = FAINT * bright;
+      const rests = !flow && pace < 0.01 && Math.abs(strength - goal) < 0.001;
+      // Thirty a second are plenty for something this slow; at rest, enough to follow who it comes from.
+      if (ms - last < (rests ? 100 : 30)) return;
       const step = Math.min(ms - last, 100) / 1000;
       last = ms;
-      const [bright, flow] = VOICE[root.dataset.voice ?? ""] ?? [1, 1];
-      const goal = FAINT * bright;
       const ease = still.matches ? 1 : Math.min(1, step * 5);
       const w = Math.round(el.clientWidth / 2);
       const h = Math.round(el.clientHeight / 2);
@@ -106,7 +109,17 @@ export function LivingLight() {
         g.viewport(0, 0, w, h);
         dirty = true;
       }
-      if (still.matches && !dirty && strength === goal) return;
+      const box = el.getBoundingClientRect();
+      const agent = document.querySelector(".agent-node")?.getBoundingClientRect();
+      const bar = document.querySelector("[data-control]")?.getBoundingClientRect();
+      const [x, y] = agent?.width
+        ? [(agent.left + agent.width / 2) / box.width, (agent.top + agent.height / 2) / box.height]
+        : bar?.width
+          ? [(bar.left + bar.width / 2) / box.width, (bar.bottom - 30) / box.height]
+          : [0.5, 0.94];
+      const place = `${x.toFixed(3)} ${y.toFixed(3)}`;
+      if (rests && !dirty && place === from) return;
+      from = place;
       dirty = false;
       strength += (goal - strength) * ease;
       pace += (flow - pace) * ease;
@@ -115,9 +128,6 @@ export function LivingLight() {
       const now = ms / 1000;
       // ponytail: the swell follows the rhythm of a phrase, not the real volume of the voice.
       const wave = 1 + voice * 0.16 * Math.sin(now * 5.2) * (0.6 + 0.4 * Math.sin(now * 1.7));
-      const bar = document.querySelector("[data-control]")?.getBoundingClientRect();
-      const box = el.getBoundingClientRect();
-      const [x, y] = bar?.width ? [(bar.left + bar.width / 2) / box.width, (bar.bottom - 30) / box.height] : [0.5, 0.94];
       g.uniform2f(size, w, h);
       g.uniform2f(origin, x, y);
       g.uniform1f(time, seconds);

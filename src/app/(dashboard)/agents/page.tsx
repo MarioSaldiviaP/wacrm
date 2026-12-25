@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Sparkles, Settings2, BarChart3, Activity } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { AgentAtWork } from '@/components/agents/agent-at-work';
 import { AiPlayground } from '@/components/agents/ai-playground';
 import { AiUsageCard } from '@/components/agents/ai-usage';
 import { AiAgentActivity } from '@/components/agents/ai-agent-activity';
@@ -48,29 +49,14 @@ export default function AgentsPage() {
     };
   }, []);
 
-  const heading = <Title>{t('title')}</Title>;
-
-  if (account?.demo_world)
-    return (
-      <div className="space-y-6">
-        {heading}
-        <DemoKnowledge accountId={account.id} />
-      </div>
-    );
-
   return (
-    <div>
-      {heading}
-      <p className="mt-1 text-sm text-muted-foreground">
-        {t('description')}
-      </p>
-
-      {decided && (
-        <Tabs
-          value={tab}
-          onValueChange={(v) => setTab(v as Tab)}
-          className="mt-6"
-        >
+    <div className="space-y-10">
+      <Title>{t('title')}</Title>
+      <AgentAtWork />
+      {account?.demo_world ? (
+        <DemoKnowledge accountId={account.id} />
+      ) : decided && (
+        <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
           {/* Four tabs don't fit a phone; let the strip scroll sideways
               rather than clip the last one. */}
           <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden">

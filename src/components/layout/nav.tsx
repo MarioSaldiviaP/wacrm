@@ -69,7 +69,7 @@ export const bottomNavItems: NavItem[] = [
 export const NAV_ROW =
   // Taller on mobile so fingers can hit the row reliably (≥44px).
   // On desktop the thirteen rows share the height there is.
-  "relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-0.5 text-sm font-medium outline-none lg:min-h-[clamp(2.25rem,(100dvh-18rem)/13,2.75rem)] rail:mx-auto rail:my-px rail:h-[clamp(2.25rem,(100dvh-13rem)/13,2.75rem)] rail:min-h-0 rail:w-11 rail:justify-center rail:rounded-lg rail:p-0";
+  "relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-0.5 text-sm outline-none data-[active=true]:font-medium lg:min-h-[clamp(2.25rem,(100dvh-18rem)/13,2.75rem)] rail:mx-auto rail:my-px rail:h-[clamp(2.25rem,(100dvh-13rem)/13,2.75rem)] rail:min-h-0 rail:w-11 rail:justify-center rail:rounded-lg rail:p-0";
 
 /** The heading of the group a row opens, when it opens one. */
 export function NavGroup({ item }: { item: NavItem }) {
@@ -194,6 +194,10 @@ export function SidebarFrame({
 
   return (
     <>
+      {/* The first thing the keyboard finds: past thirteen links, the page. */}
+      <a href="#page" className="fixed top-3 left-3 z-50 rounded-full bg-foreground px-4 py-2 text-sm text-background not-focus-visible:sr-only">
+        {t("skip")}
+      </a>
       {/* Backdrop — only exists on mobile and only when open. Clicking
           it closes the drawer. Hidden from lg+ since the sidebar is
           part of the main flex row there. */}
@@ -253,7 +257,7 @@ export function SidebarFrame({
           </button>
         </div>
 
-        <nav onScroll={rest} className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 pb-3 [scrollbar-width:none]">
+        <nav onScroll={rest} className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 [scrollbar-width:none]">
           <div className="rail:my-auto">
             {onSearch && (
               <button
@@ -262,7 +266,7 @@ export function SidebarFrame({
                 aria-keyshortcuts="Control+K"
                 data-nav-item
                 data-nav-search
-                className={cn(NAV_ROW, "my-3 w-full rounded-full text-[13px] font-normal lg:min-h-9")}
+                className={cn(NAV_ROW, "my-2 w-full rounded-full text-[13px] lg:min-h-9")}
               >
                 <Search aria-hidden data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
                 <span className="flex-1 text-left rail:sr-only">{tSearch("open")}</span>

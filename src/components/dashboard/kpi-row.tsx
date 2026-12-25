@@ -25,7 +25,7 @@ export function KpiRow({
 
   if (!data) {
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-12 gap-y-8 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (
           <KpiTileSkeleton key={i} />
         ))}
@@ -37,7 +37,7 @@ export function KpiRow({
   const comparisonLabel = t(`vsPrevious.${data.days}`)
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-x-12 gap-y-8 sm:grid-cols-3">
       <KpiTile
         href="/inbox"
         title={t('newConversations')}

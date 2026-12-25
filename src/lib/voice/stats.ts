@@ -14,9 +14,9 @@ export type CallFigures = Pick<DemoRecord, 'answered' | 'interest' | 'next_step'
 export const needsFollowUp = (c: Pick<CallFigures, 'next_step' | 'outcome'>) =>
   !!c.next_step && !c.outcome
 
-/** How far a call got: made, answered, interested, goes on by WhatsApp. */
-export const callReach = (c: Pick<CallFigures, 'answered' | 'interest' | 'accepts_whatsapp'>) =>
-  c.accepts_whatsapp ? 3 : c.interest === 'high' || c.interest === 'medium' ? 2 : c.answered ? 1 : 0
+/** How far a call got: made, answered, goes on by WhatsApp. How interested they sounded is not a step on the way. */
+export const callReach = (c: Pick<CallFigures, 'answered' | 'accepts_whatsapp'>) =>
+  c.accepts_whatsapp ? 2 : c.answered ? 1 : 0
 
 export function callStats(calls: CallFigures[]) {
   // A call still ringing is neither answered nor missed yet.

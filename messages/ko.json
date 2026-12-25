@@ -17,6 +17,7 @@
     "linkInvalid": "이 링크로는 로그인할 수 없습니다. 이메일 인증 중이었다면 이미 인증이 완료되었을 수 있으니 아래에서 로그인하세요. 비밀번호 재설정은 새 링크를 요청한 뒤 요청한 브라우저에서 열어 주세요."
   },
   "Sidebar": {
+    "skip": "본문으로 이동",
     "title": "WhatsApp용 CRM 템플릿",
     "primaryNav": "기본 메뉴",
     "dashboard": "대시보드",
@@ -30,7 +31,6 @@
     "aiAgents": "AI 에이전트",
     "settings": "설정",
     "beta": "베타",
-    "unreadConversations": "읽지 않은 대화 {count}건",
     "unreadNotifications": "읽지 않은 알림 {count}건",
     "roleOwner": "소유자",
     "roleAdmin": "관리자",
@@ -175,8 +175,8 @@
       "loadFailed": "대시보드를 불러오지 못했습니다.",
       "retry": "다시 시도",
       "header": {
-        "contextWaiting": "고객 {count}명이 답장을 기다리고 있으며, 가장 오래 기다린 고객은 {wait}째입니다.",
-        "contextClear": "지금 답장을 기다리는 고객이 없습니다.",
+        "failed": "실패한 메시지 {count}건",
+        "failedMeta": "최근 24시간 · 원인 보기",
         "contextSetup": "설정을 마치면 여기에서 WhatsApp 메시지를 받을 수 있습니다.",
         "rangeLabel": "기간",
         "range": {
@@ -191,8 +191,8 @@
         "newBroadcast": "새 브로드캐스트",
         "newAutomation": "새 자동화",
         "hero": {
-          "waiting": "{count, plural, =0 {기다리는 채팅이 없습니다.} other {채팅 <n>{word}</n>개가 기다리고 있습니다.}}",
-          "setup": "<n>준비</n>를 마쳐 봅시다.",
+          "waiting": "{count, plural, =0 {기다리는 채팅이 없습니다.} other {채팅 {word}개가 기다리고 있습니다.}}",
+          "setup": "준비를 마쳐 봅시다.",
           "words": "2|3|4|5|6|7|8|9|10|11|12"
         }
       },
@@ -208,17 +208,6 @@
         "unlimited": "일일 한도 없음",
         "disconnected": "WhatsApp 연결 안 됨",
         "unavailable": "번호 상태를 확인하지 못했습니다"
-      },
-      "attention": {
-        "waiting": "답장 대기",
-        "waitingMeta": "최장 {wait} · 목표 초과 {count}건",
-        "waitingNone": "모든 고객에게 답장함",
-        "unassigned": "미배정",
-        "onlineNow": "온라인 팀원 {count}명",
-        "closing": "곧 닫히는 응답 창",
-        "closingMeta": "2시간 안에 무료 답장 가능 시간이 끝남",
-        "failed": "실패한 메시지",
-        "failedMeta": "최근 24시간 · 원인 보기"
       },
       "failedDialog": {
         "title": "실패한 메시지",
@@ -278,17 +267,14 @@
         "emptyHint": "고객이 메시지를 보내면 여기에 표시됩니다."
       },
       "queue": {
-        "title": "답장 대기열",
-        "description": "오래 기다린 순",
-        "openInbox": "인박스 열기",
-        "empty": "모두 처리했습니다",
-        "emptyHint": "답장을 기다리는 고객이 없습니다.",
+        "title": "답장을 기다리는 고객",
         "unknownContact": "알 수 없는 연락처",
         "noPreview": "미리보기 없음",
         "windowLeft": "무료 답장까지 {time} 남음",
         "handedOff": "AI가 넘김",
         "assigned": "배정됨",
-        "unassigned": "미배정"
+        "unassigned": "미배정",
+        "rest": "{count}명 더 기다리는 중"
       },
       "pipeline": {
         "title": "파이프라인",
@@ -323,28 +309,16 @@
         }
       },
       "campaigns": {
-        "title": "캠페인 및 자동화",
-        "description": "이 기간",
-        "link": "브로드캐스트",
-        "sentAt": "{date} · 수신자 {count}명",
-        "delivered": "전달됨",
-        "read": "읽음",
-        "replied": "답장함",
-        "failed": "실패",
-        "noBroadcast": "아직 보낸 브로드캐스트가 없습니다.",
+        "title": "스스로 돌아가는 일",
         "automations": "자동화 · 실행 {count}회",
-        "noRuns": "실행 없음",
         "succeeded": "{percent} 성공",
         "flows": "플로우",
         "flowNamed": "플로우 “{name}”",
         "flowFailed": "실패한 실행 {count}회",
         "flowsOk": "실패한 실행 없음",
-        "aiReplies": "AI 답장 · {count}건",
         "aiMedian": "중앙값 {time}",
         "templates": "템플릿 · 승인 {count}개",
-        "templatesRejected": "거부 {count}개",
-        "templatesOk": "거부된 템플릿 없음",
-        "none": "—"
+        "templatesRejected": "거부 {count}개"
       },
       "setup": {
         "title": "시작하기",
@@ -400,8 +374,7 @@
         "totalPartial": "일부만 합산: {missing} 누락",
         "ai": "인공지능",
         "aiFoot": "추정치 · 응답 {calls}건"
-      },
-      "toDo": "처리할 일"
+      }
     }
   },
   "Inbox": {
@@ -453,7 +426,6 @@
       "noMessagesYet": "아직 메시지가 없습니다",
       "sendTemplateHint": "템플릿을 보내 대화를 시작하세요",
       "selectConversation": "대화를 선택하세요",
-      "selectConversationHint": "왼쪽에서 대화를 선택해 메시지를 시작하세요",
       "today": "오늘",
       "yesterday": "어제",
       "customer": "고객",
@@ -475,12 +447,11 @@
       "noCustomerMessages": "고객 메시지 없음"
     },
     "composer": {
-      "draftHint": "✨를 눌러 AI로 답장 초안을 작성하세요 — 보내기 전에 수정할 수 있습니다",
       "sessionExpiredHint": "24시간 세션이 만료되었습니다. 다시 연결하려면 템플릿을 사용하세요.",
       "templates": "템플릿",
       "readOnlyPlaceholder": "읽기 전용 — 뷰어는 열람만 가능하고 답장할 수 없습니다",
       "sessionExpiredPlaceholder": "세션 만료 - 템플릿을 사용하세요",
-      "typeMessagePlaceholder": "메시지를 입력하세요... (줄바꿈은 Shift+Enter)",
+      "typeMessagePlaceholder": "메시지를 입력하세요…",
       "readOnlyTitle": "읽기 전용 — 현재 역할로는 메시지를 보낼 수 없습니다",
       "recording": "녹음 중… {current} / {max}",
       "cancel": "취소",
@@ -498,7 +469,7 @@
       "recordingTooLong": "녹음이 너무 깁니다 (16MB 초과).",
       "recordingUnsupported": "이 브라우저에서는 음성 녹음을 지원하지 않습니다.",
       "microphoneDenied": "마이크 접근이 거부되었거나 사용할 수 없습니다.",
-      "draftWithAI": "AI로 답장 초안 작성",
+      "draftWithAI": "AI로 초안 작성 (보내기 전에 확인)",
       "addCaption": "캡션 추가…",
       "removeAttachment": "첨부 파일 제거",
       "moreActions": "더보기",
@@ -641,8 +612,8 @@
       }
     },
     "aiBanner": {
-      "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
-      "activeText": "AI 어시스턴트가 자동으로 응답 중입니다",
+      "pausedTitle": "이 채팅에서 AI 에이전트가 일시 중지됨",
+      "activeText": "AI 에이전트가 이 채팅에 답하고 있습니다",
       "takeOver": "직접 처리",
       "resume": "AI 재개",
       "tookOver": "이 대화를 직접 처리하기 시작했습니다.",
@@ -999,8 +970,6 @@
         "negotiation": "협상",
         "won": "성사"
       },
-      "moving": "{moving}건 진행 중. 멈춘 거래가 없습니다.",
-      "movingHeld": "{moving}건 진행 중, {stopped}건 멈춤. 가장 많이 멈춘 단계: <go>{stage}</go>.",
       "whyNot": "구매하지 않는 이유",
       "views": "보기",
       "live": "실시간",
@@ -1011,7 +980,9 @@
     "board": {
       "addDeal": "추가",
       "aside": "경로 밖",
-      "stopped": "{count}건 멈춤"
+      "stopped": "{count}건 멈춤",
+      "more": "{count}건 더 보기",
+      "less": "접기"
     },
     "card": {
       "noContact": "연락처 없음",
@@ -1091,8 +1062,6 @@
       "toastDeleted": "파이프라인이 삭제되었습니다"
     },
     "analytics": {
-      "totalDeals": "진행 중",
-      "totalDealsTooltip": "실패로 표시되지 않은, 이 파이프라인의 모든 딜 수입니다. 성사된 딜도 포함됩니다.",
       "pipelineValue": "전체 금액",
       "pipelineValueTooltip": "실패로 표시된 딜을 제외한, 이 파이프라인 내 모든 딜 금액의 합계입니다.",
       "avgDealSize": "평균",
@@ -1104,9 +1073,10 @@
       "lostThisMonth": "이번 달 실패",
       "lostThisMonthTooltip": "이번 달 1일 이후 실패로 표시된 딜입니다.",
       "idle": "멈춤",
-      "idleTooltip": "7일 넘게 이동하거나 수정하지 않은 진행 중인 거래입니다.",
+      "idleTooltip": "7일 넘게 메시지, 통화, 변경이 없는 진행 중인 거래입니다.",
       "funnel": "퍼널",
       "funnelHint": "각 단계에 도달한 딜 수입니다. 실패한 딜은 제외됩니다.",
+      "best": "{way}: 전체 인원의 {start}%, ‘{stage}’ 단계에 도달한 인원의 {end}%.",
       "funnelEmpty": "이 기간에 새 딜이 없습니다."
     },
     "people": {
@@ -1179,12 +1149,11 @@
         "error": "오류"
       },
       "stats": {
-        "totalRecipients": "전체 수신자",
+        "totalRecipients": "수신자",
         "sent": "전송됨",
         "delivered": "전달됨",
         "read": "읽음",
-        "replied": "응답함",
-        "failed": "실패"
+        "replied": "응답함"
       },
       "toastFailedDelete": "삭제하지 못했습니다: {error}",
       "toastDeleted": "브로드캐스트가 삭제되었습니다",
@@ -1392,7 +1361,6 @@
       "cancel": "취소",
       "deleteTitle": "자동화 삭제",
       "deleteDesc": "{name}과(와) 실행 기록이 영구적으로 삭제됩니다. 되돌릴 수 없습니다.",
-      "activeIndicator": "활성",
       "openMenu": "메뉴 열기",
       "toasts": {
         "activated": "자동화가 활성화되었습니다",
@@ -1921,25 +1889,7 @@
   },
   "Settings": {
     "pageTitle": "설정",
-    "pageDesc": "계정과 워크스페이스에 관한 모든 것을 한곳에서 관리하세요. 관리할 섹션을 선택하세요.",
     "sectionsNav": "설정 섹션",
-    "overview": {
-      "notSetup": "아직 설정되지 않음",
-      "connected": "연결됨",
-      "needsReconnecting": "재연결 필요",
-      "viewTeamMembers": "팀원 보기",
-      "membersCount": "멤버 {count}명",
-      "pendingInvites": "대기 중인 초대 {count}건",
-      "manageTemplates": "메시지 템플릿 관리",
-      "templatesCount": "템플릿 {count}개",
-      "pendingReview": "검토 대기 {count}건",
-      "tagsAndFields": "태그 및 커스텀 필드",
-      "tagsCount": "태그 {count}개",
-      "fieldsCount": "커스텀 필드 {count}개",
-      "appearance": "{mode} 모드 · {theme} 색상",
-      "yourAccount": "내 계정",
-      "loading": "불러오는 중…"
-    },
     "members": {
       "title": "팀원",
       "description": "이 계정에 접근 권한이 있는 사람들입니다. 역할에 따라 각 팀원이 할 수 있는 작업이 결정됩니다.",
@@ -3813,14 +3763,10 @@
     "sample": "샘플 데이터",
     "openAll": "통화 보기",
     "title": "통화",
-    "total": "통화",
     "answered": "응답",
     "answeredFoot": "{total}건 중 {count}건",
-    "interested": "관심 있음",
-    "minutes": "통화 시간(분)",
+    "minutes": "통화 {count}분",
     "minutesFoot": "비용: US${amount}",
-    "next": "후속 조치",
-    "nextFoot": "합의는 있으나 결과 미기록",
     "search": "이름 또는 회사 검색",
     "empty": "이 필터에 해당하는 통화가 없습니다.",
     "none": "아직 통화가 없습니다. 첫 통화를 준비하세요.",
@@ -3847,12 +3793,8 @@
     "title": "작동 중인 시스템",
     "pause": "움직임 일시정지",
     "play": "움직임 재개",
-    "steps": {
-      "wrote": "메시지 보냄",
-      "answered": "응답함",
-      "talking": "대화 중"
-    },
-    "leak": "{total}명 중 {lost}명이 ‘{step}’ 단계에서 멈췄습니다. 가장 큰 기회입니다.",
+    "talking": "대화 중",
+    "leak": "{total}명 중 {lost}명이 ‘{step}’ 단계를 넘지 못합니다. 가장 큰 기회입니다.",
     "moves": "응답 {answered} · 후속 {followUp} · 통화 {call}",
     "quiet": "이 기간에 메시지를 보낸 고객이 없습니다.",
     "events": {
@@ -3862,7 +3804,7 @@
       "call": "님과 통화함",
       "deal": "님의 거래가 진행됨"
     },
-    "parts": "{total}개 중 {ready}개 설정됨. 항목을 열어 조정하세요.",
+    "parts": "전체 {total}개 중 {ready}개 설정됨",
     "toSet": "설정 필요",
     "setBy": "{name} 님이 {when} 조정",
     "running": "작동 중",
@@ -3880,8 +3822,12 @@
       "teamAlert": "팀 알림"
     },
     "reached": "{count}명 도달 · {percent}%",
-    "all": "전체 {count}명",
-    "report": "보고서 보기"
+    "report": "보고서 보기",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "answers": "{count, plural, =0 {켜짐} other {응답 #건}}",
+    "wrote": "메시지 보냄",
+    "latest": "최근 활동"
   },
   "Control": {
     "title": "제어",
@@ -4351,7 +4297,6 @@
     "withErp": "ERP 데이터 표시",
     "live": "{erp}에 주문이 들어오는 모습 보기",
     "back": "내 계정으로 돌아가기",
-    "exit": "나가기",
     "failed": "전환하지 못했습니다. 다시 시도하세요.",
     "industries": {
       "alimentos": "식품 유통",
@@ -4386,13 +4331,13 @@
     }
   },
   "Stream": {
-    "moving": "진행 중",
-    "still": "7일간 움직임 없음",
+    "now": "<on>{moving}건 진행 중</on>{stopped, plural, =0 {} other {<off>#건 멈춤</off>}}",
+    "held": "{stopped, plural, =1 {, 단계: <go>{stage}</go>} other {, 가장 많이 멈춘 단계: <go>{stage}</go>}}",
     "each": "선 하나가 {count}명",
     "reached": "{percent}% 도달"
   },
   "Origins": {
-    "title": "유입 경로",
+    "title": "유입",
     "share": "{total}명 중 {count}명 · {percent}%",
     "inbound": "인바운드",
     "outbound": "아웃바운드",
@@ -4413,7 +4358,6 @@
     "automation": "자동",
     "star": "{medium} 강조하기",
     "unstar": "{medium} 강조 해제",
-    "journeys": "시스템별 판매까지의 흐름",
     "hello": "{medium, select, web {안녕하세요, 웹사이트에서 보고 연락드려요} email {안녕하세요, 이메일을 받고 연락드려요} other {안녕하세요, {name}에서 보고 연락드려요}}",
     "cameFrom": "유입 경로",
     "auto": "기록에 따라 자동",

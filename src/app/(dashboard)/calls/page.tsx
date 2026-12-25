@@ -22,7 +22,6 @@ import { Skeleton } from '@/components/dashboard/skeleton';
 import { Avatar, AvatarBadge, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
@@ -147,6 +146,10 @@ function Calls() {
         )}
       </div>
 
+      {calls.length === 0 ? (
+        <EmptyState icon={Phone} title={t('none')} className="min-h-[50dvh]" />
+      ) : (
+        <>
       <CallProcess
         calls={calls.map((c) => ({ ...c, name: nameOf(c) || t('unknown') }))}
         onPick={(id) => {
@@ -156,8 +159,8 @@ function Calls() {
         }}
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <Card className="gap-3 p-3">
+      <div className="grid items-start gap-6 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="flex min-w-0 flex-col gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -178,7 +181,7 @@ function Calls() {
             </TabsList>
           </Tabs>
           {shown.length === 0 && (
-            <EmptyState icon={Phone} title={t(calls.length ? 'empty' : 'none')} />
+            <EmptyState icon={Phone} title={t('empty')} />
           )}
           <ul className="space-y-1">
             {shown.map((c, i) => (
@@ -237,7 +240,7 @@ function Calls() {
               </li>
             ))}
           </ul>
-        </Card>
+        </div>
 
         {current ? (
           <div className="rise lg:sticky lg:top-0" key={current.id}>
@@ -271,9 +274,11 @@ function Calls() {
             />
           </div>
         ) : (
-          calls.length > 0 && <EmptyState icon={Phone} title={t('pick')} />
+          <EmptyState icon={Phone} title={t('pick')} />
         )}
       </div>
+        </>
+      )}
 
       {launching && (
         <CallLauncher

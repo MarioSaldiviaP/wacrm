@@ -17,6 +17,7 @@
     "linkInvalid": "That link couldn’t be used to sign you in. If you were confirming your email, it may already be verified — just sign in below. For a password reset, request a new link and open it in the same browser you requested it from."
   },
   "Sidebar": {
+    "skip": "Skip to content",
     "title": "CRM Template for WhatsApp",
     "primaryNav": "Primary",
     "dashboard": "Dashboard",
@@ -30,7 +31,6 @@
     "aiAgents": "AI Agents",
     "settings": "Settings",
     "beta": "Beta",
-    "unreadConversations": "{count} unread {count, plural, =1 {conversation} other {conversations}}",
     "unreadNotifications": "{count} unread {count, plural, =1 {notification} other {notifications}}",
     "roleOwner": "Owner",
     "roleAdmin": "Admin",
@@ -175,8 +175,8 @@
       "loadFailed": "Couldn't load the dashboard.",
       "retry": "Try again",
       "header": {
-        "contextWaiting": "{count, plural, =1 {1 customer is waiting for a reply,} other {# customers are waiting for a reply,}} the oldest for {wait}.",
-        "contextClear": "Nobody is waiting for a reply right now.",
+        "failed": "{count, plural, =1 {1 failed message} other {# failed messages}}",
+        "failedMeta": "Last 24 hours · see why",
         "contextSetup": "Finish setup to start receiving WhatsApp messages here.",
         "rangeLabel": "Date range",
         "range": {
@@ -191,8 +191,8 @@
         "newBroadcast": "New broadcast",
         "newAutomation": "New automation",
         "hero": {
-          "waiting": "{count, plural, =0 {Nothing is waiting.} =1 {<n>One</n> chat is waiting.} other {<n>{word}</n> chats are waiting.}}",
-          "setup": "Let’s get <n>everything ready</n>.",
+          "waiting": "{count, plural, =0 {Nothing is waiting.} =1 {One chat is waiting.} other {{word} chats are waiting.}}",
+          "setup": "Let’s get everything ready.",
           "words": "Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve"
         }
       },
@@ -208,17 +208,6 @@
         "unlimited": "No daily limit",
         "disconnected": "WhatsApp not connected",
         "unavailable": "Couldn't check your number"
-      },
-      "attention": {
-        "waiting": "Waiting for a reply",
-        "waitingMeta": "Oldest {wait} · {count} over target",
-        "waitingNone": "Everyone has a reply",
-        "unassigned": "Unassigned",
-        "onlineNow": "{count, plural, =0 {No teammates online} =1 {1 teammate online} other {# teammates online}}",
-        "closing": "Reply windows closing",
-        "closingMeta": "Free replies end within 2 hours",
-        "failed": "Failed messages",
-        "failedMeta": "Last 24 hours · see why"
       },
       "failedDialog": {
         "title": "Failed messages",
@@ -278,17 +267,14 @@
         "emptyHint": "Messages show up here as customers write to you."
       },
       "queue": {
-        "title": "Reply queue",
-        "description": "Longest wait first",
-        "openInbox": "Open inbox",
-        "empty": "You're all caught up",
-        "emptyHint": "No customer is waiting for a reply.",
+        "title": "Waiting for you",
         "unknownContact": "Unknown contact",
         "noPreview": "No preview",
         "windowLeft": "{time} left to reply for free",
         "handedOff": "Handed over by AI",
         "assigned": "Assigned",
-        "unassigned": "Unassigned"
+        "unassigned": "Unassigned",
+        "rest": "{count, plural, =1 {1 more waiting} other {# more waiting}}"
       },
       "pipeline": {
         "title": "Pipeline",
@@ -323,28 +309,16 @@
         }
       },
       "campaigns": {
-        "title": "Campaigns and automations",
-        "description": "In this period",
-        "link": "Broadcasts",
-        "sentAt": "{date} · {count, plural, =1 {1 recipient} other {# recipients}}",
-        "delivered": "Delivered",
-        "read": "Read",
-        "replied": "Replied",
-        "failed": "Failed",
-        "noBroadcast": "No broadcasts sent yet.",
+        "title": "What runs by itself",
         "automations": "{count, plural, =1 {Automations · 1 run} other {Automations · # runs}}",
-        "noRuns": "No runs",
         "succeeded": "{percent} succeeded",
         "flows": "Flows",
         "flowNamed": "Flow “{name}”",
         "flowFailed": "{count, plural, =1 {1 failed run} other {# failed runs}}",
         "flowsOk": "No failed runs",
-        "aiReplies": "{count, plural, =1 {AI replies · 1} other {AI replies · #}}",
         "aiMedian": "Median {time}",
         "templates": "{count, plural, =1 {Templates · 1 approved} other {Templates · # approved}}",
-        "templatesRejected": "{count, plural, =1 {1 rejected} other {# rejected}}",
-        "templatesOk": "None rejected",
-        "none": "—"
+        "templatesRejected": "{count, plural, =1 {1 rejected} other {# rejected}}"
       },
       "setup": {
         "title": "Get set up",
@@ -400,8 +374,7 @@
         "totalPartial": "Partial: missing {missing}",
         "ai": "Artificial intelligence",
         "aiFoot": "Estimate · {calls} replies"
-      },
-      "toDo": "Needs attention"
+      }
     }
   },
   "Inbox": {
@@ -453,7 +426,6 @@
       "noMessagesYet": "No messages yet",
       "sendTemplateHint": "Send a template to start the conversation",
       "selectConversation": "Select a conversation",
-      "selectConversationHint": "Choose a conversation from the left to start messaging",
       "today": "Today",
       "yesterday": "Yesterday",
       "customer": "Customer",
@@ -475,12 +447,11 @@
       "noCustomerMessages": "No customer messages"
     },
     "composer": {
-      "draftHint": "Tap the ✨ to draft a reply with AI — you can edit it before sending",
       "sessionExpiredHint": "24-hour session expired. Use a template to re-engage.",
       "templates": "Templates",
       "readOnlyPlaceholder": "Read-only — viewers can browse but not reply",
       "sessionExpiredPlaceholder": "Session expired - use a template",
-      "typeMessagePlaceholder": "Type a message... (Shift+Enter for new line)",
+      "typeMessagePlaceholder": "Type a message…",
       "readOnlyTitle": "Read-only — your role can't send messages",
       "recording": "Recording… {current} / {max}",
       "cancel": "Cancel",
@@ -498,7 +469,7 @@
       "recordingTooLong": "Recording is too long (over 16 MB).",
       "recordingUnsupported": "Voice recording isn't supported in this browser.",
       "microphoneDenied": "Microphone access denied or unavailable.",
-      "draftWithAI": "Draft a reply with AI",
+      "draftWithAI": "Draft with AI; you check it before it goes out",
       "addCaption": "Add a caption…",
       "removeAttachment": "Remove attachment",
       "moreActions": "More",
@@ -641,8 +612,8 @@
       }
     },
     "aiBanner": {
-      "pausedTitle": "AI assistant is paused here",
-      "activeText": "AI assistant is replying automatically",
+      "pausedTitle": "The AI agent is paused here",
+      "activeText": "The AI agent answers this chat",
       "takeOver": "Take over",
       "resume": "Resume AI",
       "tookOver": "You’ve taken over this chat.",
@@ -999,8 +970,6 @@
         "negotiation": "Negotiation",
         "won": "Won"
       },
-      "moving": "{moving, plural, =0 {None moving} =1 {1 moving} other {# moving}}. Nothing has stopped.",
-      "movingHeld": "{moving, plural, =0 {None moving} =1 {1 moving} other {# moving}} and {stopped} stopped. Where most of them stop: <go>{stage}</go>.",
       "whyNot": "Why they don't buy",
       "views": "View",
       "live": "Live",
@@ -1011,7 +980,9 @@
     "board": {
       "addDeal": "Add",
       "aside": "Off the path",
-      "stopped": "{count} stopped"
+      "stopped": "{count} stopped",
+      "more": "and {count} more",
+      "less": "Show less"
     },
     "card": {
       "noContact": "No contact",
@@ -1091,8 +1062,6 @@
       "toastDeleted": "Pipeline deleted"
     },
     "analytics": {
-      "totalDeals": "In progress",
-      "totalDealsTooltip": "Count of every deal in this pipeline that isn't marked as Lost. Won deals are still included.",
       "pipelineValue": "At stake",
       "pipelineValueTooltip": "Sum of the dollar values of all deals in this pipeline, excluding deals marked as Lost.",
       "avgDealSize": "Average",
@@ -1104,9 +1073,10 @@
       "lostThisMonth": "Lost this month",
       "lostThisMonthTooltip": "Deals marked as Lost since the first day of the current month.",
       "idle": "Stopped",
-      "idleTooltip": "Open deals nobody has moved or edited in over 7 days.",
+      "idleTooltip": "Open deals with no message, call or change in over 7 days.",
       "funnel": "Funnel",
       "funnelHint": "How many deals reached each stage. Lost deals are left out.",
+      "best": "{way} brings {start}% of the people and {end}% of those who reach “{stage}”.",
       "funnelEmpty": "No new deals in this period."
     },
     "people": {
@@ -1179,12 +1149,11 @@
         "error": "Error"
       },
       "stats": {
-        "totalRecipients": "Total Recipients",
+        "totalRecipients": "Recipients",
         "sent": "Sent",
         "delivered": "Delivered",
         "read": "Read",
-        "replied": "Replied",
-        "failed": "Failed"
+        "replied": "Replied"
       },
       "toastFailedDelete": "Failed to delete: {error}",
       "toastDeleted": "Broadcast deleted",
@@ -1392,7 +1361,6 @@
       "cancel": "Cancel",
       "deleteTitle": "Delete automation",
       "deleteDesc": "This permanently removes {name} and its execution history. This cannot be undone.",
-      "activeIndicator": "active",
       "openMenu": "Open menu",
       "toasts": {
         "activated": "Automation activated",
@@ -1921,25 +1889,7 @@
   },
   "Settings": {
     "pageTitle": "Settings",
-    "pageDesc": "Everything in one place — your account and your workspace. Pick a section to manage it.",
     "sectionsNav": "Settings sections",
-    "overview": {
-      "notSetup": "Not set up yet",
-      "connected": "Connected",
-      "needsReconnecting": "Needs reconnecting",
-      "viewTeamMembers": "View team members",
-      "membersCount": "{count} {count, plural, =1 {member} other {members}}",
-      "pendingInvites": "{count} pending {count, plural, =1 {invite} other {invites}}",
-      "manageTemplates": "Manage message templates",
-      "templatesCount": "{count} {count, plural, =1 {template} other {templates}}",
-      "pendingReview": "{count} pending review",
-      "tagsAndFields": "Tags and custom fields",
-      "tagsCount": "{count} {count, plural, =1 {tag} other {tags}}",
-      "fieldsCount": "{count} custom {count, plural, =1 {field} other {fields}}",
-      "appearance": "{mode} mode · {theme} accent",
-      "yourAccount": "Your account",
-      "loading": "Loading…"
-    },
     "members": {
       "title": "Team members",
       "description": "People with access to this account. Roles control what each teammate can do.",
@@ -3813,14 +3763,10 @@
     "sample": "Sample data",
     "openAll": "See calls",
     "title": "Calls",
-    "total": "Calls",
     "answered": "Answered",
     "answeredFoot": "{count} of {total}",
-    "interested": "Interested",
-    "minutes": "Minutes talked",
+    "minutes": "{count, plural, =1 {1 minute talked} other {# minutes talked}}",
     "minutesFoot": "Cost: US${amount}",
-    "next": "To follow up",
-    "nextFoot": "Something agreed, no outcome recorded",
     "search": "Search by name or company",
     "empty": "No calls match this filter.",
     "none": "No calls yet. Prepare the first one.",
@@ -3847,12 +3793,8 @@
     "title": "The system at work",
     "pause": "Pause the motion",
     "play": "Resume the motion",
-    "steps": {
-      "wrote": "Wrote",
-      "answered": "Answered",
-      "talking": "In conversation"
-    },
-    "leak": "{lost} of {total} stop at “{step}”. That is your biggest opportunity.",
+    "talking": "Talking",
+    "leak": "{lost} of {total} never get past “{step}”. That is your biggest opportunity.",
     "moves": "{answered} replies · {followUp} follow-ups · {call} calls",
     "quiet": "Nobody has written in this period.",
     "events": {
@@ -3862,7 +3804,7 @@
       "call": "had a call",
       "deal": "moved in the pipeline"
     },
-    "parts": "{ready} of {total} parts set up. Open any of them to adjust it.",
+    "parts": "{ready} of {total} parts set up",
     "toSet": "Needs setup",
     "setBy": "Adjusted by {name} {when}",
     "running": "Running",
@@ -3880,8 +3822,12 @@
       "teamAlert": "Team alerts"
     },
     "reached": "{count} got here · {percent}%",
-    "all": "{count} in total",
-    "report": "See report"
+    "report": "See report",
+    "on": "On",
+    "off": "Off",
+    "answers": "{count, plural, =0 {On} =1 {1 reply} other {# replies}}",
+    "wrote": "Wrote",
+    "latest": "Latest"
   },
   "Control": {
     "title": "Control",
@@ -4351,7 +4297,6 @@
     "withErp": "Show ERP data",
     "live": "Watch an order get into {erp}",
     "back": "Back to my account",
-    "exit": "Exit",
     "failed": "Couldn't switch. Try again.",
     "industries": {
       "alimentos": "Food distributor",
@@ -4386,13 +4331,13 @@
     }
   },
   "Stream": {
-    "moving": "Moving",
-    "still": "7 days without movement",
+    "now": "<on>{moving, plural, =0 {None moving} =1 {1 moving} other {# moving}}</on>{stopped, plural, =0 {} other {<off># stopped</off>}}",
+    "held": "{stopped, plural, =1 {, in <go>{stage}</go>} other {, most of them in <go>{stage}</go>}}",
     "each": "Each line, {count} people",
     "reached": "{percent}% got here"
   },
   "Origins": {
-    "title": "They come from",
+    "title": "Came in",
     "share": "{count} of {total} · {percent}%",
     "inbound": "Inbound",
     "outbound": "Outbound",
@@ -4413,7 +4358,6 @@
     "automation": "Automatic",
     "star": "Feature {medium}",
     "unstar": "Stop featuring {medium}",
-    "journeys": "Each system up to the sale",
     "hello": "{medium, select, web {Hi, I found you on your website} email {Hi, I got your email} other {Hi, I saw you on {name}}}",
     "cameFrom": "Came from",
     "auto": "From what is on record",

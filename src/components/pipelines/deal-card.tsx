@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowRight, Check, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
-import { initialsOf } from "@/components/dashboard/initials";
+import { initialsOf, shortName } from "@/components/dashboard/initials";
 import { CameFrom } from "@/components/stream/origins";
 import { nextMove, type ClientFile } from "@/lib/clients/file";
 import { formatCurrency, formatCurrencyShort } from "@/lib/currency";
 import type { Origin } from "@/lib/engine/origin";
+import { lastTouch } from "@/lib/pipeline-path";
 import { cn, shortAge } from "@/lib/utils";
 import type { Deal } from "@/types";
 
@@ -18,41 +19,72 @@ export function titleOf(deal: Deal) {
 }
 
 /**
- * Somebody on their way: who, what for, what comes next and since when.
- * The mark is the end of their line in the current above: full if they
- * move, hollow if nobody touched them in a week.
+ * What matters most of somebody on their way (what they said, or the next
+ * move), and what they are worth, where they came from and since when.
+ * `brief`: the first and the last of those, in one line.
+ */
+export function DealFacts({ deal, file, origin, now, brief = false }: { deal: Deal; file?: ClientFile; /** What brought them in. */ origin?: Origin; now: number; brief?: boolean }) {
+  const t = useTranslations("Pipelines.card");
+  const format = useFormatter();
+  const next = deal.status === "open" && file ? nextMove(file, now) : null;
+  const quoted = next?.kind === "waiting" || next?.kind === "said";
+  const touched = new Date(lastTouch(deal));
+  const reason = deal.status !== "won" && deal.lost_reason ? `${t(deal.status === "lost" ? "why" : "holdsBack")} ${deal.lost_reason}` : null;
+  const line = (next && (quoted ? `«${next.text}»` : next.text)) || reason || (deal.contact?.name || deal.contact?.phone ? titleOf(deal) : "");
+  const since = <span className="ml-auto shrink-0 tabular-nums" title={format.relativeTime(touched, new Date(now))}>{shortAge(touched, now)}</span>;
+  if (brief) {
+    return (
+      <span className="flex items-baseline gap-2">
+        <span title={line} className="truncate">{line}</span>
+        {since}
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className="line-clamp-3">{line}</span>
+      <span className="mt-1 flex items-center gap-2.5 text-foreground/85">
+        {Number(deal.value) > 0 && <span className="shrink-0 tabular-nums" title={formatCurrency(deal.value, deal.currency)}>{formatCurrencyShort(deal.value, deal.currency)}</span>}
+        {origin && <CameFrom origin={origin} />}
+        {since}
+      </span>
+    </>
+  );
+}
+
+/**
+ * Somebody on their way: only who. The rest shows where their line ends,
+ * for whoever points at them; `full` says it here, for a list that is read
+ * away from the lines. The mark is the end of that line: full if they
+ * move, hollow if nobody touched them in a week; ticked if they bought,
+ * crossed if they said no.
  */
 export function DealCard({
   deal,
   file,
-  origin,
   now,
   stopped,
   dim = false,
   lit = false,
+  full = false,
   onEdit,
   isOverlay,
 }: {
   deal: Deal;
   file?: ClientFile;
-  /** What brought them in. */
-  origin?: Origin;
   now: number;
   stopped: boolean;
   dim?: boolean;
   lit?: boolean;
+  full?: boolean;
   onEdit: (deal: Deal) => void;
   isOverlay?: boolean;
 }) {
   const t = useTranslations("Pipelines.card");
-  const format = useFormatter();
-  const person = deal.contact?.name || deal.contact?.phone;
-  const title = titleOf(deal);
-  const next = deal.status === "open" && file ? nextMove(file, now) : null;
-  const quoted = next?.kind === "waiting" || next?.kind === "said";
+  const person = deal.contact?.name || deal.contact?.phone || titleOf(deal);
   const helper = deal.assignee?.full_name;
   const lost = deal.status === "lost";
-  const touched = new Date(deal.updated_at ?? deal.created_at);
+  const Mark = lost ? X : deal.status === "won" ? Check : null;
 
   return (
     <button
@@ -65,56 +97,35 @@ export function DealCard({
         onEdit(deal);
       }}
       className={cn(
-        "block w-full cursor-pointer rounded-[13px] px-2.5 py-2.5 text-left transition-[background-color,opacity,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        isOverlay ? "bg-card-2 shadow-xl ring-1 ring-primary" : "bg-card-2/60 hover:bg-muted",
-        lit && "bg-muted ring-1 ring-primary",
+        "block w-full cursor-pointer rounded-xl py-2 pr-1 pl-3 text-left text-sm transition-[background-color,opacity] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @max-[8.5rem]:text-[13px]",
+        isOverlay ? "bg-popover shadow-xl ring-1 ring-(--rim-2)" : "hover:bg-(--fill-2)",
+        lit && "bg-(--fill-2)",
         dim && "opacity-35",
         lost && !dim && "opacity-60",
       )}
     >
-      <span className="flex items-start gap-2">
-        <span
-          aria-hidden
-          className={cn("mt-1.5 size-2 shrink-0 rounded-full", lost ? "bg-border" : stopped ? "ring-[1.5px] ring-muted-foreground ring-inset" : "bg-primary")}
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm leading-snug font-medium">{person || title}</span>
-          {person && <span className="line-clamp-2 text-xs text-muted-foreground">{title}</span>}
+      <span className="flex items-center gap-2">
+        {Mark ? (
+          <span title={t(lost ? "lost" : "won")} className={cn("-mx-0.75 shrink-0", lost ? "text-(--ink-2)" : "text-primary")}>
+            <Mark aria-hidden className="size-3.5" strokeWidth={2.5} />
+            <span className="sr-only">{t(lost ? "lost" : "won")}</span>
+          </span>
+        ) : (
+          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", stopped ? "ring-[1.5px] ring-muted-foreground ring-inset" : "bg-primary")} />
+        )}
+        <span className="min-w-0 flex-1 truncate" title={person}>
+          <span className="@max-[8.5rem]:hidden">{person}</span>
+          <span className="hidden @max-[8.5rem]:inline">{shortName(person)}</span>
         </span>
         {helper && (
-          <span title={helper} className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground">
+          <span title={helper} className="flex size-5 shrink-0 items-center justify-center rounded-full bg-(--fill-2) text-[10px] text-(--ink-2) @max-[8.5rem]:hidden">
             {initialsOf(helper)}
           </span>
         )}
       </span>
-      {next && (
-        <span className="mt-1.5 flex items-start gap-1.5 pl-4 text-xs text-foreground/85">
-          {!quoted && <ArrowRight aria-hidden className="mt-0.5 size-3 shrink-0 text-primary" />}
-          <span className="line-clamp-2">{quoted ? `«${next.text}»` : next.text}</span>
-        </span>
-      )}
-      {deal.lost_reason && deal.status !== "won" && (
-        <span className="mt-1.5 block truncate pl-4 text-xs text-muted-foreground">
-          {t(lost ? "why" : "holdsBack")} <span className="font-medium text-foreground/85">{deal.lost_reason}</span>
-        </span>
-      )}
-      <span className="mt-1.5 flex items-center justify-between gap-2 pl-4 text-xs text-muted-foreground tabular-nums">
-        <span className="truncate font-medium text-foreground/85" title={Number(deal.value) > 0 ? formatCurrency(deal.value, deal.currency) : undefined}>
-          {Number(deal.value) > 0 && formatCurrencyShort(deal.value, deal.currency)}
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          {origin && <CameFrom origin={origin} bare />}
-          {deal.status === "open" ? (
-            <span title={format.relativeTime(touched, new Date(now))}>
-              {shortAge(touched, now)}
-            </span>
-          ) : (
-            <span title={`${t(lost ? "lost" : "won")} · ${format.relativeTime(touched, new Date(now))}`}>
-              {lost ? <X aria-hidden className="size-3.5" /> : <Check aria-hidden className="size-3.5 text-primary" />}
-              <span className="sr-only">{t(lost ? "lost" : "won")}</span>
-            </span>
-          )}
-        </span>
+      {/* A finger can't point: there it is always said. */}
+      <span className={cn("mt-0.5 ml-4 text-xs text-(--ink-2)", full ? "block" : "hidden pointer-coarse:block")}>
+        <DealFacts brief deal={deal} file={file} now={now} />
       </span>
     </button>
   );

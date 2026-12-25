@@ -18,8 +18,8 @@ export function StateChip({ file, now }: { file: ClientFile; now: number }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-        state !== 'quiet' ? 'bg-status-warning/14 text-status-warning' : 'bg-muted text-muted-foreground',
+        'inline-flex shrink-0 items-center gap-1 text-xs',
+        state === 'waiting' ? 'rounded-full bg-status-warning/14 px-2 py-0.5 font-medium text-status-warning' : state === 'lapsed' ? 'text-status-warning' : 'text-muted-foreground',
       )}
     >
       <Icon className="size-3" aria-hidden />
@@ -34,6 +34,7 @@ export function ClientCard({
   now,
   index,
   open,
+  needy = false,
   onOpen,
   side,
 }: {
@@ -42,6 +43,8 @@ export function ClientCard({
   index: number
   /** Its file is on screen: the card lends it its name to travel. */
   open: boolean
+  /** This list says they need something, besides what their file says. */
+  needy?: boolean
   onOpen: () => void
   /** The figure or stage that matters in this list. */
   side: ReactNode
@@ -50,28 +53,34 @@ export function ClientCard({
   const format = useFormatter()
   const next = latestCall(file)?.next_step
   const at = lastContact(file)
+  // Full ink for whoever needs something; the rest are there to be found.
+  const state = clientState(file, now)
+  const asks = needy || state === 'waiting' || state === 'lapsed'
   return (
     <button
       type="button"
       onClick={onOpen}
       style={{ viewTransitionName: open ? 'none' : `client-${file.id}`, animationDelay: `${Math.min(index, 12) * 35}ms` }}
-      className="client-morph rise group flex h-full w-full flex-col gap-3 rounded-xl bg-card p-4 text-left ring-1 ring-foreground/10 transition-[translate,box-shadow,background-color] duration-200 hover:-translate-y-1 hover:bg-card-2 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:translate-y-0"
+      className={cn(
+        'client-morph rise group flex h-full w-full flex-col gap-3 rounded-xl p-4 text-left ring-1 transition-[translate,box-shadow,background-color] duration-200 hover:-translate-y-1 hover:bg-card-2 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:translate-y-0',
+        asks ? 'bg-card ring-foreground/10' : 'text-(--ink-2) ring-foreground/6',
+      )}
     >
       <span className="flex w-full items-center gap-3">
         <Avatar>
           <AvatarFallback>{initialsOf(file.name)}</AvatarFallback>
         </Avatar>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-foreground">{file.name || file.phone}</span>
+          <span className={cn('block truncate', asks && 'font-medium text-foreground')}>{file.name || file.phone}</span>
           <span className="block truncate text-xs text-muted-foreground">{file.company || file.phone}</span>
         </span>
         <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-[translate,color] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" aria-hidden />
       </span>
       <span className="line-clamp-2 min-h-10 text-sm text-muted-foreground">
-        {next ? <><b className="font-medium text-foreground">{t('next')}:</b> {next}</> : latestChat(file)?.last_message_text || t('noMessages')}
+        {next ? <><b className={cn('font-medium', asks && 'text-foreground')}>{t('next')}:</b> {next}</> : latestChat(file)?.last_message_text || t('noMessages')}
       </span>
       <span className="mt-auto flex w-full flex-wrap items-center justify-between gap-2">
-        {side}
+        <span className={cn('min-w-0', asks && 'font-semibold text-foreground')}>{side}</span>
         <StateChip file={file} now={now} />
         {at > 0 && <span className="text-xs text-muted-foreground tabular-nums">{format.relativeTime(new Date(at), new Date(now))}</span>}
       </span>

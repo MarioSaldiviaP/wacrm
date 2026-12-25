@@ -51,23 +51,18 @@ export function BrandWordmark({ className }: { className?: string }) {
 }
 
 /**
- * Mark + name + byline. Heads the sign-in, sign-up and password
- * screens. Stacked for WSP Commerce; in one line for Bossmaker, whose
- * brand rules never stack the isotype over the name.
+ * Heads the sign-in, sign-up and password screens. Bossmaker WSP is its
+ * mark and its name in one line, never stacked, and nothing else; a
+ * client's brand stacks them over whose product it is.
  */
 export function BrandLockup({ className }: { className?: string }) {
   const { brand } = useBrand();
 
   if (brand.lockup === 'inline') {
     return (
-      <div className={cn('flex flex-col items-center gap-2', className)}>
-        <div className="flex items-center gap-3">
-          <BrandMark size={30} tone="icon" />
-          <BrandWordmark className="text-[22px] font-medium tracking-[-0.01em] text-foreground" />
-        </div>
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-          {brand.byline}
-        </p>
+      <div className={cn('flex items-center justify-center gap-3', className)}>
+        <BrandMark size={30} tone="icon" />
+        <BrandWordmark className="text-[22px] font-medium tracking-[-0.01em] text-foreground" />
       </div>
     );
   }

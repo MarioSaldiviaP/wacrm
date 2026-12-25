@@ -6,20 +6,26 @@ import { useTranslations } from 'next-intl'
 
 import { ClientGrid } from '@/components/clients/client-grid'
 import { Skeleton } from '@/components/dashboard/skeleton'
+import { LineEnd } from '@/components/stream/stream-legend'
 import { Button } from '@/components/ui/button'
 import { loadFiles, loadStages, type ClientFile, type Stage } from '@/lib/clients/file'
 import { createClient } from '@/lib/supabase/client'
-import { cn } from '@/lib/utils'
 
-/** Who is behind one stage of the pipeline's funnel. Those still in it come first. */
+/** Who is behind one stage of the pipeline's funnel: those stopped in it come first, then the ones still there. */
 export function StagePeople({
   stage,
+  settled = false,
+  stopped,
   stageOf,
   onBoard,
   onClose,
   onChanged,
 }: {
   stage: { id: string; name: string; people: string[] }
+  /** It was there from the start: the page doesn't go to it. */
+  settled?: boolean
+  /** The contacts nobody takes forward from this stage. */
+  stopped: ReadonlySet<string>
   /** Which stage a contact's deal sits in now. */
   stageOf: Map<string, { id: string; name: string }>
   onBoard: () => void
@@ -30,7 +36,7 @@ export function StagePeople({
   const [data, setData] = useState<{ files: ClientFile[]; stages: Stage[]; now: number } | null>(null)
   const [failed, setFailed] = useState(false)
   const ref = useRef<HTMLElement>(null)
-  const ids = stage.people.join(',')
+  const ids = [...stage.people].sort((a, b) => Number(stopped.has(b)) - Number(stopped.has(a))).join(',')
 
   const load = useCallback(async () => {
     try {
@@ -48,19 +54,19 @@ export function StagePeople({
     void load()
   }, [load])
   useEffect(() => {
-    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [stage.id])
+    if (!settled) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [stage.id, settled])
 
   const still = stage.people.filter((id) => stageOf.get(id)?.id === stage.id).length
   return (
-    <section ref={ref} aria-label={stage.name} className="rise scroll-mt-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+    <section ref={ref} aria-label={stage.name} className="rise scroll-mt-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-medium">{stage.name}</h2>
           <p className="text-xs text-muted-foreground">{t('summary', { reached: stage.people.length, still })}</p>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={onBoard}>
+          <Button variant="ghost" size="sm" onClick={onBoard} className="max-sm:hidden">
             <Columns3 aria-hidden />
             {t('board')}
           </Button>
@@ -83,6 +89,7 @@ export function StagePeople({
           files={data.files}
           stages={data.stages}
           now={data.now}
+          needy={stopped}
           onChanged={() => {
             void load()
             onChanged()
@@ -90,8 +97,9 @@ export function StagePeople({
           side={(f) => {
             const at = stageOf.get(f.id)
             return at ? (
-              <span className={cn('max-w-40 truncate rounded-full px-2 py-0.5 text-xs font-medium', at.id === stage.id ? 'bg-primary-soft text-primary' : 'bg-muted text-muted-foreground')}>
-                {at.name}
+              <span className="flex max-w-40 items-center gap-2 text-xs font-normal">
+                <LineEnd still={stopped.has(f.id)} />
+                <span className="truncate">{at.name}</span>
               </span>
             ) : null
           }}

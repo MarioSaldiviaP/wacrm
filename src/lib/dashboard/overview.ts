@@ -258,14 +258,6 @@ export function splitDuration(minutes: number): DurationParts {
   return { unit: 'days', value: Math.floor(hours / 24), remainder: hours % 24 }
 }
 
-export type WaitTone = 'critical' | 'warning' | 'normal'
-
-export function waitTone(waitedMinutes: number, targetMinutes: number): WaitTone {
-  if (waitedMinutes >= targetMinutes * 3) return 'critical'
-  if (waitedMinutes >= targetMinutes) return 'warning'
-  return 'normal'
-}
-
 export function seriesValues(
   series: SeriesPoint[],
   key: keyof Omit<SeriesPoint, 't'>,

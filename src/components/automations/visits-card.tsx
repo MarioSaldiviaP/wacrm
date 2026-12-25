@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { BellRing, Loader2, MessageCircle, MessageCircleQuestion, PhoneCall, PhoneOutgoing, Store, type LucideIcon } from 'lucide-react'
+import { BellRing, Loader2, MessageCircle, MessageCircleQuestion, PhoneCall, PhoneOutgoing, type LucideIcon } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
@@ -12,6 +12,7 @@ import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/hooks/use-auth'
 import { useVisits } from '@/hooks/use-visits'
 import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 import { VISIT_STEPS, type VisitStep } from '@/lib/visits/plan'
 import { VISIT_MESSAGES, VISIT_TEMPLATE, visitTemplatePayload, type VisitMessage } from '@/lib/visits/templates'
 
@@ -78,11 +79,8 @@ export function VisitsCard() {
   const isMessage = (step: VisitStep): step is VisitMessage => step in VISIT_TEMPLATE
 
   return (
-    <section className="rise overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10" data-visits>
+    <section className={cn('rise overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10', visits.on && 'order-first')} data-visits>
       <div className="flex items-center gap-4 p-4">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10" aria-hidden>
-          <Store className="size-5 text-primary" />
-        </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold">{t('title')}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">

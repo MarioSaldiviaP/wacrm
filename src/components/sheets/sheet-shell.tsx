@@ -34,7 +34,7 @@ export function SheetShell({
         <HeaderFrame title={t("dashboard")} onOpenSidebar={() => setMenu(true)}>
           <ModeToggle />
         </HeaderFrame>
-        <main className="page-enter relative flex-1 overflow-y-auto p-4 pb-10 sm:px-6 lg:px-8 lg:pt-3">{children}</main>
+        <main id="page" tabIndex={-1} className="page-enter outline-none relative flex-1 overflow-y-auto p-4 pb-10 sm:px-6 lg:px-8 lg:pt-3">{children}</main>
       </div>
     </div>
   );

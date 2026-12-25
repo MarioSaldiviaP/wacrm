@@ -1,11 +1,12 @@
 # Two brands, one app
 
-Bossmaker WSP is the product. A client can run the same one under its own
+Bossmaker is one brand with two products, One and WSP. This is Bossmaker
+WSP. A client can run the same one under its own
 brand, and WSP Commerce is the first that does:
 
 | | Bossmaker WSP | WSP Commerce |
 | --- | --- | --- |
-| What it is | The CRM as a module of Bossmaker One, and the default | The same CRM under a client's brand |
+| What it is | The CRM under its own name, and the default | The same CRM under a client's brand |
 | Look | One look, dark: graphite night, glass boxes, the aurora | White, mint and green; light by default, dark available; six accents |
 | Type | Outfit + JetBrains Mono | Archivo + IBM Plex Mono |
 | Mark | The Bossmaker isotype: two strokes, in line, never on a plate | Green isotype |

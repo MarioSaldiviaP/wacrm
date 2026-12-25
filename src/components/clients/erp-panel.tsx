@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useFormatter, useTranslations } from 'next-intl'
-import { Database, FileCheck, Package, ShieldCheck, UserCheck } from 'lucide-react'
+import { FileCheck, Package, ShieldCheck, UserCheck } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Rail } from '@/components/ui/rail'
@@ -72,13 +72,12 @@ export function ErpPanel({ contactId, phone, beside, movedAt }: { contactId: str
   const tight = !!used && used >= 0.8
 
   return (
-    <section className={cn('@container', beside ? 'mt-4 border-t border-border pt-4' : 'rise')} style={beside ? undefined : { animationDelay: '150ms' }}>
-      <h3 className={cn('mb-2 flex items-center font-medium whitespace-nowrap', beside ? 'gap-1.5 px-1 text-xs text-muted-foreground' : 'gap-2 text-sm')}>
-        {beside && <Database className="size-3" aria-hidden />}
+    <section className={cn('@container', beside ? 'mt-7' : 'rise')} style={beside ? undefined : { animationDelay: '150ms' }}>
+      <h3 className={cn('mb-2 flex items-center font-medium whitespace-nowrap', beside ? 'gap-1.5 text-sm' : 'gap-2 text-sm')}>
         {industry?.erp ?? NAMES[order!.provider]}
         {world && <Badge variant="secondary">{t('sample')}</Badge>}
       </h3>
-      <div className={cn('space-y-3', beside ? 'px-1' : 'rounded-xl bg-card-2 p-4 ring-1 ring-foreground/10')}>
+      <div className={cn('space-y-3', !beside && 'rounded-xl bg-card-2 p-4 ring-1 ring-foreground/10')}>
         {order && <OrderRail order={order} checked={!!world} money={money} when={format.dateTime(new Date(order.updated_at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} />}
         {erp && (
           <>

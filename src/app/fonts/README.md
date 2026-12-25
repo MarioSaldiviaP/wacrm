@@ -14,7 +14,7 @@ Both files come unmodified from the Fontsource packages
 Archivo is copyright The Archivo Project Authors; IBM Plex is
 copyright IBM Corp. License text: https://openfontlicense.org
 
-Outfit and JetBrains Mono are the faces of the Bossmaker WSP brand, the
+Outfit and JetBrains Mono are the faces of the Bossmaker brand, the
 same two files the Bossmaker One app ships. Outfit is copyright The
 Outfit Project Authors; JetBrains Mono is copyright The JetBrains Mono
 Project Authors. They are not preloaded, so a WSP Commerce visitor never

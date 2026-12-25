@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { firstOrigin, originOf, sourcesOf, touchesOf, touchOf, type Origin, type Reached } from './origin'
+import { bestWay, firstOrigin, originOf, sourcesOf, touchesOf, type Origin, type Reached } from './origin'
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n, 12)).toISOString()
-const wrote = (sender_type: string, n: number, ai_generated = false) => touchOf({ sender_type, ai_generated, created_at: day(n) })!
 
 describe('what brought somebody in', () => {
   it('is the first thing that reached them in the week before they wrote', () => {
@@ -13,9 +12,9 @@ describe('what brought somebody in', () => {
       broadcast_recipients: [{ sent_at: day(10), replied_at: day(11), broadcast: { name: 'Vieja' } }],
     })
     // The campaign was two weeks ago, and what comes after they wrote doesn't count.
-    expect(originOf([...touches, wrote('agent', 23)], day(22))).toEqual({ key: 'call', what: 'Dejó su número en la feria' })
+    expect(originOf([...touches, { key: 'team', at: day(23) }], day(22))).toEqual({ key: 'call', what: 'Dejó su número en la feria' })
     expect(originOf(touches, day(19))).toEqual({ key: 'direct' })
-    expect(originOf([wrote('customer', 19), ...touches], day(22))).toEqual({ key: 'direct' })
+    expect(originOf([{ key: 'direct', at: day(19) }, ...touches], day(22))).toEqual({ key: 'direct' })
   })
 
   it('is what is known of them whenever something is', () => {
@@ -28,12 +27,6 @@ describe('what brought somebody in', () => {
     const sent = { sent_at: day(20), broadcast: { name: 'Ruta de la semana' } }
     expect(originOf(touchesOf({ broadcast_recipients: [{ ...sent, replied_at: null }] }), day(21)).key).toBe('direct')
     expect(originOf(touchesOf({ broadcast_recipients: [{ ...sent, replied_at: day(21) }] }), day(21))).toEqual({ key: 'broadcast', what: 'Ruta de la semana' })
-  })
-
-  it('tells the team, what goes out on its own and the assistant apart', () => {
-    expect(wrote('agent', 1).key).toBe('team')
-    expect(wrote('bot', 1).key).toBe('automation')
-    expect(wrote('bot', 1, true)).toBeNull()
   })
 
   it('gathers them in three systems, and follows the medium put forward on its own', () => {
@@ -58,6 +51,15 @@ describe('what brought somebody in', () => {
     expect(short('linkedin').map((s) => s.key)).toEqual(['inbound', 'outbound'])
     expect(sourcesOf(steps, (id) => from[id])[0].parts[0].which).toEqual([{ what: 'Casa', count: 1 }])
     expect(sourcesOf([], () => undefined)).toEqual([])
+  })
+
+  it('says which way brings the ones who go on', () => {
+    const ways = [{ key: 'inbound' as const, reached: [40, 7, 2, 0] }, { key: 'outbound' as const, reached: [6, 4, 3, 0] }]
+    expect(bestWay([46, 11, 5, 0], ways)).toEqual({ key: 'outbound', stage: 2, start: 6 / 46, end: 0.6 })
+    // Too few got far to say, nobody stands out, or there is nobody.
+    expect(bestWay([46, 2, 1], [{ key: 'outbound', reached: [6, 2, 1] }])).toBeNull()
+    expect(bestWay([10, 5], [{ key: 'inbound', reached: [10, 5] }])).toBeNull()
+    expect(bestWay([], [])).toBeNull()
   })
 
   it('goes back to the first time they wrote, or to whoever added them', () => {

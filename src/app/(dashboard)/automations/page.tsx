@@ -48,6 +48,7 @@ import {
 import { AUTOMATION_TEMPLATES, type TemplateSlug } from "@/lib/automations/templates"
 import { triggerMeta, formatRelative, isKnownTrigger } from "@/lib/automations/trigger-meta"
 import { countSequenceRules, readSequenceRules } from "@/lib/automations/sequence-rules"
+import { EmptyState } from "@/components/dashboard/empty-state";
 import { cn } from "@/lib/utils"
 import { Title } from "@/components/layout/title"
 
@@ -195,43 +196,10 @@ export default function AutomationsPage() {
         </div>
       </div>
 
-      {showTemplates && (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold text-muted-foreground">{t("templatesTitle")}</h2>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {TEMPLATE_ORDER.map((slug) => {
-              const t = AUTOMATION_TEMPLATES[slug]
-              const Icon = TEMPLATE_ICON[slug]
-              return (
-                <button
-                  key={slug}
-                  onClick={() => startFromTemplate(slug)}
-                  className="group flex flex-col items-start rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/50 hover:bg-card/80"
-                >
-                  <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary/15">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="text-sm font-semibold text-foreground">{t.name}</div>
-                  <p className="mt-1 text-xs text-muted-foreground">{t.description}</p>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      <VisitsCard />
-
+      {/* What runs comes first; what could, after it. */}
+      <div className="flex flex-col gap-3">
       {automations.length === 0 ? (
-        <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <Zap className="h-6 w-6 text-primary" />
-          </div>
-          <p className="mt-3 text-sm font-medium text-foreground">{t("emptyTitle")}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("emptyDesc")}
-          </p>
-        </div>
+        <EmptyState icon={Zap} title={t("emptyTitle")} hint={t("emptyDesc")} />
       ) : (
         <ul className="space-y-3">
           {automations.map((a, i) => (
@@ -249,6 +217,23 @@ export default function AutomationsPage() {
           ))}
         </ul>
       )}
+      <VisitsCard />
+      {showTemplates && (
+        <section className="mt-3 flex flex-wrap items-center gap-2">
+          <h2 className="mr-2 text-sm text-(--ink-2)">{t("templatesTitle")}</h2>
+          {TEMPLATE_ORDER.map((slug) => {
+            const { name, description } = AUTOMATION_TEMPLATES[slug]
+            const Icon = TEMPLATE_ICON[slug]
+            return (
+              <button key={slug} type="button" title={description} onClick={() => startFromTemplate(slug)} className="pill">
+                <Icon aria-hidden className="size-4" />
+                {name}
+              </button>
+            )
+          })}
+        </section>
+      )}
+      </div>
 
       <Dialog open={!!pendingDelete} onOpenChange={(v) => !v && setPendingDelete(null)}>
         <DialogContent>
@@ -311,29 +296,14 @@ function AutomationCard({
   return (
     <li style={{ animationDelay: `${index * 50}ms` }} className="rise overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       <div className="flex items-center gap-4 p-4">
-        <div
-          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10"
-          aria-hidden
-        >
-          <Zap className="h-5 w-5 text-primary" />
-        </div>
-
         <button
           type="button"
           onClick={onEdit}
           className="min-w-0 flex-1 text-left"
         >
-          <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold text-foreground">
-              {automation.name}
-            </span>
-            {automation.is_active && (
-              <span className="relative flex h-2 w-2" aria-label={t("activeIndicator")}>
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-              </span>
-            )}
-          </div>
+          <span className="block truncate text-sm font-semibold text-foreground">
+            {automation.name}
+          </span>
           {automation.description && (
             <p className="mt-0.5 truncate text-xs text-muted-foreground">{automation.description}</p>
           )}

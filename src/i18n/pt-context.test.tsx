@@ -35,14 +35,14 @@ function translator(namespace: string): Translate {
 
 describe('Portuguese messages in their UI context', () => {
   it.each([
-    [0, '0 clientes aguardam resposta; o maior tempo de espera é de 5 min.'],
-    [1, '1 cliente aguarda resposta há 5 min.'],
-    [3, '3 clientes aguardam resposta; o maior tempo de espera é de 5 min.'],
+    [0, 'Nada espera por você.'],
+    [1, 'Um chat espera por você.'],
+    [3, 'Três chats esperam por você.'],
   ])(
     'renders the waiting summary for %i without leaking ICU syntax',
     (count, expected) => {
       const t = translator('Dashboard.overview.header');
-      const text = t('contextWaiting', { count, wait: '5 min' });
+      const text = t('hero.waiting', { count, word: t('hero.words').split('|')[count - 2] });
       expect(text).toBe(expected);
       expect(text).not.toMatch(/other|plural|[{}#]/);
     }

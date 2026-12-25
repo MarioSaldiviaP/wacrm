@@ -5,7 +5,6 @@ import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/supabase/paged-query';
 import { Broadcast, BroadcastRecipient, RecipientStatus } from '@/types';
-import { Bar, StatTile } from '@/components/dashboard/stat-tile';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -24,12 +23,6 @@ import {
 import {
   ArrowLeft,
   Loader2,
-  Users,
-  Send,
-  CheckCheck,
-  Eye,
-  AlertCircle,
-  MessageCircle,
   Filter,
   Download,
   ChevronDown,
@@ -47,7 +40,7 @@ import {
 import { isBroadcastDeliveryInFlight } from '@/lib/whatsapp/broadcast-delivery-lease';
 import { FlowFunnel } from '@/components/ui/flow-funnel';
 import { Title } from '@/components/layout/title';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 
 const RECIPIENT_STATUSES: readonly RecipientStatus[] = [
   'pending',
@@ -84,6 +77,7 @@ export default function BroadcastDetailPage() {
   const router = useRouter();
   const t = useTranslations('Broadcasts.detail');
   const tStatus = useTranslations('Broadcasts.status');
+  const format = useFormatter();
   const broadcastId = params.id as string;
 
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
@@ -289,7 +283,9 @@ export default function BroadcastDetailPage() {
   // than leaving a permanently pulsing "sending" badge.
   const isStalled = broadcast.status === 'sending' && pendingCount > 0;
 
+  // Who failed falls between the first and the next ones; the notice above says how many.
   const funnelSteps = [
+    { key: 'totalRecipients', label: t('stats.totalRecipients'), value: broadcast.total_recipients },
     { key: 'sent', label: t('stats.sent'), value: broadcast.sent_count },
     { key: 'delivered', label: t('stats.delivered'), value: broadcast.delivered_count },
     { key: 'read', label: t('stats.read'), value: broadcast.read_count },
@@ -355,7 +351,7 @@ export default function BroadcastDetailPage() {
           </div>
         ) : (
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             disabled={broadcast.status === 'sending'}
             onClick={() => setConfirmDelete(true)}
@@ -364,7 +360,7 @@ export default function BroadcastDetailPage() {
                 ? t('cannotDeleteSending')
                 : t('deleteHover')
             }
-            className="border-red-500/30 bg-transparent text-red-400 hover:bg-red-500/10 disabled:opacity-40"
+            className="text-(--ink-2)"
           >
             <Trash2 className="h-3.5 w-3.5" />
             {t('delete')}
@@ -465,37 +461,6 @@ export default function BroadcastDetailPage() {
           </div>
         </div>
       )}
-
-      {/* Stats — 6 cards: Total / Sent / Delivered / Read / Replied / Failed */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        {(
-          [
-            ['totalRecipients', Users, broadcast.total_recipients],
-            ['sent', Send, broadcast.sent_count],
-            ['delivered', CheckCheck, broadcast.delivered_count],
-            ['read', Eye, broadcast.read_count],
-            ['replied', MessageCircle, broadcast.replied_count],
-            ['failed', AlertCircle, broadcast.failed_count],
-          ] as const
-        ).map(([key, icon, value], i) => {
-          const total = broadcast.total_recipients;
-          const failed = key === 'failed';
-          return (
-            <StatTile
-              key={key}
-              index={i}
-              title={t(`stats.${key}`)}
-              value={value.toLocaleString()}
-              chart={
-                i > 0 && (
-                  <Bar total={total} parts={[[value, failed ? 'bg-status-critical' : 'bg-primary']]} />
-                )
-              }
-              foot={i > 0 ? `${total > 0 ? Math.round((value / total) * 100) : 0}%` : undefined}
-            />
-          );
-        })}
-      </div>
 
       <FlowFunnel title={t('funnel')} stages={funnelSteps} />
 
@@ -602,24 +567,12 @@ export default function BroadcastDetailPage() {
                           {tStatus(rStatus.label)}
                         </span>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {recipient.sent_at
-                          ? new Date(recipient.sent_at).toLocaleString()
-                          : '-'}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {recipient.delivered_at
-                          ? new Date(recipient.delivered_at).toLocaleString()
-                          : '-'}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {recipient.read_at
-                          ? new Date(recipient.read_at).toLocaleString()
-                          : '-'}
-                      </TableCell>
-                      <TableCell className="max-w-xs truncate text-xs text-red-400">
-                        {recipient.error_message ?? '-'}
-                      </TableCell>
+                      {[recipient.sent_at, recipient.delivered_at, recipient.read_at].map((at, i) => (
+                        <TableCell key={i} className="text-muted-foreground tabular-nums">
+                          {at && format.dateTime(new Date(at), { dateStyle: 'short', timeStyle: 'short' })}
+                        </TableCell>
+                      ))}
+                      <TableCell className="max-w-xs truncate text-xs text-red-400">{recipient.error_message}</TableCell>
                     </TableRow>
                   );
                 })}

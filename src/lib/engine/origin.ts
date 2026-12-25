@@ -19,7 +19,7 @@ export interface Touch extends Origin {
 }
 
 /** Somebody writes because of something that reached them this long ago, at most. */
-export const COUNTS_MS = STOPPED_MS
+const COUNTS_MS = STOPPED_MS
 
 const named = ({ key, what }: Origin): Origin => ({ key, ...(what && { what }) })
 
@@ -33,13 +33,6 @@ export function originOf(touches: Touch[], at: string): Origin {
   const ago = (t: Touch) => until - Date.parse(t.at!)
   const first = touches.find((t) => !t.at) ?? touches.filter((t) => ago(t) >= 0 && ago(t) <= COUNTS_MS).sort((a, b) => ago(b) - ago(a))[0]
   return first ? named(first) : { key: 'direct' }
-}
-
-/** Who wrote a message, as what brings somebody in. The assistant only answers: it brings nobody. */
-export function touchOf(m: { sender_type: string; ai_generated: boolean | null; created_at: string }): Touch | null {
-  if (m.sender_type === 'customer') return { key: 'direct', at: m.created_at }
-  if (m.sender_type === 'agent') return { key: 'team', at: m.created_at }
-  return m.ai_generated ? null : { key: 'automation', at: m.created_at }
 }
 
 /** What an account stores of what reached a contact. */
@@ -82,7 +75,7 @@ export function firstOrigin(r: Reached & Chats): Origin {
 }
 
 const PART = 100
-/** Where each of these contacts came from. */
+/** Where each of these contacts came from: one answer, whatever page asks. */
 export async function loadOrigins(db: SupabaseClient, ids: string[]): Promise<Map<string, Origin>> {
   const parts = await Promise.all(
     Array.from({ length: Math.ceil(ids.length / PART) }, async (_, i) => {
@@ -120,6 +113,21 @@ export type WayKey = SystemKey | Medium
 export interface Source extends Share {
   key: WayKey
   parts: MediumShare[]
+}
+
+/** Fewer people than this in a stage say nothing about where they came from. */
+const ENOUGH = 3
+/**
+ * The way in that weighs more among those who got far than among those who
+ * came in: its part of the first stage, and of the last one with people enough.
+ */
+export function bestWay(values: number[], ways: Pick<Source, 'key' | 'reached'>[]): { key: WayKey; stage: number; start: number; end: number } | null {
+  const stage = values.findLastIndex((n, i) => i > 0 && n >= ENOUGH)
+  if (stage < 0) return null
+  const [best] = ways
+    .map((w) => ({ key: w.key, stage, start: w.reached[0] / values[0], end: w.reached[stage] / values[stage] }))
+    .sort((a, b) => b.end - b.start - (a.end - a.start))
+  return best && best.end - best.start >= 0.1 ? best : null
 }
 
 /**

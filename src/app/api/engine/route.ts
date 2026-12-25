@@ -28,11 +28,12 @@ export async function GET(request: Request) {
         .gte('created_at', since)
     const mine = (table: string, columns: string) => db.from(table).select(columns).eq('account_id', accountId)
 
-    const [msgs, received, followUps, sent, calls, deals, wa, ai, docs, seqs, templates, pipelines, flows, broadcasts, quick, people, voice, demo] =
+    const [msgs, received, followUps, byAgent, sent, calls, deals, wa, ai, docs, seqs, templates, pipelines, flows, broadcasts, quick, people, voice, demo] =
       await Promise.all([
         messages('id, sender_type, ai_generated, created_at').order('created_at', { ascending: false }).limit(150),
         messages('id', true).eq('sender_type', 'customer'),
         messages('id', true).eq('sender_type', 'bot').eq('ai_generated', false),
+        messages('id', true).eq('ai_generated', true),
         messages('id', true).neq('sender_type', 'customer'),
         db.from('voice_calls').select('id, started_at, contact:contacts(id, name, company)', { count: 'exact' })
           .eq('account_id', accountId).gte('started_at', since).order('started_at', { ascending: false }).limit(50),
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
         loadVoiceConfig(supabaseAdmin(), accountId),
         demoWorldOf(db, accountId),
       ])
-    const broken = [msgs, received, followUps, sent, calls, deals, wa, ai, docs, seqs, templates, pipelines, flows, broadcasts, quick].find((r) => r.error)
+    const broken = [msgs, received, followUps, byAgent, sent, calls, deals, wa, ai, docs, seqs, templates, pipelines, flows, broadcasts, quick].find((r) => r.error)
     if (broken?.error) throw new Error(`engine: ${broken.error.message}`)
 
     const event = (id: string, station: FlowEvent['station'], at: string, c: Person, href: string): FlowEvent[] =>
@@ -84,6 +85,7 @@ export async function GET(request: Request) {
         call: calls.count ?? 0,
         deal: deals.count ?? 0,
       },
+      byAgent: byAgent.count ?? 0,
       events,
       pieces: [
         { key: 'whatsapp', configured: w?.status === 'connected', setAt: w?.updated_at, setBy: names.get(w?.user_id ?? '') },

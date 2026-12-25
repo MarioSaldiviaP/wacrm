@@ -35,6 +35,8 @@ export interface Piece {
 
 export interface EngineData {
   counts: Record<Station, number>
+  /** Of the answers, the ones the agent wrote. */
+  byAgent: number
   events: FlowEvent[]
   pieces: Piece[]
 }

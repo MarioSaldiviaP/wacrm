@@ -1,13 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { ClientGrid } from '@/components/clients/client-grid'
 import { Skeleton } from '@/components/dashboard/skeleton'
+import { StatTile } from '@/components/dashboard/stat-tile'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { loadFiles, loadStages, type ClientFile, type Stage } from '@/lib/clients/file'
 import { parseOverviewRange } from '@/lib/dashboard/overview'
@@ -37,9 +38,10 @@ export default function PeoplePage() {
 function People() {
   const t = useTranslations('Clients')
   const tEngine = useTranslations('Engine')
+  const router = useRouter()
   const params = useSearchParams()
   const range = parseOverviewRange(params.get('range'))
-  const [key, setKey] = useState(params.get('step') ?? 'wrote')
+  const [key, setKey] = useState(params.get('step'))
   const [data, setData] = useState<Data | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -61,7 +63,7 @@ function People() {
     void load()
   }, [load])
 
-  const label = (s: Step) => s.name ?? tEngine(`steps.${s.key as 'wrote'}`)
+  const label = (s: Step) => s.name ?? tEngine('talking')
   const back = (
     <Link href={`/dashboard?range=${range}`} className={buttonVariants({ variant: 'ghost', size: 'icon' })} aria-label={t('back')} title={t('back')}>
       <ArrowLeft />
@@ -99,41 +101,21 @@ function People() {
         </div>
       </div>
 
-      <nav aria-label={t('steps')} className="overflow-x-auto">
-        <ol className="flex min-w-full gap-1 rounded-xl bg-card p-1 ring-1 ring-foreground/10">
-          {steps.map((s, i) => {
-            const cls = cn(
-              'relative flex w-full min-w-24 flex-col items-center rounded-lg px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              i === current ? 'text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )
-            const body = (
-              <>
-                {i === current && <span aria-hidden data-picked className="absolute inset-0 rounded-lg bg-primary-soft" style={{ viewTransitionName: 'people-step' }} />}
-                <span className={cn('relative text-lg leading-tight font-semibold tabular-nums', i === current && 'text-primary')}>{s.count}</span>
-                <span className="relative max-w-full truncate text-xs">{label(s)}</span>
-              </>
-            )
-            return (
-              <li key={s.key} className="flex-1">
-                {isCustomerStep(steps, i) ? (
-                  <Link href="/customers" className={cls}>{body}</Link>
-                ) : (
-                  <button
-                    type="button"
-                    className={cls}
-                    aria-current={i === current ? 'step' : undefined}
-                    onClick={() => {
-                      morph(() => setKey(s.key))
-                      window.history.replaceState(null, '', stepHref(steps, i, range))
-                    }}
-                  >
-                    {body}
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ol>
+      <nav aria-label={t('steps')} className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-8 gap-y-6">
+        {steps.map((s, i) => (
+          <StatTile
+            key={s.key}
+            index={i}
+            title={label(s)}
+            value={s.count.toLocaleString()}
+            pressed={i === current}
+            onSelect={() => {
+              if (isCustomerStep(steps, i)) return router.push('/customers')
+              morph(() => setKey(s.key))
+              window.history.replaceState(null, '', stepHref(steps, i, range))
+            }}
+          />
+        ))}
       </nav>
 
       {shown.length ? (

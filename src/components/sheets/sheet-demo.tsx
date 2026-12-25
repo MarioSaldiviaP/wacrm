@@ -92,7 +92,6 @@ export function DemoButton({
   title?: string
   'data-nav-item'?: boolean
   'data-active'?: boolean
-  'data-on'?: ''
 }) {
   const t = useTranslations('Demo.industries')
   const tSheet = useTranslations('Sheet.demo')

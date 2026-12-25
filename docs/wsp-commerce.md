@@ -1,7 +1,7 @@
 # WSP Commerce edition
 
 This repository is a fork of [wacrm](https://github.com/ArnasDon/wacrm)
-(MIT) that ships as **WSP Commerce by Bossmaker One**. Work happens on
+(MIT) that ships as **WSP Commerce by Bossmaker**. Work happens on
 the `wsp-commerce` branch; `main` tracks upstream so its updates can be
 merged in.
 

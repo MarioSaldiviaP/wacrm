@@ -5,17 +5,10 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { canSendMessages } from "@/lib/auth/roles";
 import { formatCurrency } from "@/lib/currency";
-import { cn } from "@/lib/utils";
 import type { Contact, Deal, ContactNote, Tag } from "@/types";
 import {
-  Phone,
-  Mail,
   Copy,
   Check,
-  User,
-  Tag as TagIcon,
-  DollarSign,
-  StickyNote,
   Plus,
   X,
 } from "lucide-react";
@@ -43,7 +36,7 @@ import { InboxCalls } from "./inbox-calls";
 import { DemoChatControl } from "./demo-chat-control";
 
 interface ContactSidebarProps {
-  contact: Contact | null;
+  contact: Contact;
   /** When the chat last moved: what sits beside it may have changed. */
   movedAt?: string | null;
   /** The contact's tags changed here — lets the list re-file the chat. */
@@ -53,7 +46,6 @@ interface ContactSidebarProps {
 export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const dateLocale = getDateLocale(useLocale());
-  const tThread = useTranslations("Inbox.messageThread");
 
   const { accountId, accountRole } = useAuth();
   const canManageContactTags = accountRole ? canSendMessages(accountRole) : false;
@@ -179,90 +171,41 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
     setAddingNote(false);
   }, [contact, newNote, accountId]);
 
-  if (!contact) {
-    return (
-      <div className="flex h-full w-70 items-center justify-center border-l border-border bg-card">
-        <p className="text-sm text-muted-foreground">{tThread("selectConversation")}</p>
-      </div>
-    );
-  }
-
   const displayName = contact.name || contactHandle(contact);
-  const initials = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="flex h-full w-70 flex-col border-l border-border bg-card">
+    <div className="flex h-full w-70 flex-col">
       <ScrollArea className="flex-1">
-        <div className="p-4">
-          {/* Contact Info */}
-          <div className="flex flex-col items-center text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-lg font-semibold text-foreground">
-              {contact.avatar_url ? (
-                <img
-                  src={contact.avatar_url}
-                  alt={displayName}
-                  className="h-16 w-16 rounded-full object-cover"
-                />
-              ) : (
-                initials
-              )}
-            </div>
-            <h3 className="mt-3 text-sm font-semibold text-foreground">
-              {displayName}
-            </h3>
-            {contact.company && (
-              <p className="text-xs text-muted-foreground">{contact.company}</p>
-            )}
-          </div>
-
-          {/* Phone */}
-          <div className="mt-4 space-y-2">
+        <div className="px-5 py-6">
+          <h3 className="text-base font-medium">{contact.company || displayName}</h3>
+          <div className="mt-2 space-y-1.5 text-sm text-(--ink-2)">
             <button
               onClick={handleCopyPhone}
-              style={{ cursor: "pointer" }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
+              className="group flex items-center gap-2 rounded-md transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              <Phone className="h-4 w-4 text-muted-foreground" />
-              <span className="flex-1 text-left">
-                {contactHandle(contact)}
-              </span>
-              {copied ? (
-                <Check className="h-3 w-3 text-primary" />
-              ) : (
-                <Copy className="h-3 w-3 text-muted-foreground" />
-              )}
+              {contactHandle(contact)}
+              {copied ? <Check className="size-3" /> : <Copy className="size-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />}
             </button>
-
-            {contact.email && (
-              <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <span className="truncate">{contact.email}</span>
-              </div>
-            )}
-            <ContactOrigin contact={contact} className="px-3 py-2" />
+            {contact.email && <p className="truncate">{contact.email}</p>}
+            <ContactOrigin contact={contact} />
           </div>
 
           <ErpPanel key={`erp-${contact.id}`} beside contactId={contact.id} phone={contact.phone ?? null} movedAt={movedAt} />
 
-          {/* Divider */}
-          <div className="my-4 border-t border-border" />
-
           {/* Tags */}
-          <div>
+          <div className="mt-7">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                <TagIcon className="h-3 w-3" />
-                {tSidebar("tags")}
-              </div>
+              <h4 className="text-xs text-(--ink-2)">{tSidebar("tags")}</h4>
               {canManageContactTags && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     disabled={savingTags}
                     style={{ cursor: savingTags ? "not-allowed" : "pointer" }}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+                    aria-label={tSidebar("addTags")}
+                    title={tSidebar("addTags")}
+                    className="-mr-1.5 rounded-md p-1.5 text-(--ink-2) transition-colors hover:bg-(--fill-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
                   >
-                    <Plus className="h-3 w-3" />
-                    {tSidebar("addTags")}
+                    <Plus className="size-3.5" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56 border-border bg-popover">
                     <DropdownMenuGroup>
@@ -298,7 +241,7 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
             </div>
             <div className="mt-2 flex flex-wrap gap-1">
               {tags.length === 0 ? (
-                <p className="px-1 text-xs text-muted-foreground">{tSidebar("noTags")}</p>
+                <p className="text-sm text-(--ink-3)">{tSidebar("noTags")}</p>
               ) : (
                 tags.map((tag) => (
                   <span
@@ -329,83 +272,48 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
             </div>
           </div>
 
-          {/* Demo chat: a test of the system, kept out of the pipeline */}
-          <div className="mt-4">
-            <DemoChatControl
-              contactId={contact.id}
-              isDemo={hasDemoTag(tags)}
-              openDeals={deals.filter((d) => d.status === "open").length}
-              canEdit={canManageContactTags}
-              onChanged={reloadAfterTagChange}
-            />
-          </div>
-
           <InboxCalls key={contact.id} contact={contact} />
 
-          {/* Divider */}
-          <div className="my-4 border-t border-border" />
-
           {/* Active Deals */}
-          <div>
-            <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              <DollarSign className="h-3 w-3" />
-              {tSidebar("deals")}
-            </div>
+          <div className="mt-7">
+            <h4 className="text-xs text-(--ink-2)">{tSidebar("deals")}</h4>
             <div className="mt-2 space-y-2">
               {deals.length === 0 ? (
-                <p className="px-1 text-xs text-muted-foreground">{tSidebar("noDeals")}</p>
+                <p className="text-sm text-(--ink-3)">{tSidebar("noDeals")}</p>
               ) : (
                 deals.map((deal) => (
-                  <div
-                    key={deal.id}
-                    className="rounded-lg bg-muted px-3 py-2"
-                  >
-                    <p className="text-sm font-medium text-foreground">
-                      {deal.title}
-                    </p>
-                    <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{formatCurrency(deal.value, deal.currency)}</span>
-                      {deal.stage && (
-                        <span
-                          className="rounded-full px-1.5 py-0.5 text-[10px] bg-primary-soft text-primary"
-                        >
-                          {deal.stage.name}
-                        </span>
-                      )}
-                    </div>
+                  <div key={deal.id} title={deal.title} className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="truncate">{deal.stage?.name ?? deal.title}</span>
+                    <span className="shrink-0 text-(--ink-2) tabular-nums">{formatCurrency(deal.value, deal.currency)}</span>
                   </div>
                 ))
               )}
             </div>
           </div>
 
-          {/* Divider */}
-          <div className="my-4 border-t border-border" />
-
           {/* Notes */}
-          <div>
-            <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              <StickyNote className="h-3 w-3" />
-              {tSidebar("notes")}
-            </div>
+          <div className="mt-7">
+            <h4 className="text-xs text-(--ink-2)">{tSidebar("notes")}</h4>
             <div className="mt-2">
-              <div className="flex gap-2">
+              <div className="relative">
                 <textarea
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
                   placeholder={tSidebar("addNotePlaceholder")}
                   rows={2}
-                  className="flex-1 resize-none rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
+                  className="block w-full resize-none rounded-lg border border-border bg-muted py-2 pr-11 pl-3 text-sm text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
                 />
-                <Button
-                  size="icon"
-                  className="self-end"
-                  aria-label={tSidebar("addNotePlaceholder")}
-                  onClick={handleAddNote}
-                  disabled={!newNote.trim() || addingNote}
-                >
-                  <Plus />
-                </Button>
+                {newNote.trim() && (
+                  <Button
+                    size="icon-sm"
+                    className="absolute right-2 bottom-2"
+                    aria-label={tSidebar("addNotePlaceholder")}
+                    onClick={handleAddNote}
+                    disabled={addingNote}
+                  >
+                    <Plus />
+                  </Button>
+                )}
               </div>
 
               <div className="mt-2 space-y-2">
@@ -424,6 +332,17 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
                 ))}
               </div>
             </div>
+          </div>
+
+          {/* Demo chat: a test of the system, kept out of the pipeline */}
+          <div className="mt-7">
+            <DemoChatControl
+              contactId={contact.id}
+              isDemo={hasDemoTag(tags)}
+              openDeals={deals.filter((d) => d.status === "open").length}
+              canEdit={canManageContactTags}
+              onChanged={reloadAfterTagChange}
+            />
           </div>
         </div>
       </ScrollArea>

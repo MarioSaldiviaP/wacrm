@@ -220,7 +220,7 @@ export function CallSheet({
                     moment === i ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  <span aria-hidden className={cn('mb-1.5 block h-0.5 rounded-full', moment === i ? 'aurora-live' : 'bg-(--rim-2)')} />
+                  <span aria-hidden className={cn('mb-1.5 block h-0.5 rounded-full', moment === i ? 'bg-primary' : 'bg-(--rim-2)')} />
                   <span className="sr-only @3xl:not-sr-only @3xl:block @3xl:truncate">{t(`moments.${key}.name`)}</span>
                 </button>
               </li>

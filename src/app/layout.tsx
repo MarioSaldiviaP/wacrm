@@ -41,7 +41,7 @@ const plexMono = localFont({
   display: "swap",
 });
 
-// Bossmaker WSP typography — the faces of the Bossmaker One app:
+// Bossmaker typography:
 // Outfit for everything that is read, JetBrains Mono for data and
 // labels. Not preloaded: a WSP Commerce visitor never downloads them.
 const outfit = localFont({

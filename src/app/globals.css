@@ -41,6 +41,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  /* A text is always ink: the brand's colour is for what is drawn. */
+  --text-color-primary: var(--foreground);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -389,18 +391,18 @@ html[data-theme="wsp"][data-mode="light"] {
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-ring: oklch(0.51 0.127 152);
 
-  --background: oklch(0.982 0.004 157);
+  --background: oklch(0.965 0.005 157);
   --foreground: oklch(0.237 0.026 244);
   --card: oklch(1 0 0);
   --card-2: oklch(0.982 0.004 157);
   --card-foreground: oklch(0.237 0.026 244);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.237 0.026 244);
-  --secondary: oklch(0.966 0.006 154);
+  --secondary: oklch(0.94 0.007 157);
   --secondary-foreground: oklch(0.237 0.026 244);
-  --muted: oklch(0.966 0.006 154);
-  --muted-foreground: oklch(0.43 0.018 261);
-  --accent: oklch(0.963 0.019 163);
+  --muted: oklch(0.94 0.007 157);
+  --muted-foreground: oklch(0.42 0.018 250);
+  --accent: oklch(0.94 0.007 157);
   --accent-foreground: oklch(0.237 0.026 244);
   --border: oklch(0.925 0.009 161);
   --input: oklch(0.925 0.009 161);
@@ -412,18 +414,18 @@ html[data-theme="wsp"][data-mode="light"] {
 }
 
 html[data-theme="wsp"][data-mode="dark"] {
-  --background: oklch(0.199 0.019 242);
+  --background: oklch(0.17 0.015 242);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.237 0.026 244);
-  --card-2: oklch(0.269 0.028 243);
+  --card: oklch(0.225 0.02 244);
+  --card-2: oklch(0.255 0.022 243);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.237 0.026 244);
   --popover-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.277 0.028 243);
+  --secondary: oklch(0.27 0.022 243);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.277 0.028 243);
-  --muted-foreground: oklch(0.702 0.024 244);
-  --accent: oklch(0.277 0.028 243);
+  --muted: oklch(0.27 0.022 243);
+  --muted-foreground: oklch(0.76 0.018 244);
+  --accent: oklch(0.27 0.022 243);
   --accent-foreground: oklch(0.985 0 0);
   --border: oklch(0.321 0.029 243);
   --input: oklch(0.321 0.029 243);
@@ -507,6 +509,11 @@ html[data-theme="rose"] {
     @apply font-sans;
   }
   :is(button, [role="button"], summary, label:has(input)):not(:disabled) { cursor: pointer; }
+  :is(a, button).text-primary:not([class*="bg-"]) {
+    text-decoration: underline;
+    text-decoration-color: var(--ink-3);
+    text-underline-offset: 4px;
+  }
   /* They carry a ring of light (THE LIGHT, below). */
   :is([data-slot="button"], .group\/button, .pill, .choice, [data-here]) { position: relative; }
 }
@@ -575,8 +582,12 @@ html[data-theme="rose"] {
 /* The control comes up from below and lets go of the edge (control-chat.tsx). */
 @keyframes dock-up { from { opacity: 0; transform: translateY(70%) scale(0.96); } }
 :root:has(.client-beside) [data-slot="dialog-overlay"] { display: none; }
-.control-dock { animation: dock-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1); transition: height 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.control-dock.shadow-lg { box-shadow: inset 0 0 0 1px var(--rim-2), 0 24px 60px -34px var(--shade); }
+.control-dock {
+  animation: dock-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: height 320ms var(--out), max-width 320ms var(--out), background-color 200ms;
+  box-shadow: inset 0 0 0 1px var(--rim);
+}
+.control-dock[data-open] { box-shadow: inset 0 0 0 1px var(--rim-2), 0 24px 60px -34px var(--shade); }
 /* A funnel fills from the left, one stage after the other (flow-funnel.tsx). */
 @keyframes funnel-band {
   from { clip-path: inset(0 100% 0 0); transform: scaleY(0.4); }
@@ -625,11 +636,19 @@ html[data-theme="rose"] {
   }
 }
 
-/* The dashboard's flow of clients (engine-card.tsx): constant and slow. */
-@keyframes engine-drift {
-  from { transform: translateX(-50%); }
-  to { transform: translateX(0); }
+/* Who attends everybody (agent-node.tsx): the one ring of light of the page. */
+.agent-node {
+  border: 1.5px solid transparent;
+  background: linear-gradient(var(--background), var(--background)) padding-box, var(--aurora) border-box;
+  box-shadow: 0 0 56px -6px color-mix(in srgb, var(--flow-2) 46%, transparent);
 }
+.agent-node.agent-off {
+  border: 1.5px dashed var(--ink-3);
+  background: var(--background);
+  box-shadow: none;
+}
+
+/* What moves along a funnel (flow-funnel.tsx): constant and slow, one way. */
 .engine-track {
   background: radial-gradient(circle at center, var(--primary-foreground) 0 2px, transparent 2.5px) 0 50% / 40px 4px repeat-x;
   opacity: 0.6;
@@ -640,21 +659,18 @@ html[data-theme="rose"] {
   from { transform: translateX(-40px); }
   to { transform: translateX(0); }
 }
-.engine-ticker-row { animation: engine-drift 120s linear infinite; }
-.engine-ticker:hover .engine-ticker-row,
-.engine-ticker:focus-within .engine-ticker-row { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .engine-track, .engine-ticker-row { animation: none; }
-  .engine-ticker { overflow-x: auto; }
+  .engine-track { animation: none; }
 }
 
 /* ============================================================
  * THE LIGHT
  *
- * One idea runs through the interface: the light is where you are.
- * What is alive or decides carries the brand's light, a gradient that
- * moves and never a flat colour; the box you are in wakes up; the rest
- * stays quiet. Texts and surfaces to read on never carry it.
+ * One idea runs through the interface: the light is what is happening.
+ * One thing on each page carries it and moves, always forward, from left to
+ * right: the lines, the funnel, a call going on. Where you are carries it
+ * still. Everything else is ink on a plain surface, and comes forward when
+ * you go to it. Texts never carry it.
  *
  * A brand gives its three stops. One that brings a single colour gets
  * the other two by turning its hue.
@@ -662,8 +678,6 @@ html[data-theme="rose"] {
 @property --flow-1 { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --flow-2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --flow-3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
-/* How awake a box is, 0 to 1. */
-@property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
 
 html {
   --flow-1: var(--primary);
@@ -671,184 +685,115 @@ html {
   --flow-3: oklch(from var(--primary) l c calc(h + 48));
   --aurora: linear-gradient(135deg, var(--flow-1) 0%, var(--flow-2) 45%, var(--flow-3) 100%);
   /* There and back twice: sliding it one turn leaves it where it was. */
-  --loop: var(--flow-1), var(--flow-2) 16.67%, var(--flow-3) 33.33%, var(--flow-2) 50%, var(--flow-1) 66.67%, var(--flow-2) 83.33%, var(--flow-3);
-  --aurora-loop: linear-gradient(90deg, var(--loop));
-  /* An edge of light: one at a time on the screen, on the box you are in. */
-  --edge: linear-gradient(90deg, transparent, var(--flow-1) 30%, var(--flow-3) 70%, transparent);
+  --aurora-loop: linear-gradient(90deg, var(--flow-1), var(--flow-2) 16.67%, var(--flow-3) 33.33%, var(--flow-2) 50%, var(--flow-1) 66.67%, var(--flow-2) 83.33%, var(--flow-3));
   --rim: color-mix(in srgb, var(--foreground) 8%, transparent);
   --rim-2: color-mix(in srgb, var(--foreground) 14%, transparent);
   --fill: color-mix(in srgb, var(--foreground) 4%, transparent);
   --fill-2: color-mix(in srgb, var(--foreground) 7%, transparent);
-  /* Supporting ink: what is not in focus, and what goes along with it. */
-  --ink-2: color-mix(in srgb, var(--foreground) 72%, transparent);
-  --ink-3: color-mix(in srgb, var(--foreground) 62%, transparent);
-  /* A touch of it under a text it is drawn with. */
+  /* Supporting ink: what goes along with the main thing, and what waits.
+   * The second is the faintest that still reads on every surface (4.5:1). */
+  --ink-2: color-mix(in srgb, var(--foreground) 74%, transparent);
+  --ink-3: color-mix(in srgb, var(--foreground) 55%, transparent);
+  /* A touch of it under a text. */
   --veil: color-mix(in srgb, var(--flow-2) 9%, transparent);
   /* As a mask: the padding of a box and nothing of its inside, a ring. */
   --hollow: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   --shade: rgb(0 0 0 / 0.9);
   --out: cubic-bezier(0.16, 1, 0.3, 1);
-  --heavy: cubic-bezier(0.32, 0.72, 0, 1);
   --spring: cubic-bezier(0.34, 1.28, 0.64, 1);
   --strong: 600;
   /* What we said in a chat: a raised tone, to read on. */
   --bubble: color-mix(in srgb, var(--muted), var(--foreground) 7%);
   --bubble-ink: var(--foreground);
 }
-html[data-mode="light"] { --shade: rgb(20 32 42 / 0.3); }
-
-@utility bg-primary {
-  background-image: var(--aurora);
+html[data-mode="light"] {
+  --shade: rgb(20 32 42 / 0.3);
+  --ink-3: color-mix(in srgb, var(--foreground) 64%, transparent);
 }
+
 /* A tint of it is a touch of the light, whatever its strength. */
 :is(.bg-primary\/5, .bg-primary\/8, .bg-primary\/10, .bg-primary\/15, .bg-primary\/20) {
   background-color: var(--veil);
 }
-/* A text in the brand's colour is drawn with its light, over whatever tint
- * it stands on. The colour itself stays for what is drawn with it. */
-@utility text-primary {
-  @media (forced-colors: none) {
-    background-image: var(--aurora), linear-gradient(transparent, transparent);
-    background-clip: text, border-box;
-    -webkit-text-fill-color: transparent;
-  }
-}
-/* Its light ends where the text does, not where the line does. */
-p.text-primary { width: fit-content; }
 .bubble-own {
   --primary: var(--bubble);
   --primary-foreground: var(--bubble-ink);
-  background-image: none;
 }
 
-/* Ten steps a second are enough for something this slow, and cost ten
- * drawings instead of sixty. */
-@keyframes aurora-run { to { background-position: 100% 0; } }
-:is([data-slot="button"], .group\/button).bg-primary,
+/* What is going on: the light runs through it. Ten steps a second are enough
+ * for something this slow, and cost ten drawings instead of sixty. */
+@keyframes aurora-run { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .aurora-live {
   background-image: var(--aurora-loop);
   background-size: 300% 100%;
   animation: aurora-run 14s steps(140) infinite;
 }
-
-/* What is in use wears a ring of light, one and the same everywhere: a
- * choice is a ring and its text, never a fill. What you are about to press
- * wears a thinner one. The full light is for what decides. */
-:is(.pill, .choice):is([aria-pressed="true"], [aria-checked="true"], [data-active], [data-on])::after,
-:is([data-slot="button"], .group\/button):is([aria-pressed="true"], [aria-expanded="true"]):not(.bg-primary)::after,
-[data-slot="tabs-indicator"],
-[data-picked]::after,
-[data-control]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1.5px;
-  border-radius: inherit;
-  background: var(--aurora-loop) 0 0 / 300% 100%;
-  mask: var(--hollow);
-  pointer-events: none;
-  animation: ring-in 240ms var(--out), aurora-run 14s steps(140) infinite;
-}
-[data-control]::after {
-  padding: 1px;
-  opacity: 0.35;
-  transition: opacity 320ms var(--out);
-}
-[data-control]:is(:hover, :focus-within, [data-open])::after { opacity: 0.85; }
-@keyframes ring-in { from { opacity: 0; inset: 5px; } }
-.pill:is([aria-pressed="true"], [aria-checked="true"], [data-active], [data-on]),
-:is([data-slot="button"], .group\/button):is([aria-pressed="true"], [aria-expanded="true"]):not(.bg-primary),
-[data-slot="tabs-trigger"][data-active] {
-  background: var(--aurora-loop) 0 0 / 300% 100%, linear-gradient(var(--veil), var(--veil));
-  background-clip: text, border-box;
-  color: transparent;
-  box-shadow: none;
-  animation: aurora-run 14s steps(140) infinite;
-}
-:is([data-slot="button"], .group\/button):not(.bg-primary)::after { inset: -1px; }
-@media (hover: hover) {
-  :is([data-slot="button"], .group\/button, .pill, [data-slot="tabs-trigger"]):not(.bg-primary, .text-destructive, .text-red-400, [data-plain], [data-active], [data-on], [aria-pressed="true"], [aria-checked="true"], [aria-expanded="true"]) {
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      padding: 1px;
-      border-radius: inherit;
-      background: var(--aurora);
-      mask: var(--hollow);
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 160ms;
-    }
-    &:is([data-slot="button"], .group\/button)::after { inset: -1px; }
-    &:is(:hover, :active):not(:disabled, [aria-disabled="true"]) {
-      background: var(--aurora), linear-gradient(var(--press, transparent), var(--press, transparent));
-      background-clip: text, border-box;
-      color: transparent;
-      box-shadow: none;
-      transition: none;
-      &::after { opacity: 1; transition-duration: 90ms; }
-      :is(b, kbd, small) { color: inherit; }
-    }
-    &:active { --press: color-mix(in srgb, var(--flow-2) 14%, transparent); }
-  }
-}
-
-/* Boxes: a tray of glass and, inside it, the core where things are read.
- * The one you are in wakes up: its top edge, and a soft light under the
- * pointer. A small one is only its rim. */
-:is([data-slot="card"], .rounded-xl.bg-card) {
-  --tw-ring-color: transparent;
-  background-color: color-mix(in srgb, color-mix(in srgb, var(--card), var(--foreground) calc(var(--lit) * 2%)) 66%, transparent);
-  background-image:
-    var(--edge),
-    radial-gradient(26rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--flow-2) calc(var(--lit) * 9%), transparent), transparent);
-  background-repeat: no-repeat;
-  background-position: 50% 0, 0 0;
-  background-size: calc(var(--lit) * 72%) 1px, 100% 100%;
-  background-clip: padding-box;
-  box-shadow: inset 0 0 0 1px var(--rim);
-  transition: --lit 420ms var(--out);
-}
-:is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) {
-  border: 7px solid color-mix(in srgb, var(--foreground) 3%, transparent);
-  border-radius: 30px;
-  outline: 1px solid var(--rim);
-  outline-offset: -1px;
-  box-shadow:
-    inset 0 1px 0 var(--rim-2),
-    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 5%, transparent),
-    0 50px 90px -50px var(--shade);
-}
-@media (width < 40rem) {
-  :is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) { border-width: 5px; border-radius: 24px; }
-}
-:is([data-slot="card"], .rounded-xl.bg-card):is([data-lit], :focus-within:has(:focus-visible)) {
-  --lit: 1;
-}
-:is(a, button).rounded-xl.bg-card:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-/* An icon in the brand's colour is drawn with its light. Under the
- * pointer, the icon of whatever you can press takes it too, turning;
- * left alone: what sits on the light already, and what means danger. */
+/* The same inside a drawing: each stop repeats what the one before it was. */
 @keyframes aurora-stop {
   0%, 100% { stop-color: var(--flow-1); }
   25%, 75% { stop-color: var(--flow-2); }
   50% { stop-color: var(--flow-3); }
 }
 [data-aurora] stop { animation: aurora-stop 14s steps(35) infinite; }
-[data-aurora] stop:nth-child(2) { animation-delay: -3.5s; }
+[data-aurora] stop:nth-child(2) { animation-delay: -10.5s; }
 [data-aurora] stop:nth-child(3) { animation-delay: -7s; }
-svg.lucide.text-primary,
-.text-primary > svg.lucide {
-  stroke: url(#aurora-still) currentColor;
+
+/* What is chosen: a raised tone and full ink. What you are about to press, the same. */
+:is(.pill, :is([data-slot="button"], .group\/button):not(.bg-primary)):is([aria-pressed="true"], [aria-checked="true"], [aria-expanded="true"], [data-active], [data-on]) {
+  color: var(--foreground);
+  background-color: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--rim-2);
 }
-:is(button, a, [role="button"], [role="tab"], [role="menuitem"]):is(:hover, :focus-visible):not(.bg-primary, .text-destructive, .text-red-400, [class*="critical"]) svg.lucide:not([class*="destructive"], [class*="critical"], [class*="warning"], .bg-primary *, [data-nav-icon], [data-plain]),
-:is(.pill, [data-slot="button"], .group\/button, [data-slot="tabs-trigger"]):is([aria-pressed="true"], [aria-checked="true"], [aria-expanded="true"], [data-active], [data-on]):not(.bg-primary) svg.lucide {
-  stroke: url(#aurora-turn) currentColor;
+@media (hover: hover) {
+  :is([data-slot="button"], .group\/button, .pill, [data-slot="tabs-trigger"]):not(.bg-primary, .text-destructive, .text-red-400, :disabled, [aria-disabled="true"]):hover {
+    color: var(--foreground);
+    background-color: var(--fill-2);
+  }
+}
+/* Among boxes the chosen one wears the light as a ring, never as a fill. So
+ * does the assistant while you are with it, and it runs while it talks. */
+:is(.choice:is([aria-pressed="true"], [aria-checked="true"], [data-active], [data-on]), [data-picked], [data-control])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: var(--aurora);
+  mask: var(--hollow);
+  pointer-events: none;
+}
+[data-control]::after {
+  opacity: 0;
+  transition: opacity 320ms var(--out);
+}
+[data-control]:is(:focus-within, [data-open])::after { opacity: 0.8; }
+html:is([data-voice="listening"], [data-voice="speaking"], [data-voice="reading"]) [data-control]::after {
+  background: var(--aurora-loop) 0 0 / 300% 100%;
+  animation: aurora-run 14s steps(140) infinite;
+}
+
+/* Boxes: one opaque tone and its rim, to read on. */
+:is([data-slot="card"], .rounded-xl.bg-card) {
+  --tw-ring-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--rim);
+}
+:is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) {
+  /* Room before what is inside. */
+  border: 7px solid transparent;
+  background-clip: border-box;
+  border-radius: 24px;
+  outline: 1px solid var(--rim);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+@media (width < 40rem) {
+  :is([data-slot="card"]:not([data-size="sm"]), section.rounded-xl.bg-card) { border-width: 5px; border-radius: 20px; }
+}
+:is(a, button).rounded-xl.bg-card { transition: background-color 200ms; }
+:is(a, button).rounded-xl.bg-card:hover { background-color: color-mix(in srgb, var(--card), var(--foreground) 3%); }
+:is(a, button).rounded-xl.bg-card:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 /* ============================================================
@@ -861,13 +806,9 @@ svg.lucide.text-primary,
  * and its colours, and no rule of its own (brand.test.ts checks it).
  * ============================================================ */
 
-/* The page: the light comes from below, where the assistant is. It is
- * painted alive by living-light.tsx; this is its still, for a browser that
- * cannot. */
+/* The page is one plain tone; living-light.tsx puts on it the light of whoever is at work. */
 body {
   background-color: var(--background);
-  background-image: radial-gradient(80% 60% at 60% 100%, color-mix(in srgb, var(--flow-2) 9%, transparent), transparent 75%);
-  background-attachment: fixed;
 }
 /* Full-screen wrappers paint the page colour themselves; let the light through. */
 :is(body > .bg-background, body > div > .min-h-screen.bg-background) {
@@ -880,6 +821,12 @@ body {
 /* With the assistant's bar below, the page goes out before it. */
 @media (width >= 64rem) {
   [data-app-shell]:has([data-control]) main:not(:has([data-full])) { mask: linear-gradient(#000 calc(100% - 2rem), transparent); }
+}
+/* On a phone, what runs past the side fades into it until you get to the end. */
+@property --edge { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes goes-on { from { --edge: 3rem; } to { --edge: 0px; } }
+@media (width < 40rem) {
+  .goes-on { mask: linear-gradient(to left, transparent, #000 var(--edge)); animation: goes-on linear both; animation-timeline: scroll(self inline); }
 }
 /* Opening a menu puts you there: everything else steps back. */
 body::after {
@@ -927,35 +874,22 @@ body:has(:is([data-slot="dropdown-menu-content"], [data-slot="select-content"], 
 :is([data-slot="button"], .group\/button) {
   border-radius: 999px;
 }
-/* What decides stands on its own light; the focus ring stays on top of it. */
+/* What decides is full ink, one on a page: the light is for what happens. */
 :is([data-slot="button"], .group\/button).bg-primary {
-  --tw-inset-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
-  --tw-shadow: 0 12px 28px -14px color-mix(in srgb, var(--flow-2) 60%, transparent);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  transition: transform 300ms var(--spring), box-shadow 300ms var(--out), filter 300ms var(--out);
+  color: var(--background);
+  background: var(--foreground);
+  transition: transform 300ms var(--spring), background-color 200ms;
 }
-:is([data-slot="button"], .group\/button).bg-primary:hover {
-  --tw-shadow: 0 16px 36px -12px color-mix(in srgb, var(--flow-2) 80%, transparent);
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-}
-:is([data-slot="button"], .group\/button).bg-primary:active {
-  transform: scale(0.975);
-}
-/* What it does goes on a small round plate, and moves first. */
-:is([data-slot="button"], .group\/button).bg-primary:not(.size-6, .size-7, .size-8, .size-9, .size-10) > svg:first-of-type:not(.animate-spin) {
-  box-sizing: content-box;
-  margin: -4px -2px -4px -8px;
-  padding: 4px;
-  border-radius: 50%;
-  background-color: color-mix(in srgb, var(--primary-foreground) 13%, transparent);
-  transition: transform 400ms var(--spring);
-}
-:is([data-slot="button"], .group\/button).bg-primary:hover > svg:first-of-type { transform: translate(2px, -1px) scale(1.06); }
-/* One ring slides from tab to tab. */
+:is([data-slot="button"], .group\/button).bg-primary:hover { background-color: color-mix(in srgb, var(--foreground) 86%, var(--background)); }
+:is([data-slot="button"], .group\/button).bg-primary:active { transform: scale(0.975); }
+/* One plate slides from tab to tab. */
+[data-slot="tabs-trigger"][data-active] { color: var(--foreground); }
 [data-slot="tabs-indicator"] {
+  position: absolute;
   inset: var(--active-tab-top) auto auto 0;
-  box-sizing: border-box;
+  background-color: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--rim-2);
+  pointer-events: none;
   width: var(--active-tab-width);
   height: var(--active-tab-height);
   border-radius: 8px;
@@ -963,9 +897,9 @@ body:has(:is([data-slot="dropdown-menu-content"], [data-slot="select-content"], 
   transition: transform 320ms var(--out), width 320ms var(--out);
 }
 
-/* The menu. The light goes where the pointer goes;
- * where you are, the icon is drawn with the brand's light and a bar of it
- * stands at the edge of the window. Never a filled plate. */
+/* The menu. Where you are, the icon is drawn with the brand's light and a bar
+ * of it stands at the edge of the window. Once you are in a page the rest
+ * steps back, and comes whole as soon as you go to it. */
 aside[data-nav] {
   background-color: var(--sidebar);
   border-right-color: var(--rim);
@@ -993,16 +927,31 @@ aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
 }
 [data-nav-icon],
 [data-nav-text] {
-  transition: transform 260ms var(--out), width 240ms var(--spring), height 240ms var(--spring);
+  transition: transform 260ms var(--out), width 240ms var(--spring), height 240ms var(--spring), opacity 200ms;
 }
-[data-nav-item]:is(:hover, :focus-visible, [data-active="true"]) { color: var(--foreground); }
+[data-nav-item]:is(:hover, :focus-visible, [data-active="true"], [data-demo]) { color: var(--foreground); }
 [data-nav-item]:is(:hover, :focus-visible, [data-active="true"]) [data-nav-count] { color: var(--ink-2); }
 [data-nav-item]:is(:hover, :focus-visible) [data-nav-icon] { transform: scale(1.14); }
 [data-nav-item]:is(:hover, :focus-visible) [data-nav-text] { transform: translateX(2px); }
-[data-nav-item][data-active="true"] { background-color: var(--fill); }
+[data-nav-item][data-active="true"] { background-color: var(--fill-2); }
+@media (hover: hover) and (width >= 64rem) and (prefers-contrast: no-preference) {
+  aside[data-nav]:not(:hover, :has(:focus-visible, [data-popup-open])) {
+    :is([data-nav-group], [data-nav-item]:not([data-active="true"], [data-demo], .opacity-45)) {
+      color: var(--ink-3);
+      transition: color 420ms 300ms;
+    }
+    [data-nav-item]:not([data-active="true"], [data-demo], .opacity-45) [data-nav-icon] {
+      opacity: 0.72;
+      transition: opacity 420ms 300ms;
+    }
+    [data-nav-search] { box-shadow: none; }
+  }
+}
+/* Somebody waits for you: that figure never steps back. */
+[data-live] [data-nav-count] { color: var(--foreground); }
 [data-nav-item][data-active="true"] [data-nav-icon] { stroke: url(#aurora-still) currentColor; }
-/* Only in a menu. A card with colour down its side is what we never draw. */
-:is([data-nav-item][data-active="true"], nav [data-here])::before {
+/* Only in the menu, and once. A card with colour down its side is what we never draw. */
+[data-nav-item][data-active="true"]::before {
   content: "";
   position: absolute;
   left: 0;
@@ -1010,12 +959,11 @@ aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
   bottom: 11px;
   width: 3px;
   border-radius: 3px;
-  background: linear-gradient(180deg, var(--loop)) 0 0 / 100% 300%;
-  animation: bar-in 280ms var(--out), bar-run 14s steps(140) infinite;
+  background: linear-gradient(180deg, var(--flow-1), var(--flow-2), var(--flow-3));
+  animation: bar-in 280ms var(--out);
 }
 [data-nav-item][data-active="true"]::before { left: -0.75rem; top: 7px; bottom: 7px; border-radius: 0 3px 3px 0; }
 @keyframes bar-in { from { opacity: 0; transform: scaleY(0.2); } }
-@keyframes bar-run { to { background-position: 0 100%; } }
 @media (width >= 64rem) {
   [data-menu="rail"] [data-nav-item][data-active="true"]::before { left: -1.125rem; top: 9px; bottom: 9px; }
   /* Folded there are no figures: a point of light says somebody waits. */
@@ -1028,12 +976,7 @@ aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
     height: 6px;
     border-radius: 50%;
     background: var(--aurora);
-    animation: pulse-out 1.8s ease-out infinite;
   }
-}
-@keyframes pulse-out {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--flow-2) 40%, transparent); }
-  70%, 100% { box-shadow: 0 0 0 7px transparent; }
 }
 [data-menu="open"] [data-nav-search] {
   background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
@@ -1041,7 +984,7 @@ aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
 }
 
 /* The names of the pages, and the home headline (`Title` in title.tsx,
- * `Hero` in overview-header.tsx). */
+ * `Headline` in overview-header.tsx). */
 .hero-eyebrow {
   display: inline-flex;
   align-items: center;
@@ -1064,33 +1007,19 @@ aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
   border-radius: 50%;
   background: var(--aurora);
 }
-.hero-title { margin-top: 12px; }
 :is(.hero-title, .page-title) {
   font-weight: 300;
-  font-size: clamp(30px, 3.1vw, 44px);
-  line-height: 1.04;
-  letter-spacing: -0.035em;
+  font-size: clamp(24px, 2.3vw, 34px);
+  line-height: 1.12;
+  letter-spacing: -0.028em;
   color: var(--foreground);
   text-wrap: balance;
 }
-/* The first word, or how many: the only text the light touches unasked. */
-.hero-count {
-  display: inline-block;
+/* The name of a page steps back: what is in it matters. */
+.page-title {
   font-weight: 400;
-  /* Room for the tail of a g or a j. */
-  padding-bottom: 0.16em;
-  margin-bottom: -0.16em;
-  background: var(--aurora-loop) 0 0 / 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: aurora-run 14s steps(140) infinite;
-}
-@media (forced-colors: active) {
-  .hero-count {
-    background: none;
-    color: inherit;
-  }
+  font-size: 1.625rem;
+  letter-spacing: -0.02em;
 }
 
 /* ============================================================

@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { BrandSwitch } from "@/components/brand/brand-switch";
+import { DemoItems } from "@/components/demo/demo-menu";
 import { readAccountBrand, writeBrandCookie } from "@/lib/brand-choice";
 import {
   Bell,
   Building2,
   Check,
   ChevronsUpDown,
+  Clapperboard,
   Loader2,
   MessageSquare,
   Pencil,
@@ -17,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
+import { DEMO_SHEET } from "@/lib/demo/industries";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +46,8 @@ import { cn } from "@/lib/utils";
 //
 // Shown to owners in the sidebar. Lists the accounts they own, with
 // what's waiting in each, switches the active one, creates a new one
-// and renames the one in use. Switching changes which account every query on the page reads,
+// and renames the one in use. The demos are here too: another business
+// to open, left by opening your own. Switching changes which account every query on the page reads,
 // so it ends in a full reload rather than a client-side navigation:
 // nothing cached from the previous account may survive it.
 // ============================================================
@@ -77,6 +81,7 @@ async function fetchAccounts(): Promise<MyAccount[] | null> {
 
 export function AccountSwitcher() {
   const t = useTranslations("Sidebar.accounts");
+  const tDemo = useTranslations("Demo");
   const tBrand = useTranslations("Brand");
   const { account, refreshProfile } = useAuth();
   const [accounts, setAccounts] = useState<MyAccount[] | null>(null);
@@ -113,6 +118,9 @@ export function AccountSwitcher() {
   }, [applyList]);
 
   const others = (accounts ?? []).filter((a) => !a.is_active);
+  // An open demo is marked among the demos, not among your businesses.
+  const demo = account?.demo_world;
+  const mine = demo ? others : accounts ?? [];
   const waitingElsewhere = others.reduce(
     (sum, a) => sum + a.unread_notifications + a.waiting_conversations,
     0,
@@ -132,6 +140,7 @@ export function AccountSwitcher() {
         setBusy(null);
         return;
       }
+      localStorage.removeItem(DEMO_SHEET);
       // Each business comes back with the brand it was last used with.
       const brand = readAccountBrand(id);
       if (brand) writeBrandCookie(brand);
@@ -217,11 +226,19 @@ export function AccountSwitcher() {
           aria-label={t("trigger")}
           title={account?.name}
           data-nav-item
+          // An example is never mistaken for the business: it stays in plain sight.
+          data-demo={demo || undefined}
           className={cn(NAV_ROW, "w-full text-left")}
         >
-          <Building2 data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
+          {demo ? (
+            <Clapperboard data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
+          ) : (
+            <Building2 data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
+          )}
           <span className="min-w-0 flex-1 truncate rail:sr-only">{account?.name ?? "…"}</span>
-          {waitingElsewhere > 0 ? (
+          {demo ? (
+            <span data-nav-count className="shrink-0 text-xs font-normal rail:sr-only">{tDemo("name")}</span>
+          ) : waitingElsewhere > 0 ? (
             <span
               data-nav-count
               className="shrink-0 font-mono text-[11px] font-normal tabular-nums rail:hidden"
@@ -236,12 +253,12 @@ export function AccountSwitcher() {
           align="start"
           side="top"
           sideOffset={6}
-          className="w-72 max-w-[calc(100vw-2rem)] bg-popover text-popover-foreground ring-border"
+          className="w-80 max-w-[calc(100vw-2rem)] bg-popover text-popover-foreground ring-border"
         >
           <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
             {t("menuTitle")}
           </p>
-          {(accounts ?? []).map((a) => (
+          {mine.map((a) => (
             <DropdownMenuItem
               key={a.id}
               disabled={busy !== null}
@@ -254,7 +271,7 @@ export function AccountSwitcher() {
                 {busy === a.id ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : a.is_active ? (
-                  <Check className="size-4 text-primary" />
+                  <Check className="size-4" />
                 ) : null}
               </span>
               <span className="min-w-0 flex-1">
@@ -297,16 +314,20 @@ export function AccountSwitcher() {
             </p>
           ) : null}
           <DropdownMenuSeparator className="bg-border" />
-          <DropdownMenuItem
-            onClick={() => {
-              setName(account?.name ?? "");
-              setDialog("rename");
-            }}
-            className="flex cursor-pointer items-center gap-2"
-          >
-            <Pencil className="size-4" />
-            {t("rename")}
-          </DropdownMenuItem>
+          <DemoItems />
+          <DropdownMenuSeparator className="bg-border" />
+          {!demo && (
+            <DropdownMenuItem
+              onClick={() => {
+                setName(account?.name ?? "");
+                setDialog("rename");
+              }}
+              className="flex cursor-pointer items-center gap-2"
+            >
+              <Pencil className="size-4" />
+              {t("rename")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={() => {
               setName("");

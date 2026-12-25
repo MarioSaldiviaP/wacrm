@@ -710,7 +710,7 @@ function InboxPageInner() {
             agent hasn't collapsed it via the thread-header toggle (#258).
             Below `lg` it isn't rendered at all (`panelFits`), so the
             toggle — which is itself desktop-only — never affects it. */}
-        {contactPanelOpen && panelFits && (
+        {activeContact && contactPanelOpen && panelFits && (
           <div className="hidden lg:block">
             <ContactSidebar
               contact={activeContact}

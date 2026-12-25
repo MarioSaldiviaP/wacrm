@@ -77,8 +77,8 @@ export function SourcesSettings() {
                         <span className={cn('block truncate', count === 0 && !starred && 'text-muted-foreground')}>{tMedia(m)}</span>
                         <span className="block truncate text-xs text-muted-foreground" title={t(`how.${m}`)}>{t(`how.${m}`)}</span>
                       </span>
-                      <span aria-hidden className="hidden h-1 w-24 overflow-hidden rounded-full bg-(--rim-1) sm:block">
-                        <span className="aurora-live block h-full origin-left rounded-full transition-transform duration-500" style={{ transform: `scaleX(${count / most})` }} />
+                      <span aria-hidden className="hidden h-1 w-24 overflow-hidden rounded-full bg-(--fill-2) sm:block">
+                        <span className="block h-full bg-(--ink-2) origin-left rounded-full transition-transform duration-500" style={{ transform: `scaleX(${count / most})` }} />
                       </span>
                       <span className={cn('w-8 text-right font-mono text-sm tabular-nums', count === 0 && 'text-muted-foreground')} title={t('people', { count })}>{count}</span>
                       <span className="flex w-18 shrink-0 justify-end gap-1">

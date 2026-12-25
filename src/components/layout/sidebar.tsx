@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { usePolled } from "@/hooks/use-polled";
-import { useTotalUnread } from "@/hooks/use-total-unread";
+import { useWaitingChats } from "@/hooks/use-waiting-chats";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import {
   Crown,
@@ -19,7 +19,7 @@ import {
 import type { AccountRole } from "@/lib/auth/roles";
 import { browserTimeZone } from "@/lib/dashboard/overview";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
-import { DemoMenu } from "@/components/demo/demo-menu";
+import { ModeItem } from "@/components/layout/mode-toggle";
 import { bottomNavItems, NAV_ROW, NavGroup, navItems, NavLabel, SidebarFrame, type NavItem } from "@/components/layout/nav";
 
 // Per-role chip metadata used in the sidebar's account strip + the
@@ -86,7 +86,7 @@ export function Sidebar({ open = false, onClose, onSearch }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
-  const totalUnread = useTotalUnread();
+  const waitingChats = useWaitingChats();
   const unreadNotifications = useUnreadNotifications();
   const { data: waiting } = usePolled<Record<string, number>>(account ? `/api/menu?tz=${encodeURIComponent(browserTimeZone())}` : null, 60_000);
   // Only surface the account-name strip when it actually carries
@@ -104,12 +104,12 @@ export function Sidebar({ open = false, onClose, onSearch }: SidebarProps) {
 
   const row = (item: NavItem, index?: number) => {
     const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
-    // Notices are read on the dashboard, and unread chats in the inbox.
+    // Notices are read on the dashboard, and whoever waits is in the inbox.
     const [count, countLabel] =
       item.href === "/dashboard"
         ? [unreadNotifications, "unreadNotifications"]
         : item.href === "/inbox"
-          ? [totalUnread, "unreadConversations"]
+          ? [waitingChats, "accounts.waitingChats"]
           : [waiting?.[item.labelKey] ?? 0, `waiting.${item.labelKey}`];
     const said = count > 0 && t(countLabel, { count });
     const keys = index !== undefined && index < 10 && `Alt+${(index + 1) % 10}`;
@@ -187,67 +187,65 @@ export function Sidebar({ open = false, onClose, onSearch }: SidebarProps) {
               ) : null}
             </div>
           ) : null}
-          <div className="flex items-center gap-1 rail:flex-col-reverse">
-            <DropdownMenu>
-              <DropdownMenuTrigger data-nav-item className={cn(NAV_ROW, "min-w-0 flex-1 pl-2 text-left rail:flex-none")}>
-                <Avatar className="size-7 shrink-0">
-                  {profile?.avatar_url ? (
-                    <AvatarImage
-                      src={profile.avatar_url}
-                      alt={profile.full_name ?? t("defaultAvatar")}
-                    />
-                  ) : null}
-                  <AvatarFallback className="bg-primary/10 text-sm font-medium text-primary">
-                    {profile?.full_name?.charAt(0)?.toUpperCase() ??
-                      profile?.email?.charAt(0)?.toUpperCase() ??
-                      "U"}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="min-w-0 flex-1 truncate rail:sr-only">{profile?.full_name ?? t("defaultUser")}</span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                side="top"
-                sideOffset={6}
-                className="min-w-56 bg-popover text-popover-foreground ring-border"
+          <DropdownMenu>
+            <DropdownMenuTrigger data-nav-item className={cn(NAV_ROW, "w-full pl-2 text-left")}>
+              <Avatar className="size-7 shrink-0">
+                {profile?.avatar_url ? (
+                  <AvatarImage
+                    src={profile.avatar_url}
+                    alt={profile.full_name ?? t("defaultAvatar")}
+                  />
+                ) : null}
+                <AvatarFallback className="text-sm font-medium">
+                  {profile?.full_name?.charAt(0)?.toUpperCase() ??
+                    profile?.email?.charAt(0)?.toUpperCase() ??
+                    "U"}
+                </AvatarFallback>
+              </Avatar>
+              <span className="min-w-0 flex-1 truncate rail:sr-only">{profile?.full_name ?? t("defaultUser")}</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              side="top"
+              sideOffset={6}
+              className="min-w-56 bg-popover text-popover-foreground ring-border"
+            >
+              <p className="truncate px-2 py-1.5 text-xs text-muted-foreground">{profile?.email ?? ""}</p>
+              <DropdownMenuItem
+                render={
+                  <Link
+                    href="/settings?tab=profile"
+                    onClick={onClose}
+                    className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+                  />
+                }
               >
-                <p className="truncate px-2 py-1.5 text-xs text-muted-foreground">{profile?.email ?? ""}</p>
-                <DropdownMenuItem
-                  render={
-                    <Link
-                      href="/settings?tab=profile"
-                      onClick={onClose}
-                      className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-                    />
-                  }
-                >
-                  <User className="size-4" />
-                  {t("menuProfile")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  render={
-                    <Link
-                      href="/settings?tab=whatsapp"
-                      onClick={onClose}
-                      className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-                    />
-                  }
-                >
-                  <Settings className="size-4" />
-                  {t("menuSettings")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-border" />
-                <DropdownMenuItem
-                  onClick={signOut}
-                  className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
-                >
-                  <LogOut className="size-4" />
-                  {t("menuSignOut")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DemoMenu />
-          </div>
+                <User className="size-4" />
+                {t("menuProfile")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                render={
+                  <Link
+                    href="/settings?tab=whatsapp"
+                    onClick={onClose}
+                    className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+                  />
+                }
+              >
+                <Settings className="size-4" />
+                {t("menuSettings")}
+              </DropdownMenuItem>
+              <ModeItem />
+              <DropdownMenuSeparator className="bg-border" />
+              <DropdownMenuItem
+                onClick={signOut}
+                className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+              >
+                <LogOut className="size-4" />
+                {t("menuSignOut")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </>
       }
     >

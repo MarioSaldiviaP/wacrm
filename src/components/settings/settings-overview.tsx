@@ -1,289 +1,75 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, Loader2 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { ChevronDown } from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
 
-import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
-import { CURRENCIES } from '@/lib/currency';
+import { LineEnd } from '@/components/stream/stream-legend';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Card } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
+import { usePolled } from '@/hooks/use-polled';
+import type { EngineData, Piece } from '@/lib/engine/flow';
 
-import { SECTION_META, type SettingsSection } from './settings-sections';
-import { SettingsChip, StatusDot } from './settings-chip';
-import { ROLE_META } from './role-meta';
+import { PARTS } from './settings-sections';
 
-interface OverviewCounts {
-  members: number | null;
-  pendingInvites: number | null;
-  templates: number | null;
-  templatesPending: number | null;
-  tags: number | null;
-  customFields: number | null;
-}
-
-interface WhatsAppStatus {
-  configured: boolean;
-  connected: boolean;
-}
-
-export function SettingsOverview({
-  onSelect,
-}: {
-  onSelect: (section: SettingsSection) => void;
-}) {
-  const { user, profile, accountId, accountRole, defaultCurrency, canManageMembers } =
-    useAuth();
-  const { mode, theme } = useTheme();
-  const t = useTranslations('Settings.overview');
+/** Who you are here and which parts of the system are missing. The ones already set up are folded: the rail beside names them too. */
+export function SettingsOverview() {
+  const { profile, accountRole } = useAuth();
+  const { data, now } = usePolled<EngineData>('/api/engine', 60_000);
+  const t = useTranslations('Engine');
   const tRoles = useTranslations('Settings.roles');
-  const tSections = useTranslations('Settings.sections');
-  const tAppearance = useTranslations('Settings.appearance');
-
-  const [counts, setCounts] = useState<OverviewCounts | null>(null);
-  const [countsLoading, setCountsLoading] = useState(true);
-  // WhatsApp status is tracked separately: its health check decrypts the
-  // token and pings Meta, which is far slower than the cheap count
-  // queries. Gating it independently keeps a slow/flaky Meta round-trip
-  // from blanking the rest of the landing.
-  const [whatsapp, setWhatsapp] = useState<WhatsAppStatus | null>(null);
-  const [whatsappLoading, setWhatsappLoading] = useState(true);
-
-  useEffect(() => {
-    if (!user || !accountId) return;
-    let cancelled = false;
-    const supabase = createClient();
-    const acctId = accountId;
-
-    // Cheap counts — resolve fast, render immediately.
-    (async () => {
-      setCountsLoading(true);
-      const [membersRes, invitesRes, templatesTotal, templatesPending, tagsRes, fieldsRes] =
-        await Promise.allSettled([
-          fetch('/api/account/members', { cache: 'no-store' }).then((r) => r.json()),
-          canManageMembers
-            ? fetch('/api/account/invitations', { cache: 'no-store' }).then((r) =>
-                r.json(),
-              )
-            : Promise.resolve(null),
-          supabase
-            .from('message_templates')
-            .select('id', { count: 'exact', head: true })
-            .eq('account_id', acctId),
-          supabase
-            .from('message_templates')
-            .select('id', { count: 'exact', head: true })
-            .eq('account_id', acctId)
-            .eq('status', 'PENDING'),
-          supabase
-            .from('tags')
-            .select('id', { count: 'exact', head: true })
-            .eq('account_id', acctId),
-          supabase.from('custom_fields').select('id', { count: 'exact', head: true }),
-        ]);
-
-      if (cancelled) return;
-
-      const members =
-        membersRes.status === 'fulfilled' && Array.isArray(membersRes.value?.members)
-          ? membersRes.value.members.length
-          : null;
-      const pendingInvites =
-        invitesRes.status === 'fulfilled' &&
-        invitesRes.value &&
-        Array.isArray(invitesRes.value.invitations)
-          ? invitesRes.value.invitations.length
-          : null;
-
-      setCounts({
-        members,
-        pendingInvites,
-        templates:
-          templatesTotal.status === 'fulfilled'
-            ? templatesTotal.value.count ?? null
-            : null,
-        templatesPending:
-          templatesPending.status === 'fulfilled'
-            ? templatesPending.value.count ?? null
-            : null,
-        tags: tagsRes.status === 'fulfilled' ? tagsRes.value.count ?? null : null,
-        customFields:
-          fieldsRes.status === 'fulfilled' ? fieldsRes.value.count ?? null : null,
-      });
-      setCountsLoading(false);
-    })();
-
-    // WhatsApp connection status — slower, independent.
-    (async () => {
-      setWhatsappLoading(true);
-      const [row, health] = await Promise.allSettled([
-        supabase
-          .from('whatsapp_config')
-          .select('phone_number_id')
-          .eq('account_id', acctId)
-          .maybeSingle(),
-        fetch('/api/whatsapp/config', { cache: 'no-store' }).then((r) => r.json()),
-      ]);
-      if (cancelled) return;
-      setWhatsapp({
-        configured: row.status === 'fulfilled' && !!row.value.data?.phone_number_id,
-        connected: health.status === 'fulfilled' && !!health.value?.connected,
-      });
-      setWhatsappLoading(false);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id, accountId, canManageMembers]);
-
-  const displayName = profile?.full_name || profile?.email || t('yourAccount');
-  const initial = (profile?.full_name || profile?.email || 'U').charAt(0).toUpperCase();
-  const roleMeta = accountRole ? ROLE_META[accountRole] : null;
-  const RoleIcon = roleMeta?.icon;
-
-  const currencyLabel =
-    CURRENCIES.find((c) => c.code === defaultCurrency)?.label ?? defaultCurrency;
-  const themeName = tAppearance(`themes.${theme}.name`);
-
-  // Per-tile loading + subtitle. `null` counts render as a graceful
-  // fallback so a single failed query never blanks a tile.
-  const tiles: {
-    section: SettingsSection;
-    loading: boolean;
-    subtitle: ReactNode;
-  }[] = [
-    {
-      section: 'whatsapp',
-      loading: whatsappLoading,
-      subtitle: !whatsapp?.configured ? (
-        t('notSetup')
-      ) : whatsapp.connected ? (
-        <>
-          <StatusDot tone="ok" /> {t('connected')}
-        </>
-      ) : (
-        <>
-          <StatusDot tone="muted" /> {t('needsReconnecting')}
-        </>
-      ),
-    },
-    {
-      section: 'members',
-      loading: countsLoading,
-      subtitle:
-        counts?.members == null
-          ? t('viewTeamMembers')
-          : `${t('membersCount', { count: counts.members })}${
-              counts.pendingInvites
-                ? ` · ${t('pendingInvites', { count: counts.pendingInvites })}`
-                : ''
-            }`,
-    },
-    {
-      section: 'templates',
-      loading: countsLoading,
-      subtitle:
-        counts?.templates == null
-          ? t('manageTemplates')
-          : `${t('templatesCount', { count: counts.templates })}${
-              counts.templatesPending
-                ? ` · ${t('pendingReview', { count: counts.templatesPending })}`
-                : ''
-            }`,
-    },
-    {
-      section: 'deals',
-      loading: false,
-      subtitle: `${defaultCurrency} — ${currencyLabel}`,
-    },
-    {
-      section: 'fields',
-      loading: countsLoading,
-      subtitle:
-        counts?.tags == null && counts?.customFields == null
-          ? t('tagsAndFields')
-          : `${t('tagsCount', { count: counts?.tags ?? 0 })} · ${t('fieldsCount', {
-              count: counts?.customFields ?? 0,
-            })}`,
-    },
-    {
-      section: 'appearance',
-      loading: false,
-      subtitle: t('appearance', { mode: tAppearance(`modes.${mode}`), theme: themeName }),
-    },
-  ];
+  const format = useFormatter();
+  const name = profile?.full_name || profile?.email || '';
+  const missing = data?.pieces.filter((p) => !p.configured) ?? [];
+  const list = (pieces: Piece[]) => (
+    <ul className="-mx-3 mt-3 grid gap-x-8 sm:grid-cols-2">
+      {pieces.map((p) => {
+        const { icon: Icon, href } = PARTS[p.key];
+        return (
+          <li key={p.key}>
+            <Link
+              href={href}
+              title={p.setAt && p.setBy ? t('setBy', { name: p.setBy, when: format.relativeTime(new Date(p.setAt), now) }) : undefined}
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <LineEnd still={!p.configured} />
+              <Icon aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-(--ink-2)" />
+              <span className="min-w-0 flex-1 truncate">{t(`pieces.${p.key}`)}</span>
+              <span className="text-xs text-(--ink-2) tabular-nums">{p.configured ? p.count || '' : t('toSet')}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
-    <section className="animate-in fade-in-50 duration-200">
-      {/* Identity */}
-      <Card className="flex-row items-center gap-4 px-5 py-5">
+    <>
+      <div className="flex items-center gap-4">
         <Avatar size="lg" className="size-14">
-          {profile?.avatar_url ? (
-            <AvatarImage src={profile.avatar_url} alt={displayName} />
-          ) : null}
-          <AvatarFallback className="bg-primary/10 text-xl text-primary">
-            {initial}
-          </AvatarFallback>
+          {profile?.avatar_url && <AvatarImage src={profile.avatar_url} alt="" />}
+          <AvatarFallback className="bg-(--fill-2) text-xl">{name.charAt(0).toUpperCase()}</AvatarFallback>
         </Avatar>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-base font-semibold text-foreground">
-            {displayName}
-          </div>
-          {profile?.email ? (
-            <div className="truncate text-sm text-muted-foreground">
-              {profile.email}
-            </div>
-          ) : null}
+        <div className="min-w-0">
+          <p className="truncate text-base">{name}</p>
+          <p className="truncate text-sm text-(--ink-2)">
+            {[profile?.full_name && profile.email, accountRole && tRoles(accountRole)].filter(Boolean).join(' · ')}
+          </p>
         </div>
-        {roleMeta && RoleIcon ? (
-          <SettingsChip variant={roleMeta.variant}>
-            <RoleIcon />
-            {tRoles(accountRole!)}
-          </SettingsChip>
-        ) : null}
-      </Card>
-
-      {/* Status tiles */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {tiles.map(({ section, loading, subtitle }) => {
-          const meta = SECTION_META[section];
-          const Icon = meta.icon;
-          return (
-            <button
-              key={section}
-              type="button"
-              onClick={() => onSelect(section)}
-              className={cn(
-                'group flex items-start gap-3.5 rounded-xl border border-border bg-card p-4 text-left transition-colors',
-                'hover:border-primary-soft-2 hover:bg-card-2',
-              )}
-            >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                <Icon className="size-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">
-                  {tSections(section)}
-                </span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                  {loading ? (
-                    <>
-                      <Loader2 className="size-3 animate-spin" /> {t('loading')}
-                    </>
-                  ) : (
-                    subtitle
-                  )}
-                </span>
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-            </button>
-          );
-        })}
       </div>
-    </section>
+
+      {data && (
+        <section className="mt-10">
+          {missing.length > 0 && list(missing)}
+          <details className="group mt-6">
+            <summary className="-mx-3 flex w-fit cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-1 text-base transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+              {t('parts', { ready: data.pieces.length - missing.length, total: data.pieces.length })}
+              <ChevronDown aria-hidden className="size-4 text-(--ink-2) transition-transform group-open:rotate-180" />
+            </summary>
+            {list(data.pieces.filter((p) => p.configured))}
+          </details>
+        </section>
+      )}
+    </>
   );
 }

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Building2, Clapperboard, Loader2, Lock, LogOut, User } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, Clapperboard, Loader2, Lock, LogOut, User } from "lucide-react";
 
 import { bottomNavItems, NAV_ROW, NavGroup, navItems, NavLabel, SidebarFrame, type NavItem } from "@/components/layout/nav";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { INDUSTRIES } from "@/lib/demo/industries";
 import { cn } from "@/lib/utils";
 import { DemoButton, type SheetDemo } from "./sheet-demo";
 
@@ -105,7 +106,15 @@ export function SheetMenu({
       <span className="min-w-0 flex-1 truncate rail:sr-only">{person?.name ?? tSheet("nobody")}</span>
     </>
   );
-  const user = cn(NAV_ROW, "min-w-0 flex-1 pl-2 text-left rail:flex-none");
+  const user = cn(NAV_ROW, "w-full pl-2 text-left");
+  /** The example is another business: it opens where businesses are chosen. */
+  const away = !!demo && !here.startsWith(door);
+  const place = (
+    <>
+      <Building2 aria-hidden data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
+      <span className="min-w-0 flex-1 truncate rail:sr-only">{company ?? tSheet("demo.name")}</span>
+    </>
+  );
 
   return (
     <SidebarFrame
@@ -115,48 +124,50 @@ export function SheetMenu({
       home={door}
       footer={
         <>
-          {company && (
-            <p title={company} className={cn(NAV_ROW, "text-(--ink-2)")}>
-              <Building2 aria-hidden strokeWidth={1.5} className="size-[18px] shrink-0" />
-              <span className="min-w-0 flex-1 truncate rail:sr-only">{company}</span>
-            </p>
+          {demo ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger title={company} data-nav-item data-demo={away || undefined} className={cn(NAV_ROW, "w-full text-left")}>
+                {place}
+                {away && <span data-nav-count className="shrink-0 text-xs font-normal rail:sr-only">{tSheet("demo.name")}</span>}
+                <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 opacity-60 rail:hidden" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top" sideOffset={6} className="w-72 max-w-[calc(100vw-2rem)]">
+                <DropdownMenuItem render={<Link href={door} onClick={onClose} />}>
+                  <span className="flex size-4 shrink-0">{!away && <Check />}</span>
+                  <span className="truncate">{company ?? t("lines.dashboard")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">{tSheet("demo.hint")}</p>
+                {INDUSTRIES.filter(({ id }) => !demo.world || id === demo.world).map(({ id }) => (
+                  <DropdownMenuItem key={id} disabled={demo.busy !== null} onClick={() => void demo.open("/dashboard", id)}>
+                    <Clapperboard />
+                    <span className="truncate">{tDemo(`industries.${id}`)}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            company && <p title={company} className={cn(NAV_ROW, "text-(--ink-2)")}>{place}</p>
           )}
-          <div className="flex items-center gap-1 rail:flex-col-reverse">
-            {person ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger data-nav-item className={user}>{face}</DropdownMenuTrigger>
-                <DropdownMenuContent align="end" side="top" sideOffset={6} className="min-w-56">
-                  <p className="truncate px-2 py-1.5 text-xs text-muted-foreground">{person.email}</p>
-                  <DropdownMenuItem render={<Link href={`${door}#perfil`} onClick={onClose} />}>
-                    <User className="size-4" />
-                    {t("menuProfile")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={onBack ?? leave}>
-                    <LogOut className="size-4" />
-                    {onBack ? tDemo("back") : t("menuSignOut")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <p className={cn(user, "text-(--ink-2)")}>{face}</p>
-            )}
-            {demo && (
-              <DemoButton
-                demo={demo}
-                to="/dashboard"
-                data-on={here === "/dashboard" ? "" : undefined}
-                className="pill h-9 shrink-0 gap-1.5 px-3 text-[13px] rail:h-11 rail:w-11 rail:justify-center rail:px-0"
-              >
-                {(busy) => (
-                  <>
-                    {busy ? <Loader2 className="size-4 animate-spin" /> : <Clapperboard strokeWidth={1.5} className="size-4" />}
-                    <span className="rail:sr-only">{tSheet("demo.name")}</span>
-                  </>
-                )}
-              </DemoButton>
-            )}
-          </div>
+          {person ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger data-nav-item className={user}>{face}</DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="top" sideOffset={6} className="min-w-56">
+                <p className="truncate px-2 py-1.5 text-xs text-muted-foreground">{person.email}</p>
+                <DropdownMenuItem render={<Link href={`${door}#perfil`} onClick={onClose} />}>
+                  <User className="size-4" />
+                  {t("menuProfile")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onBack ?? leave}>
+                  <LogOut className="size-4" />
+                  {onBack ? tDemo("back") : t("menuSignOut")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <p className={cn(user, "text-(--ink-2)")}>{face}</p>
+          )}
         </>
       }
     >

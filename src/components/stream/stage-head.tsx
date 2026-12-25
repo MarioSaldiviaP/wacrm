@@ -15,6 +15,7 @@ export function StageHead({
   share,
   focus = false,
   open = false,
+  quiet = false,
   href,
   onSelect,
   onLit,
@@ -33,6 +34,8 @@ export function StageHead({
   focus?: boolean
   /** What it leads to is open. */
   open?: boolean
+  /** Its name and how many; the rest is there for whoever points at it. */
+  quiet?: boolean
   /** Where it leads: a page, or something to do on this one. */
   href?: string
   onSelect?: () => void
@@ -40,14 +43,20 @@ export function StageHead({
   className?: string
 }) {
   const t = useTranslations('Pipelines.board')
+  const held = stopped > 0 && (
+    <span className="flex items-center gap-1.5 truncate text-xs text-foreground/85">
+      <span aria-hidden className="size-2 shrink-0 rounded-full ring-[1.5px] ring-muted-foreground ring-inset" />
+      {t('stopped', { count: stopped })}
+    </span>
+  )
   const inside = (
     <>
-      <span className="block truncate text-sm font-medium" title={name}>{name}</span>
+      <span className={cn('text-sm', quiet ? 'line-clamp-2 leading-tight text-(--ink-2) max-sm:text-[10px] max-sm:hyphens-auto max-sm:wrap-anywhere' : 'block truncate font-medium')} title={name}>{name}</span>
       {(href || onSelect) && (
         <ArrowUpRight
           aria-hidden
           className={cn(
-            'absolute top-3 right-2 size-4 rounded bg-muted text-foreground opacity-0 transition duration-200 group-hover:opacity-100 group-focus-visible:opacity-100',
+            'absolute top-3 right-2 size-4 rounded text-foreground opacity-0 transition duration-200 group-hover:opacity-100 group-focus-visible:opacity-100',
             open && 'rotate-90 opacity-100',
           )}
         />
@@ -56,22 +65,24 @@ export function StageHead({
         {mark ? (
           <span className="text-2xl leading-none font-light tracking-tight tabular-nums">{mark}</span>
         ) : (
-          <span className={cn('text-[32px] leading-none font-light tracking-tight tabular-nums', !here && 'text-muted-foreground/60')}>
+          <span className={cn('leading-none font-light tracking-tight tabular-nums', quiet ? 'text-[28px]' : 'text-[32px]', !here && 'text-(--ink-3)')}>
             <span className="sr-only">{here}</span>
             <span aria-hidden className="count" style={{ '--n': here } as CSSProperties} />
           </span>
         )}
-        {stopped > 0 && (
-          <span className="flex items-center gap-1.5 truncate text-xs text-foreground/85">
-            <span aria-hidden className="size-2 shrink-0 rounded-full ring-[1.5px] ring-muted-foreground ring-inset" />
-            {t('stopped', { count: stopped })}
-          </span>
-        )}
+        {!quiet && held}
       </span>
-      {note !== undefined && <span className="mt-1.5 block min-h-4 truncate text-xs text-muted-foreground tabular-nums">{note}</span>}
-      {share !== undefined && (
+      {quiet ? (
+        <span className={cn('mt-2 flex h-4 flex-wrap items-center gap-x-2 overflow-hidden text-xs text-(--ink-2) tabular-nums transition-opacity duration-200 group-focus-visible:opacity-100 max-sm:hidden', !focus && 'opacity-0')}>
+          {held}
+          <span className="truncate">{note}</span>
+        </span>
+      ) : (
+        note !== undefined && <span className="mt-1.5 block min-h-4 truncate text-xs text-muted-foreground tabular-nums">{note}</span>
+      )}
+      {share !== undefined && !quiet && (
         <span aria-hidden className="mt-2 block h-0.5 rounded-full bg-(--fill-2)">
-          <span className={cn('block h-full origin-left rounded-full transition-transform duration-500 ease-out', focus ? 'aurora-live' : 'bg-(--ink-3)')} style={{ transform: `scaleX(${share})` }} />
+          <span className={cn('block h-full origin-left rounded-full transition-transform duration-500 ease-out', focus ? 'bg-primary' : 'bg-(--ink-3)')} style={{ transform: `scaleX(${share})` }} />
         </span>
       )}
     </>
@@ -80,9 +91,11 @@ export function StageHead({
     onPointerEnter: onLit && (() => onLit(true)),
     onPointerLeave: onLit && (() => onLit(false)),
     className: cn(
-      'group relative block px-3 pt-4 pb-3 text-left transition-opacity duration-220',
+      'group relative px-3 pt-4 pb-3 text-left transition-opacity duration-220',
+      // Whatever its name takes, every figure stands on the same line.
+      quiet ? 'flex flex-col justify-end max-sm:px-1' : 'block',
       (href || onSelect) && 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
-      open && 'bg-(--fill)',
+      open && 'rounded-2xl bg-(--fill)',
       className,
     ),
   }

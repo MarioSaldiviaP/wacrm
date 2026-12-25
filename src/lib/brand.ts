@@ -1,9 +1,10 @@
 /**
  * Brands of this deployment.
  *
- * The codebase is wacrm; this fork is Bossmaker WSP, the WhatsApp CRM of
- * Bossmaker One, and that is its first brand. A client can run the same
- * product under its own: WSP Commerce is one. The interface is one for
+ * The codebase is wacrm; this fork is Bossmaker WSP, and that is its first
+ * brand. Bossmaker is one brand with two products, One and WSP: same mark,
+ * same light, one name each. A client can run this one under a brand of
+ * its own: WSP Commerce is one. The interface is one for
  * all of them (globals.css); a brand brings its name, its mark, its
  * faces and its colours, and nothing else.
  *
@@ -37,8 +38,8 @@ export interface BrandDef {
   name: string;
   /** The name in two tones — `lead` at full ink, `tail` receding. */
   wordmark: { lead: string; tail: string };
-  /** Second line under the name on sign-in screens. */
-  byline: string;
+  /** Whose product it is, under the name of a client's brand on sign-in screens. */
+  byline?: string;
   /** Default document title. */
   title: string;
   /** Isotype for the browser tab and sign-in screens (served from /public). */
@@ -68,8 +69,7 @@ export const BRANDS: Record<BrandId, BrandDef> = {
     id: 'bossmaker-wsp',
     name: 'Bossmaker WSP',
     wordmark: { lead: 'Bossmaker', tail: 'WSP' },
-    byline: 'Bossmaker One',
-    title: 'Bossmaker WSP · Bossmaker One',
+    title: 'Bossmaker WSP',
     // The isotype is two strokes, always in line, never on a solid
     // plate: aurora for the tab and sign-in, plain ink inside the app.
     iconSrc: '/brand/bossmaker-isotipo.svg',
@@ -80,18 +80,18 @@ export const BRANDS: Record<BrandId, BrandDef> = {
     lockup: 'inline',
     forcedMode: 'dark',
     descriptions: {
-      en: 'Bossmaker WSP — your WhatsApp CRM with a sales agent that answers around the clock. Part of Bossmaker One.',
-      es: 'Bossmaker WSP: tu CRM de WhatsApp con un agente vendedor que atiende las 24 horas. Parte de Bossmaker One.',
-      pt: 'Bossmaker WSP: seu CRM de WhatsApp com um agente de vendas que atende 24 horas. Parte do Bossmaker One.',
-      ko: 'Bossmaker WSP — 24시간 응대하는 영업 에이전트를 갖춘 WhatsApp CRM. Bossmaker One의 일부입니다.',
+      en: 'Bossmaker WSP — your WhatsApp CRM with a sales agent that answers around the clock.',
+      es: 'Bossmaker WSP: tu CRM de WhatsApp con un agente vendedor que atiende las 24 horas.',
+      pt: 'Bossmaker WSP: seu CRM de WhatsApp com um agente de vendas que atende 24 horas.',
+      ko: 'Bossmaker WSP — 24시간 응대하는 영업 에이전트를 갖춘 WhatsApp CRM.',
     },
   },
   'wsp-commerce': {
     id: 'wsp-commerce',
     name: 'WSP Commerce',
     wordmark: { lead: 'WSP Commerce', tail: '' },
-    byline: 'by Bossmaker One',
-    title: 'WSP Commerce by Bossmaker One',
+    byline: 'by Bossmaker',
+    title: 'WSP Commerce by Bossmaker',
     iconSrc: '/brand/wsp-icon.svg',
     markSrc: '/brand/wsp-icon.svg',
     markRatio: 1,

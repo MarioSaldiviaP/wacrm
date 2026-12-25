@@ -127,6 +127,9 @@ export interface Contact {
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
    *  Inbox conversation list, for tag filtering). Absent otherwise. */
   tags?: Tag[];
+  /** Hydrated by the pipeline, to tell when somebody last talked to them. Absent otherwise. */
+  conversations?: { last_message_at: string | null }[];
+  voice_calls?: { started_at: string }[];
 }
 
 export interface Tag {

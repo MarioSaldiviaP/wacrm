@@ -1,19 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { BrandAccountSync } from "@/hooks/use-brand";
 import { useSheetGuest } from "@/hooks/use-sheet-guest";
 import { leaveDemo } from "@/components/demo/demo-menu";
 import { Sidebar } from "@/components/layout/sidebar";
-import { Header } from "@/components/layout/header";
+import { hasBar, Header } from "@/components/layout/header";
 import { CommandMenu } from "@/components/layout/command-menu";
 import { ControlChat } from "@/components/control/control-chat";
 import type { SheetDemo } from "@/components/sheets/sheet-demo";
 import { SheetMenu } from "@/components/sheets/sheet-menu";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
+import { cn } from "@/lib/utils";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 
@@ -27,6 +28,7 @@ const HERE: SheetDemo = { ready: true, busy: null, open: async () => {} };
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { user, profile, loading, accountId } = useAuth();
   const guest = useSheetGuest();
+  const pathname = usePathname();
   const router = useRouter();
   const t = useTranslations("DashboardShell");
 
@@ -90,7 +92,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           onOpenSearch={openSearch}
         />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
-        <main className="page-enter relative flex-1 overflow-y-auto p-4 pb-10 has-data-full:p-0! sm:px-6 lg:px-8 lg:pt-3">
+        <main id="page" tabIndex={-1} className={cn("outline-none", "page-enter relative flex-1 overflow-y-auto p-4 pb-10 has-data-full:p-0! sm:px-6 lg:px-8", hasBar(pathname, Boolean(guest)) ? "lg:pt-3" : "lg:pt-6")}>
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />

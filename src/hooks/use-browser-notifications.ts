@@ -38,7 +38,7 @@ export function useBrowserNotifyPref(): boolean {
  * <BrowserNotificationsListener />) so alerts fire on any page.
  *
  * Listens for realtime INSERTs on `messages` — RLS scopes the stream to
- * the caller's account, same as useTotalUnread / useRealtime. Only
+ * the caller's account, same as useWaitingChats / useRealtime. Only
  * live events are considered: there is no initial fetch, so an existing
  * backlog never produces a burst of alerts on page load.
  *

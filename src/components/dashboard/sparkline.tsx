@@ -14,10 +14,9 @@ export function Sparkline({ values }: { values: (number | null)[] }) {
             <Area
               type="monotone"
               dataKey="v"
-              stroke="url(#aurora-wide)"
-              strokeWidth={2}
-              fill="url(#aurora-wide)"
-              fillOpacity={0.12}
+              stroke="var(--ink-2)"
+              strokeWidth={1.5}
+              fill="var(--fill-2)"
               connectNulls
               dot={false}
               isAnimationActive={false}

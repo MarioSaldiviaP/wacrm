@@ -2,11 +2,10 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ArrowRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
-import { Card } from '@/components/ui/card'
 import { createClient } from '@/lib/supabase/client'
+import { PanelSection } from './panel-section'
 
 /** The last day of an account that looks after a portfolio. Nothing for one that doesn't. */
 export function CareStrip() {
@@ -39,19 +38,15 @@ export function CareStrip() {
     { key: 'claims', value: day.kinds.claim ?? 0, href: '/service?kind=claim' },
   ]
   return (
-    <Card data-spot className="rise gap-0 py-0">
-      <div className="flex items-center justify-between px-4 pt-4">
-        <h2 className="text-[11px] text-(--ink-2) uppercase">{t('today')}</h2>
-        <Link href="/service" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary">{t('goService')}<ArrowRight className="size-3" aria-hidden /></Link>
-      </div>
-      <div className="grid grid-cols-2 gap-1 p-2 sm:grid-cols-5">
+    <PanelSection title={t('today')} link={{ href: '/service', label: t('goService') }}>
+      <div className="-mx-3 grid grid-cols-2 gap-1 sm:grid-cols-5">
         {facts.map((f) => (
           <Link key={f.key} href={f.href} className="group rounded-[13px] p-3 transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            <span className="block w-fit text-[28px] leading-none font-light tabular-nums group-hover:text-primary">{f.value}</span>
-            <span className="mt-1.5 block text-xs text-muted-foreground">{t(`day.${f.key}`)}</span>
+            <span className="block text-[28px] leading-none font-light tabular-nums">{f.value}</span>
+            <span className="mt-2 block text-sm text-(--ink-2)">{t(`day.${f.key}`)}</span>
           </Link>
         ))}
       </div>
-    </Card>
+    </PanelSection>
   )
 }

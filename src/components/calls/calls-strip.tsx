@@ -3,13 +3,12 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
-import { StatTile } from '@/components/dashboard/stat-tile';
 import { ProcessMap } from '@/components/stream/process-map';
 import { StreamLegend } from '@/components/stream/stream-legend';
 import { paceOf, type Traveler } from '@/lib/stream';
 import { callReach, callStats, type CallFigures } from '@/lib/voice/stats';
 
-const STEPS = ['total', 'answered', 'interested', 'writes'] as const;
+const STEPS = ['made', 'answered', 'writes'] as const;
 
 /** A set of calls as the process they are: each one falls where it got to. */
 export function CallProcess({
@@ -37,29 +36,24 @@ export function CallProcess({
     [calls, now],
   );
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-3 gap-4 sm:max-w-xl">
-        <StatTile title={t('total')} value={s.total} />
-        <StatTile index={1} title={t('next')} value={s.followUps} info={t('nextFoot')} />
-        <StatTile index={2} title={t('minutes')} value={s.minutes} info={t('minutesFoot', { amount: s.costUsd.toFixed(2) })} />
+    <section className="rise">
+      <ProcessMap
+        className="h-28"
+        min="5rem"
+        people={people}
+        lit={lit}
+        onLit={setLit}
+        onPick={onPick}
+        tell={(id) => calls.find((c) => c.id === id)?.next_step}
+        stages={STEPS.map((key, i) => {
+          const here = people.filter((p) => p.at >= i).length;
+          return { key, name: t(key), here, note: i ? tStream('reached', { percent: Math.round((here / people.length) * 100) }) : undefined };
+        })}
+      />
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-(--ink-2)">
+        <StreamLegend moving={t('agreed')} still={t('ended')} />
+        <span title={t('minutesFoot', { amount: s.costUsd.toFixed(2) })} className="tabular-nums">{t('minutes', { count: s.minutes })}</span>
       </div>
-      {s.total > 0 && (
-        <section className="rise overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-          <ProcessMap
-            className="h-32"
-            people={people}
-            lit={lit}
-            onLit={setLit}
-            onPick={onPick}
-            tell={(id) => calls.find((c) => c.id === id)?.next_step}
-            stages={STEPS.map((key, i) => {
-              const share = people.filter((p) => p.at >= i).length / people.length;
-              return { key, name: t(i ? key : 'made'), share, note: i ? tStream('reached', { percent: Math.round(share * 100) }) : t('noAnswer') };
-            })}
-          />
-          <StreamLegend className="px-4 pt-1 pb-4" moving={t('agreed')} still={t('ended')} />
-        </section>
-      )}
-    </div>
+    </section>
   );
 }

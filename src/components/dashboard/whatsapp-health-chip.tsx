@@ -8,12 +8,12 @@ import { useAuth } from '@/hooks/use-auth'
 import type { PhoneHealth } from '@/lib/whatsapp/phone-health'
 import { cn } from '@/lib/utils'
 
-const DOT_CLASS = {
-  GREEN: 'bg-primary',
+const DOT_CLASS: Partial<Record<PhoneHealth['quality'] | PhoneHealth['state'], string>> = {
   YELLOW: 'bg-status-warning',
   RED: 'bg-status-critical',
-  UNKNOWN: 'bg-muted-foreground/60',
-} as const
+  disconnected: 'bg-status-critical',
+  unavailable: 'bg-muted-foreground/60',
+}
 
 /**
  * Where the chip asks. The answer is cached by the browser for five
@@ -56,12 +56,14 @@ export function usePhoneHealth(): PhoneHealth | null {
   return account?.demo_world ? SAMPLE : real
 }
 
-export function WhatsAppHealthChip() {
+/** Says something only when that number needs a look: a healthy one is just how it should be. */
+export function WhatsAppHealthChip({ className }: { className?: string }) {
   const t = useTranslations('Dashboard.overview.health')
   const format = useFormatter()
   const health = usePhoneHealth()
 
-  if (!health) return null
+  const dot = health && DOT_CLASS[health.state === 'connected' ? health.quality : health.state]
+  if (!health || !dot) return null
 
   const limit =
     health.limit?.kind === 'unlimited'
@@ -77,14 +79,11 @@ export function WhatsAppHealthChip() {
         ? t('unavailable')
         : [health.displayPhoneNumber, t(`quality.${health.quality}`), limit].filter(Boolean).join(' · ')
 
-  const dot =
-    health.state === 'connected' ? DOT_CLASS[health.quality] : health.state === 'disconnected' ? DOT_CLASS.RED : DOT_CLASS.UNKNOWN
-
   return (
     <Link
       href="/settings?tab=whatsapp"
       title={t('title')}
-      className="pill max-w-full text-xs"
+      className={cn('inline-flex max-w-full items-center gap-2', className)}
     >
       <span className={cn('size-2 shrink-0 rounded-full', dot)} aria-hidden />
       <span className="truncate">{label}</span>

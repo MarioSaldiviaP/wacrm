@@ -12,7 +12,6 @@ import {
   ratio,
   setupSteps,
   splitDuration,
-  waitTone,
   type SeriesPoint,
 } from './overview'
 
@@ -123,14 +122,6 @@ describe('splitDuration', () => {
   it('splits hours and days with a remainder', () => {
     expect(splitDuration(134)).toEqual({ unit: 'hours', value: 2, remainder: 14 })
     expect(splitDuration(1500)).toEqual({ unit: 'days', value: 1, remainder: 1 })
-  })
-})
-
-describe('waitTone', () => {
-  it('escalates at the target and at three times the target', () => {
-    expect(waitTone(4, 5)).toBe('normal')
-    expect(waitTone(5, 5)).toBe('warning')
-    expect(waitTone(15, 5)).toBe('critical')
   })
 })
 

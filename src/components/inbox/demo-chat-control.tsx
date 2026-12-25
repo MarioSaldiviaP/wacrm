@@ -123,16 +123,9 @@ export function DemoChatControl({
 
   return (
     <div data-demo-chat="off">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="w-full"
-        onClick={() => setConfirming(true)}
-      >
-        <FlaskConical className="mr-2 h-3.5 w-3.5" /> {t("file")}
+      <Button type="button" size="sm" variant="ghost" className="-ml-3 font-normal" title={t("fileHint")} onClick={() => setConfirming(true)}>
+        <FlaskConical /> {t("file")}
       </Button>
-      <p className="mt-1.5 px-1 text-xs text-muted-foreground">{t("fileHint")}</p>
     </div>
   );
 }

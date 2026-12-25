@@ -16,6 +16,7 @@ export function ClientGrid({
   files,
   stages,
   now,
+  needy,
   side,
   onChanged,
   initialOpen = null,
@@ -23,6 +24,8 @@ export function ClientGrid({
   files: ClientFile[]
   stages: Stage[]
   now: number
+  /** Who needs something in this list, besides what each file says. */
+  needy?: ReadonlySet<string>
   side: (file: ClientFile) => ReactNode
   onChanged: () => void
   initialOpen?: string | null
@@ -35,7 +38,7 @@ export function ClientGrid({
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {files.slice(0, pages * PAGE).map((f, i) => (
           <li key={f.id}>
-            <ClientCard file={f} now={now} index={i} open={f.id === openId} onOpen={() => morph(() => setOpenId(f.id))} side={side(f)} />
+            <ClientCard file={f} now={now} index={i} open={f.id === openId} needy={needy?.has(f.id)} onOpen={() => morph(() => setOpenId(f.id))} side={side(f)} />
           </li>
         ))}
       </ul>

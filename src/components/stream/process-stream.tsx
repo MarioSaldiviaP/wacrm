@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useMemo, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 
-import { ease, hashOf, processStrands, SAMPLES, type Strand, type Traveler } from '@/lib/stream'
+import { ease, hashOf, perLine, processStrands, SAMPLES, type Strand, type Traveler } from '@/lib/stream'
 import { cn } from '@/lib/utils'
 import { lightOf, MotionCanvas, type Frame } from './motion-canvas'
 
@@ -21,7 +21,7 @@ interface Picture {
   stages: number
   w: number
   h: number
-  /** Where the current starts, past the ways in. */
+  /** Where the current starts, past the agent. */
   left: number
   since: number
   first: boolean
@@ -30,6 +30,8 @@ interface Picture {
   t: number
   /** How present the hand is, 0 to 1. */
   near: number
+  /** How open the thread of those who left is, 0 to 1. */
+  open: number
 }
 /** How far the hand is felt, in pixels. */
 const REACH = 64
@@ -37,12 +39,11 @@ const REACH = 64
 const DOT = 3.5
 const COMET = 9
 
-/** The whole line, smoothed through its points. */
-export function trace(ctx: CanvasRenderingContext2D, path: Float32Array) {
-  const last = path.length / 2 - 1
+/** The line, smoothed through its points: whole, or from one of them to another. */
+export function trace(ctx: CanvasRenderingContext2D, path: Float32Array, first = 0, last = path.length / 2 - 1) {
   ctx.beginPath()
-  ctx.moveTo(path[0], path[1])
-  for (let i = 1; i < last; i++) {
+  ctx.moveTo(path[first * 2], path[first * 2 + 1])
+  for (let i = first + 1; i < last; i++) {
     const x = path[i * 2]
     const y = path[i * 2 + 1]
     ctx.quadraticCurveTo(x, y, (x + path[i * 2 + 2]) / 2, (y + path[i * 2 + 3]) / 2)
@@ -88,14 +89,16 @@ export function run(ctx: CanvasRenderingContext2D, line: { path: Float32Array; l
 /**
  * A process at work: one line per person, falling at the stage where
  * they are. Lit and running: somebody takes them forward. Grey, still
- * and hollow: nobody does. There is no other colour to learn. Under the
- * hand they answer as strings do: the ones it touches light up and ring.
+ * and hollow: nobody does. There is no other colour to learn. Whoever
+ * left the path goes down with the others, as one thread that opens when
+ * they are looked at. Under the hand they answer as strings do: the ones
+ * it touches light up and ring. With one person in front, whatever
+ * brought them there, it says who they are where their line ends.
  */
 export function ProcessStream({
   people,
   stages,
-  gates = 0,
-  gateRef,
+  leadRef,
   lit,
   onLit,
   onPick,
@@ -107,9 +110,8 @@ export function ProcessStream({
   people: Traveler[]
   /** How many stages the process has. */
   stages: number
-  /** How many ways in there are, and what stands over them: it is as wide. */
-  gates?: number
-  gateRef?: RefObject<HTMLElement | null>
+  /** What stands over the ways in: as wide as them, with a `data-gate` as high as each one. */
+  leadRef?: RefObject<HTMLElement | null>
   /** The people to bring forward; the rest step back. */
   lit?: ReadonlySet<string> | null
   /** The one under the pointer. */
@@ -120,10 +122,16 @@ export function ProcessStream({
   paused?: boolean
   className?: string
 }) {
-  const [tip, setTip] = useState<{ who: Traveler; x: number; y: number } | null>(null)
-  const picture = useRef<Picture>({ people: null, stages: 0, w: 0, h: 0, left: 0, since: 0, first: true, lines: [], t: 0, near: 0 })
+  const picture = useRef<Picture>({ people: null, stages: 0, w: 0, h: 0, left: 0, since: 0, first: true, lines: [], t: 0, near: 0, open: 0 })
   const hand = useRef({ x: 0, y: 0, on: false })
   const under = useRef<string | null>(null)
+  const tip = useRef<HTMLDivElement>(null)
+  // The lines that stand for them: their own or, when there are too many people, the one they share.
+  const on = useMemo(() => {
+    const each = perLine(people.length)
+    return lit && new Set(people.flatMap((p, i) => (lit.has(p.id) ? people[i - (i % each)].id : [])))
+  }, [people, lit])
+  const who = lit?.size === 1 ? people.find((p) => lit.has(p.id)) : undefined
 
   const draw = useCallback(
     (frame: Frame) => {
@@ -135,8 +143,13 @@ export function ProcessStream({
       const pic = picture.current
       if (pic.people !== people || pic.w !== w || pic.h !== h || pic.stages !== stages) {
         const before = new Map(pic.w === w ? pic.lines.map((l) => [l.id, l]) : [])
-        const left = gates ? (gateRef?.current?.offsetWidth ?? 0) : 0
-        pic.lines = processStrands(people, stages, w, h, gates ? { width: left, gates } : undefined).map((s) => {
+        const over = leadRef?.current?.getBoundingClientRect()
+        const left = over?.width ?? 0
+        const gates = [...(leadRef?.current?.querySelectorAll('[data-gate]') ?? [])].map((row) => {
+          const { top, height } = row.getBoundingClientRect()
+          return top + height / 2 - over!.top
+        })
+        pic.lines = processStrands(people, stages, w, h, over && { width: left, gates }).map((s) => {
           const was = before.get(s.id)
           return { ...s, from: was?.base.slice() ?? null, base: s.path.slice(), now: s.path.slice(), glow: was?.glow ?? 0 }
         })
@@ -144,12 +157,16 @@ export function ProcessStream({
         Object.assign(pic, { people, stages, w, h, left, since: t })
       }
       const lines = pic.lines
-      const front = (l: Line) => !lit || lit.has(l.id)
+      const front = (l: Line) => !on || on.has(l.id)
       const light = lightOf(frame, w)
       const soon = still ? 1 : 1 - Math.exp((pic.t - t) * 9)
       pic.t = t
       pic.near += (Number(hand.current.on) - pic.near) * soon
-      const one = lit?.size === 1
+      const one = on?.size === 1
+      const gone = lines.filter((l) => l.out)
+      // They, and nobody else, are the ones looked at.
+      const looked = gone.some((l) => on?.has(l.id)) && lines.every((l) => l.out || !on?.has(l.id))
+      pic.open += (Number(looked) - pic.open) * soon
       const swing = Math.min(2.2, (h * 0.46) / Math.max(1, lines.length) / 3)
 
       lines.forEach((l, i) => {
@@ -168,7 +185,7 @@ export function ProcessStream({
           }
           const x = l.base[s * 2]
           const free = l.moving && l.level ? Math.min(1, Math.max(0, (l.level - u) / l.level) * 2.5, Math.max(0, x - pic.left) / 90) : 0
-          l.now[s * 2] = x
+          l.now[s * 2] = l.out ? x + l.fan * pic.open * ease((u - l.level) / (1 - l.level)) : x
           l.now[s * 2 + 1] = l.base[s * 2 + 1] + Math.sin(x * 0.012 - t * 0.9) * swing * free
           const far = pic.near > 0.01 ? Math.hypot(x - hand.current.x, l.base[s * 2 + 1] - hand.current.y) / REACH : 9
           if (far > 2.5) continue
@@ -176,7 +193,8 @@ export function ProcessStream({
           touch = Math.max(touch, pull)
           if (l.moving) l.now[s * 2 + 1] += Math.sin(t * 17 + i * 1.7 + x * 0.05) * 1.6 * pull
         }
-        const target = !front(l) ? 0.13 : one ? 1 : lit ? 0.85 : (l.moving ? 0.56 : 0.45) + 0.4 * touch
+        const rest = l.out ? 0.05 : l.moving ? 0.6 : 0.42
+        const target = !front(l) ? rest / 5 : one ? 1 : on && (looked || !l.out) ? 0.85 : rest + 0.4 * touch
         l.glow += (target - l.glow) * soon
       })
 
@@ -198,17 +216,31 @@ export function ProcessStream({
         ctx.strokeStyle = l.moving ? light : ink.muted
         ctx.lineWidth = 1.25 + Math.max(0, l.glow - 0.6) * 2.5
         ctx.globalAlpha = l.glow
-        trace(ctx, l.now)
+        const falls = l.out ? Math.round(l.level * (SAMPLES - 1)) : undefined
+        trace(ctx, l.now, 0, falls)
+        ctx.stroke()
+        if (falls === undefined) continue
+        // However many they are, together they are as strong as one line.
+        const thread = 1 - (1 - Math.min(0.9, l.glow * 9)) ** (1 / gone.length)
+        ctx.globalAlpha = thread + (l.glow - thread) * pic.open
+        trace(ctx, l.now, falls)
         ctx.stroke()
       }
 
+      const mine = one ? lines.find(front) : undefined
+      if (tip.current) tip.current.style.visibility = mine ? 'visible' : 'hidden'
+      if (tip.current && mine) {
+        const [x, y] = along(mine.now, 1)
+        tip.current.style.left = `clamp(7.5rem, ${down ? y : x}px, calc(100% - 7.5rem))`
+        tip.current.style.top = `${down ? x : y}px`
+      }
+
       for (const l of ordered) {
-        const on = front(l)
         const [x, y] = along(l.now, 1)
         if (l.moving && !still) {
           ctx.strokeStyle = light
           const arrival = run(ctx, { path: l.now, length: l.length }, t, l.pace, hashOf(l.id), Math.min(1, l.glow * 1.7))
-          if (arrival > 0 && on) {
+          if (arrival > 0 && front(l)) {
             ctx.globalAlpha = arrival * 0.55
             ctx.lineWidth = 1.25
             ctx.beginPath()
@@ -216,19 +248,21 @@ export function ProcessStream({
             ctx.stroke()
           }
         }
+        // Whoever left goes on down, to what stands under the agent.
+        if (l.out && !l.moving) continue
         ctx.globalAlpha = Math.min(1, 0.1 + l.glow * 1.7)
         ctx.beginPath()
-        ctx.arc(x, y, one && on ? DOT + 2 : DOT, 0, Math.PI * 2)
+        ctx.arc(x, y, l === mine ? DOT + 2 : DOT, 0, Math.PI * 2)
         ctx.fillStyle = l.moving ? light : ink.card
         ctx.fill()
         if (l.moving) continue
         ctx.lineWidth = 1.5
-        ctx.strokeStyle = one && on ? ink.text : ink.muted
+        ctx.strokeStyle = l === mine ? ink.text : ink.muted
         ctx.stroke()
       }
       ctx.globalAlpha = 1
     },
-    [people, stages, gates, gateRef, lit],
+    [people, stages, leadRef, on],
   )
 
   /** From the box to the drawing, and back: they differ when it runs down. */
@@ -260,20 +294,12 @@ export function ProcessStream({
         e.currentTarget.style.cursor = line && onPick ? 'pointer' : ''
         if ((line?.id ?? null) === under.current) return
         under.current = line?.id ?? null
-        const who = people.find((p) => p.id === line?.id)
-        if (!line || !who) {
-          setTip(null)
-          return onLit(null)
-        }
-        const [x, y] = turn(box, ...along(line.now, 1))
-        setTip({ who, x, y })
-        onLit(new Set([line.id]))
+        onLit(line && new Set([line.id]))
       }}
       onPointerLeave={() => {
         hand.current.on = false
         if (!under.current) return
         under.current = null
-        setTip(null)
         onLit?.(null)
       }}
       onClick={
@@ -285,14 +311,15 @@ export function ProcessStream({
       }
     >
       <MotionCanvas draw={draw} paused={paused} />
-      {tip && (
+      {who && (
+        // Where it stands is the drawing's to say.
         <div
+          ref={tip}
           role="status"
-          className="pointer-events-none absolute z-20 w-56 -translate-x-1/2 -translate-y-[calc(100%+0.75rem)] rounded-[13px] bg-popover px-3 py-2 text-left shadow-lg ring-1 ring-foreground/10"
-          style={{ left: `clamp(7.5rem, ${tip.x}px, calc(100% - 7.5rem))`, top: tip.y }}
+          className="pointer-events-none invisible absolute z-20 w-60 -translate-x-1/2 -translate-y-[calc(100%+0.75rem)] rounded-[13px] bg-popover px-3 py-2 text-left shadow-lg ring-1 ring-foreground/10"
         >
-          <p className="truncate text-sm font-medium">{tip.who.name}</p>
-          {tell && <div className="mt-0.5 text-xs text-muted-foreground">{tell(tip.who.id)}</div>}
+          <p className="truncate text-sm font-medium">{who.name}</p>
+          {tell && <div className="mt-0.5 text-xs text-muted-foreground">{tell(who.id)}</div>}
         </div>
       )}
     </div>

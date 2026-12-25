@@ -449,7 +449,7 @@ function Contacts() {
 
       {/* Search + tag filter */}
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative w-full max-w-sm">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
@@ -461,7 +461,7 @@ function Contacts() {
                 setPage(0);
               }}
               placeholder={t('searchPlaceholder')}
-              className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground"
+              className="h-9 pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
@@ -532,7 +532,7 @@ function Contacts() {
               setCountryCode(next);
               setPage(0);
             }}
-            className="shrink-0 hover:bg-muted"
+            className="h-9 shrink-0 hover:bg-muted"
           />
         </div>
 
@@ -690,10 +690,10 @@ function Contacts() {
                     {contact.phone}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
-                    {contact.email || <span className="text-muted-foreground">-</span>}
+                    {contact.email}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
-                    {contact.company || <span className="text-muted-foreground">-</span>}
+                    {contact.company}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
                     <div className="flex flex-wrap gap-1">
@@ -710,9 +710,7 @@ function Contacts() {
                             {tag.name}
                           </span>
                         ))
-                      ) : (
-                        <span className="text-muted-foreground text-xs">-</span>
-                      )}
+                      ) : null}
                       {contact.tags && contact.tags.length > 3 && (
                         <span className="text-[10px] text-muted-foreground">
                           +{contact.tags.length - 3}

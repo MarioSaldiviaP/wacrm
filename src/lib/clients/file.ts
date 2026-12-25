@@ -151,8 +151,8 @@ export function story(f: ClientFile, stages: Stage[]): Moment[] {
   for (const i of f.care_items) {
     if (i.done_at) moments.push({ id: i.id, kind: 'solved', at: i.done_at, text: i.title, href: `/service?open=${f.id}` })
   }
-  // A chat can be loaded after the person arrived: the earliest date wins.
-  const first = newest([f, ...f.conversations], (x) => x.created_at).at(-1)!.created_at
+  // Somebody can be loaded after they arrived: the earliest thing known of them wins.
+  const first = newest([f.created_at, ...f.conversations.map((c) => c.created_at), ...f.voice_calls.map((c) => c.started_at)], (at) => at).at(-1)!
   // Somebody loaded from a sheet was buying before we met them here.
   if (!f.customer_care?.last_order_at || time(`${f.customer_care.last_order_at}T00:00:00`) >= time(first)) {
     moments.push({ id: 'first', kind: 'first', at: first, href: chat && `/inbox?c=${chat.id}` })

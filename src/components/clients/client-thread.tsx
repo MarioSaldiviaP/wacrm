@@ -50,7 +50,7 @@ function Way({ stages, deal }: { stages: Stage[]; deal: NonNullable<Who['deal']>
   const at = deal.status === 'won' ? path.length - 1 : path.findIndex((s) => s.id === deal.stage_id)
   const aside = at < 0 && stages.find((s) => s.id === deal.stage_id)
   return (
-    <ol className="flex min-w-0 flex-1 gap-1 max-sm:order-last max-sm:basis-full">
+    <ol className="flex min-w-0 flex-1 gap-1 max-xl:order-last max-xl:basis-full">
       {path.map((s, i) => (
         <li key={s.id} aria-current={i === at ? 'step' : undefined} title={s.name} className="min-w-0 flex-1">
           <span aria-hidden className="block h-0.75 overflow-hidden rounded-full bg-(--fill-2)">
@@ -201,7 +201,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
   // On the same columns as the line below: who it is over where they came from, how far they got over what happened.
   const head = (
     <div ref={top} className="rise flex scroll-mt-6 flex-wrap items-center gap-y-3 pt-1 pb-3">
-      <div className="flex min-w-0 items-center gap-3 pr-4 max-sm:flex-1 sm:w-80">
+      <div className="flex min-w-0 items-center gap-3 pr-4 max-xl:flex-1 xl:w-80">
         <Button variant="outline" size="icon" onClick={onClose} aria-label={tThread('all')} title={tThread('all')}>
           <ArrowLeft />
         </Button>
@@ -213,7 +213,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
           </p>
         </div>
       </div>
-      <div className="flex min-w-0 flex-1 items-center gap-6 pl-3 max-sm:contents">
+      <div className="flex min-w-0 flex-1 items-center gap-6 pl-3 max-xl:contents">
         {deal ? <Way stages={stages} deal={deal} /> : <span className="flex-1" />}
         <div className="flex shrink-0 items-center gap-1">
           {onStep && (
@@ -238,7 +238,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
     min: '11rem',
     className: 'h-52 sm:h-[clamp(12rem,27dvh,19rem)]',
     agent: ready.byAgent ? { byAgent: ready.byAgent, pieces: [], counts: { followUp: 0, call: file.voice_calls.length } as never } : null,
-    came: format.dateTime(new Date(story(file, stages).find((m) => m.kind === 'first')?.at ?? file.created_at), { day: 'numeric', month: 'short' }),
+    came: format.dateTime(new Date(story(file, stages).at(-1)!.at), { day: 'numeric', month: 'short' }),
     cameAs: tThread('came'),
     ways: origin && (() => {
       const way = { name: origin.what ?? tOrigins(origin.key), icon: WAY_ICON[origin.key], media: [origin.key], count: 0, reached: [], here: [], which: [] }

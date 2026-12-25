@@ -48,3 +48,8 @@ it('follows how they buy when it is known', () => {
 it('tells the story newest first', () => {
   expect(story(file({ conversations: [chat(3, 1)], deals: [deal('Cliente')] }), stages).map((m) => m.kind)).toEqual(['message', 'customer', 'first'])
 })
+
+it('has them arrive with the first thing known of them, whenever they were loaded', () => {
+  const call = { id: 'v', started_at: ago(12), answered: true, summary: null, pain: null, agreement: null, next_step: null, interest: null }
+  expect(story(file({ voice_calls: [call] }), stages).at(-1)).toMatchObject({ kind: 'first', at: ago(12) })
+})

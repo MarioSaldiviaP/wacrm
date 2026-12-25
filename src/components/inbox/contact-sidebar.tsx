@@ -242,7 +242,7 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
             <ContactOrigin contact={contact} className="px-3 py-2" />
           </div>
 
-          <ErpPanel key={contact.id} beside contactId={contact.id} phone={contact.phone ?? null} movedAt={movedAt} />
+          <ErpPanel key={`erp-${contact.id}`} beside contactId={contact.id} phone={contact.phone ?? null} movedAt={movedAt} />
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />

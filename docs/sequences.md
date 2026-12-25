@@ -99,11 +99,12 @@ touch in view.
 
 ## The scheduler
 
-Waits (and flow timeouts) only move when something calls
+Waits, visits and flow timeouts only move when something calls
 
 ```
-GET /api/automations/cron
+GET /api/automations/cron   # waits, scheduled broadcasts and visits
 GET /api/flows/cron
+GET /api/erp/cron           # only with a connected ERP
 ```
 
 with the shared secret in the `x-cron-secret` header. **Nothing does
@@ -144,7 +145,7 @@ select cron.schedule(
 
 select cron.schedule(
   'wacrm-flows',
-  '7 * * * *',
+  '3 * * * *',
   $$
   select net.http_get(
     url := 'https://YOUR-APP/api/flows/cron',
@@ -156,6 +157,14 @@ select cron.schedule(
   $$
 );
 ```
+
+With a connected ERP, a third one like it: `wacrm-erp`, `33 * * * *`,
+`/api/erp/cron`.
+
+Keep the hourly ones at least three minutes after a five-minute mark.
+At minute 7 every call failed with "Error in the HTTP2 framing layer":
+two minutes after the previous call, pg_net picks up a connection the
+host has already closed.
 
 Every five minutes is the resolution of a wait: a touch due at 13:00
 goes out by 13:05. That is 8,640 calls a month for automations and 720

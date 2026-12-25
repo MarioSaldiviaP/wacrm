@@ -70,6 +70,9 @@ after, for the same reason as 075: the AI config loader selects
 table, and redefines `redeem_invitation` with one more line; safe while
 1.6.0 is still live.
 
+`084` to `091` also go **before** the code that reads them, in order.
+All of them only add, so the version that is live keeps working.
+
 ## Staying current with upstream
 
 ```

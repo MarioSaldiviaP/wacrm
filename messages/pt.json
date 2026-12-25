@@ -4172,7 +4172,6 @@
     "demo": {
       "name": "Demo",
       "hint": "Ver o sistema com dados de exemplo",
-      "here": "Ver um exemplo",
       "process": "Ver no sistema",
       "busy": "Preparando…",
       "failed": "Não foi possível abrir. Tente de novo."
@@ -4244,7 +4243,8 @@
       "wants": "{who} quer um roteiro para o seu negócio",
       "answered": "{who} respondeu às perguntas do seu roteiro",
       "waits": "{who} está esperando o PIN",
-      "demo": "{who} está testando a demo"
+      "demo": "{who} está testando a demo",
+      "profile": "{who} completou seu perfil"
     },
     "steps": {
       "call": "Ligação",
@@ -4304,6 +4304,32 @@
         "go": "Escrever de novo",
         "cancel": "Manter este"
       }
+    },
+    "example": "Exemplo",
+    "about": {
+      "yours": "O seu processo, segundo o que você contou para {agent}.",
+      "theirs": "O processo de {company}, segundo o que {name} contou para {agent}."
+    },
+    "first": {
+      "title": "Para avançar",
+      "missing": {
+        "name": "Falta o seu nome",
+        "job": "Falta o seu cargo",
+        "phone": "Falta o seu WhatsApp",
+        "email": "Falta o seu e-mail"
+      },
+      "complete": "Completo",
+      "answers": "Respostas",
+      "answersMeta": "E chegamos com o seu processo pronto",
+      "tour": "Conheça o sistema",
+      "tourMeta": "Com dados de exemplo"
+    },
+    "profile": {
+      "title": "Seu perfil",
+      "hint": "Com isso preparamos o seu usuário.",
+      "job": "Cargo",
+      "save": "Salvar",
+      "saved": "Perfil salvo"
     }
   },
   "Demo": {
@@ -4314,7 +4340,6 @@
     "withErp": "Mostrar dados do ERP",
     "back": "Voltar à minha conta",
     "exit": "Sair",
-    "toSheet": "Voltar ao roteiro",
     "failed": "Não foi possível trocar. Tente de novo.",
     "industries": {
       "alimentos": "Distribuidora de alimentos",

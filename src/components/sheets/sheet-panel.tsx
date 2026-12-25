@@ -22,6 +22,7 @@ export interface SheetReader {
   name: string | null
   email: string
   phone: string | null
+  job: string | null
   role: 'owner' | 'guest'
   invited_by: string | null
   contact_id: string | null
@@ -184,7 +185,7 @@ export function SheetPanel({
                   )}
                   <span className="block truncate text-xs text-muted-foreground">
                     {r.role === 'owner' ? t('owner') : r.invited_by ? t('invitedBy', { name: nameOf(readers.find((x) => x.id === r.invited_by)) }) : t('byLink')}
-                    {r.name && ` · ${r.email}`}
+                    {[r.job, r.name && r.email].filter(Boolean).map((x) => ` · ${x}`)}
                   </span>
                 </span>
                 <span className="text-xs text-muted-foreground tabular-nums">{did(r)}</span>

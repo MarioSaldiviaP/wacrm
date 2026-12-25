@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, Clapperboard, Loader2, LogOut, RotateCcw, X } from 'lucide-react'
+import Link from 'next/link'
+import { Check, Clapperboard, Loader2, Lock, LogOut, RotateCcw, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
@@ -15,9 +16,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/hooks/use-auth'
 import { useErpShown } from '@/hooks/use-erp-shown'
+import { useSheetGuest } from '@/hooks/use-sheet-guest'
 import { demoDoor } from '@/lib/auth/demo-status'
 import { readAccountBrand, writeBrandCookie } from '@/lib/brand-choice'
-import { DEMO_FROM, INDUSTRIES } from '@/lib/demo/industries'
+import { DEMO_FROM, DEMO_SHEET, INDUSTRIES } from '@/lib/demo/industries'
 import { cn } from '@/lib/utils'
 
 const post = async (url: string, body: unknown) => {
@@ -26,7 +28,7 @@ const post = async (url: string, body: unknown) => {
 }
 
 /** Back to the account the demo was opened from. */
-async function leaveDemo() {
+export async function leaveDemo() {
   // The list leaves out every demo but the open one: the rest are real.
   const { accounts } = (await (await fetch('/api/account/mine', { cache: 'no-store' })).json()) as {
     accounts: { id: string; is_active: boolean }[]
@@ -36,6 +38,7 @@ async function leaveDemo() {
   await post('/api/account/switch', { account_id: back.id })
   const brand = readAccountBrand(back.id)
   if (brand) writeBrandCookie(brand)
+  localStorage.removeItem(DEMO_SHEET)
 }
 
 /** Runs it and goes where it says: nothing of the account being left may survive. */
@@ -85,6 +88,7 @@ export function DemoMenu() {
             onClick={() =>
               void go(id, async () => {
                 await post('/api/demo', { world: id })
+                localStorage.removeItem(DEMO_SHEET)
                 if (!open) localStorage.setItem(DEMO_FROM, account.id)
               })
             }
@@ -122,15 +126,30 @@ export function DemoMenu() {
   )
 }
 
-/** Says it is a demo, on every screen, and takes them back: to their account, or to the sheet it was opened from. */
+/**
+ * Says it is a demo, on every screen, and takes them back to their
+ * account. To a client who came from their call sheet it says whose
+ * example it is and what turns it on, and leads to what they have to do.
+ */
 export function DemoMark() {
   const t = useTranslations('Demo')
+  const tSheet = useTranslations('Sheet')
   const { account, user } = useAuth()
+  const guest = useSheetGuest()
   const [busy, go] = useGo()
   if (!account?.demo_world) return null
   const door = demoDoor(user)
-  const fromSheet = door?.startsWith('/r/')
-  return (
+  const example = guest && (
+    <Link href={`${guest.door}#para-avanzar`} data-on="" className="pill ml-2 h-7 min-w-0 gap-1.5 px-3 text-xs">
+      <Lock aria-hidden className="size-3 opacity-60" />
+      <span className="truncate">
+        {tSheet('example')}
+        <span className="max-md:hidden"> · {account.name}. {tSheet('locked')}</span>
+      </span>
+    </Link>
+  )
+  if (example && !guest.visiting) return example
+  const exit = (
     <button
       type="button"
       title={door ? undefined : t('back')}
@@ -139,11 +158,21 @@ export function DemoMark() {
       data-on=""
       className="pill ml-2 h-7 shrink-0 gap-1.5 pr-2 pl-3 text-xs"
     >
-      {t('name')}
-      <span aria-hidden className="opacity-50">·</span>
-      <span className={cn(fromSheet && 'sm:hidden')}>{t('exit')}</span>
-      {fromSheet && <span className="max-sm:hidden">{t('toSheet')}</span>}
+      {!example && (
+        <>
+          {t('name')}
+          <span aria-hidden className="opacity-50">·</span>
+        </>
+      )}
+      <span className={cn(example && 'xl:hidden')}>{t('exit')}</span>
+      {example && <span className="max-xl:hidden">{t('back')}</span>}
       {busy ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
     </button>
+  )
+  return (
+    <>
+      {example}
+      {exit}
+    </>
   )
 }

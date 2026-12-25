@@ -5,20 +5,28 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { BrandAccountSync } from "@/hooks/use-brand";
+import { useSheetGuest } from "@/hooks/use-sheet-guest";
+import { leaveDemo } from "@/components/demo/demo-menu";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { CommandMenu } from "@/components/layout/command-menu";
 import { ControlChat } from "@/components/control/control-chat";
+import type { SheetDemo } from "@/components/sheets/sheet-demo";
+import { SheetMenu } from "@/components/sheets/sheet-menu";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
+
+/** The example a client looks at from their call sheet is this very page. */
+const HERE: SheetDemo = { ready: true, busy: null, open: async () => {} };
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
-  const { user, loading, accountId } = useAuth();
+  const { user, profile, loading, accountId } = useAuth();
+  const guest = useSheetGuest();
   const router = useRouter();
   const t = useTranslations("DashboardShell");
 
@@ -61,7 +69,19 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       {/* Desktop alerts for new customer messages (opt-in via Settings →
           Your profile). Headless — renders nothing. */}
       <BrowserNotificationsListener />
-      <Sidebar open={sidebarOpen} onClose={closeSidebar} onSearch={openSearch} />
+      {guest ? (
+        <SheetMenu
+          open={sidebarOpen}
+          onClose={closeSidebar}
+          door={guest.door}
+          company={guest.company}
+          person={{ name: profile?.full_name ?? "", email: profile?.email ?? "" }}
+          demo={HERE}
+          onBack={guest.visiting ? () => void leaveDemo().then(() => window.location.assign("/dashboard")) : undefined}
+        />
+      ) : (
+        <Sidebar open={sidebarOpen} onClose={closeSidebar} onSearch={openSearch} />
+      )}
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header
           onOpenSidebar={() => setSidebarOpen(true)}

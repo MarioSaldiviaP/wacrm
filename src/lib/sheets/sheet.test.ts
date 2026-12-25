@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarHref, momentAt, MOMENTS, reachOf, readSheet } from './sheet'
+import { calendarHref, missingOf, momentAt, MOMENTS, reachOf, readSheet } from './sheet'
 
 describe('readSheet', () => {
   it('draws something out of anything', () => {
@@ -30,6 +30,12 @@ describe('readSheet', () => {
     // Nobody goes back.
     expect(s.people.map((p) => [p.at, p.then])).toEqual([[1, 1], [0, 0]])
   })
+})
+
+it('says what somebody still has to tell us to be a user', () => {
+  const known = { name: 'Ana', job: null, phone: '', email: 'ana@ejemplo.cl' }
+  expect(missingOf(known)).toEqual(['job', 'phone'])
+  expect(missingOf({ ...known, job: 'Gerenta', phone: '+56 9 0000 0000' })).toEqual([])
 })
 
 it('knows the moment of a second', () => {

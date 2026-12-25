@@ -24,6 +24,12 @@ export function writeBrandCookie(id: BrandId): void {
   document.cookie = brandCookieString(id, window.location.protocol === 'https:');
 }
 
+/** The brand this browser is on, when it was ever told one. */
+export function readBrandCookie(): BrandId | null {
+  const value = document.cookie.split('; ').find((c) => c.startsWith(`${BRAND_COOKIE}=`))?.slice(BRAND_COOKIE.length + 1);
+  return isBrandId(value) ? value : null;
+}
+
 function readMap(): Record<string, BrandId> {
   try {
     const raw = JSON.parse(localStorage.getItem(BRAND_BY_ACCOUNT_KEY) ?? '{}') as unknown;

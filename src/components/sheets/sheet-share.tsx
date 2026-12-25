@@ -38,10 +38,9 @@ export function SheetShare({
 
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="outline" className="h-9 px-2.5" />}>
-        <Send className="size-4 text-primary" />
-        <span className="hidden sm:inline">{t('button')}</span>
-        <span className="sr-only sm:hidden">{t('button')}</span>
+      <DialogTrigger render={<Button />}>
+        <Send />
+        {t('button')}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

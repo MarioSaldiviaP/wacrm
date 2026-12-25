@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 
 import { clock } from '@/components/calls/call-card'
 import { initialsOf } from '@/components/dashboard/initials'
+import { Title } from '@/components/layout/title'
 import { StageHead } from '@/components/stream/stage-head'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { buttonVariants } from '@/components/ui/button'
@@ -30,10 +31,14 @@ const across = (share: number) => `calc(${VOICE_PAD}px + (100% - ${VOICE_PAD * 2
 /**
  * What a call left, on one page: the voice, what they said falling where
  * it belongs in their process, who moves each stage and what comes next.
- * The same inside the CRM and at the client's own link.
+ * It is a report of the system: the same on the call's page and on the
+ * client's own dashboard.
  */
 export function CallSheet({
   content,
+  whose,
+  actions,
+  first,
   demo,
   audio,
   onHeard,
@@ -42,6 +47,12 @@ export function CallSheet({
   children,
 }: {
   content: SheetContent
+  /** Whose call it was, under the title. */
+  whose: string
+  /** Where every page has what can be done with it. */
+  actions?: ReactNode
+  /** What needs whoever is looking, before the report. */
+  first?: ReactNode
   /** Leads from their process to the system that moves it. */
   demo?: ReactNode
   /** Where the recording is, for whoever may hear it. */
@@ -129,9 +140,23 @@ export function CallSheet({
   const readable = call.turns.some((turn) => turn.text)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 sm:flex-nowrap">
+        <div className="min-w-0 flex-1 basis-full sm:basis-0">
+          <span className="hero-eyebrow">
+            <i aria-hidden />
+            {call.at && `${format.dateTime(new Date(call.at), { weekday: 'long', day: 'numeric', month: 'long' })} · `}
+            {clock(call.seconds)} min
+          </span>
+          <Title className="mt-3">{content.headline || t('title')}</Title>
+          <p className="mt-2.5 text-[15px] text-muted-foreground">{whose}</p>
+        </div>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      </header>
+      {first}
+
       <section className="@container overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-        <div className="flex items-start gap-4 px-4 pt-5 @2xl:px-5">
+        <div className="flex items-center gap-4 px-4 pt-5 @2xl:px-5">
           {audio && (
             <button
               type="button"
@@ -143,19 +168,19 @@ export function CallSheet({
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex min-h-[5.25rem] items-start @2xl:min-h-16">
-              <h2 className={cn('text-xl leading-7 font-semibold tracking-tight text-balance @2xl:text-2xl @2xl:leading-8', caption && 'sr-only')}>{content.headline}</h2>
+            <div className="flex min-h-14 items-center @2xl:min-h-8">
+              <h2 className={cn('text-lg leading-7 font-medium', caption && 'sr-only')}>{t(audio ? 'play' : 'moments.title')}</h2>
               {caption && (
                 <p
                   key={caption.at}
                   aria-hidden
-                  className={cn('rise text-xl leading-7 font-semibold tracking-tight text-balance @2xl:text-2xl @2xl:leading-8', caption.role === 'agent' && 'text-muted-foreground')}
+                  className={cn('rise text-lg leading-7 font-medium text-balance @2xl:text-xl', caption.role === 'agent' && 'text-muted-foreground')}
                 >
                   {caption.text}
                 </p>
               )}
             </div>
-            <p className="mt-1 flex min-h-10 flex-wrap items-start gap-x-4 gap-y-1 text-sm text-muted-foreground @2xl:min-h-5">
+            <p className="mt-0.5 flex min-h-10 flex-wrap items-start gap-x-4 gap-y-1 text-sm text-muted-foreground @2xl:min-h-5">
               {moment === null ? (
                 <>
                   <span className="flex items-center gap-1.5">
@@ -165,10 +190,6 @@ export function CallSheet({
                   <span className="flex items-center gap-1.5">
                     <span aria-hidden className="h-0.5 w-4 rounded-full bg-muted-foreground" />
                     {call.agent}
-                  </span>
-                  <span className="tabular-nums">
-                    {call.at && `${format.dateTime(new Date(call.at), { day: 'numeric', month: 'long' })}, `}
-                    {clock(call.seconds)} min
                   </span>
                 </>
               ) : (
@@ -371,7 +392,7 @@ export function CallSheet({
           )}
 
           {content.questions.length > 0 && (onAnswer || Object.keys(answers ?? {}).length > 0) && (
-            <div className="border-t border-border px-4 py-5">
+            <div id="respuestas" className="border-t border-border px-4 py-5">
               <h3 className="text-base font-semibold">{t(content.questions.every((q) => answers?.[q.id]) ? 'answered' : 'questions', { count: content.questions.length })}</h3>
               <div className="mt-4 grid gap-6 @3xl:grid-cols-3">
                 {content.questions.map((q) => (

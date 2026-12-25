@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
+import { useSheetGuest } from "@/hooks/use-sheet-guest";
 import { ChevronRight, LogOut, Menu, MessageSquareCode, Search, Settings as SettingsIcon, User } from "lucide-react";
 import {
   Avatar,
@@ -91,9 +92,14 @@ import { useTranslations } from "next-intl";
 export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSearch }: HeaderProps) {
   const t = useTranslations("Header");
   const tSearch = useTranslations("CommandMenu");
+  const tSheet = useTranslations("Sheet");
   const pathname = usePathname();
+  const guest = useSheetGuest();
   const { profile, signOut } = useAuth();
   const titleKey = getPageTitleKey(pathname);
+  // The report of a call hangs from the calls; every other page, from the dashboard.
+  const report = pathname.startsWith("/calls/");
+  const [up, upKey] = report ? ["/calls", "calls"] : [guest?.door ?? "/dashboard", "dashboard"];
 
   const initial =
     profile?.full_name?.charAt(0)?.toUpperCase() ??
@@ -102,8 +108,8 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
 
   return (
     <HeaderFrame
-      title={t(titleKey as string)}
-      from={titleKey !== "dashboard" && <Link href="/dashboard" className="transition-colors hover:text-foreground">{t("dashboard")}</Link>}
+      title={report ? tSheet("title") : t(titleKey as string)}
+      from={titleKey !== "dashboard" && <Link href={up} className="transition-colors hover:text-foreground">{t(upKey)}</Link>}
       mark={<DemoMark />}
       onOpenSidebar={onOpenSidebar}
     >
@@ -130,7 +136,8 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
       </button>
       <ModeToggle />
 
-      <DropdownMenu>
+      {/* A client's own name is in the menu, as on their panel. */}
+      {!guest && <DropdownMenu>
       <DropdownMenuTrigger
         className="flex items-center gap-2 rounded-full px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-3 sm:pr-3 lg:hidden"
         aria-label={t("openAccountMenu")}
@@ -195,7 +202,7 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
           {t("menuSignOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
     </HeaderFrame>
   );
 }

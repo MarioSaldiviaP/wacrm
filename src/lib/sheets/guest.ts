@@ -4,7 +4,7 @@ import { demoEmail, newDemoSlug, seatDemoUser } from '@/lib/auth/demo-access'
 import type { IndustryId } from '@/lib/demo/industries'
 import { openDemo } from '@/lib/demo/open'
 import { SESSION_HOURS } from './access'
-import type { Person, Sheet } from './portal'
+import type { Person } from './portal'
 
 /**
  * The CRM with an industry's made-up business in it, for somebody who is
@@ -18,11 +18,11 @@ import type { Person, Sheet } from './portal'
  */
 export async function guestDemo(
   admin: SupabaseClient,
-  sheet: Pick<Sheet, 'slug'>,
+  sheet: { slug: string; company?: string },
   person: Pick<Person, 'id' | 'name' | 'email' | 'demo_user'>,
   world: IndustryId,
 ): Promise<string> {
-  const app_metadata = { demo: { sheet: sheet.slug, expires_at: new Date(Date.now() + SESSION_HOURS * 3_600_000).toISOString() } }
+  const app_metadata = { demo: { sheet: sheet.slug, company: sheet.company, expires_at: new Date(Date.now() + SESSION_HOURS * 3_600_000).toISOString() } }
   const { data, error } = person.demo_user
     ? await admin.auth.admin.updateUserById(person.demo_user, { app_metadata })
     : await admin.auth.admin.createUser({

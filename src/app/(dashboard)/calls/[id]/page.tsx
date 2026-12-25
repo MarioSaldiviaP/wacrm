@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { Skeleton } from '@/components/dashboard/skeleton'
+import { Title } from '@/components/layout/title'
 import { CallSheet } from '@/components/sheets/call-sheet'
 import { SheetPanel, type SheetReader } from '@/components/sheets/sheet-panel'
 import { VoiceCurrent } from '@/components/sheets/voice-current'
@@ -66,7 +67,7 @@ export default function CallSheetPage() {
     if (!sheetId) return
     const { data } = await createClient()
       .from('sheet_people')
-      .select('id, name, email, phone, role, invited_by, contact_id, answers, created_at, events:sheet_events(kind, at)')
+      .select('id, name, email, phone, job, role, invited_by, contact_id, answers, created_at, events:sheet_events(kind, at)')
       .eq('sheet_id', sheetId)
       .order('created_at')
     if (data) setReaders(data as unknown as SheetReader[])
@@ -102,27 +103,29 @@ export default function CallSheetPage() {
   if (!row) return <EmptyState icon={PhoneOff} title={t('loadFailed')} />
   const talked = row.transcript.some((turn) => turn.role === 'user')
   return (
-    <div className="space-y-4">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <Link href={`/calls?id=${row.id}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowLeft className="size-4" />
-          {t('title')}
-        </Link>
-        {content && canEdit && (writing ? <Thinking label={tSheet('writing')} /> : (
-          <Button variant="ghost" onClick={() => setSure(true)} className="text-muted-foreground">
-            <RefreshCw />
-            {tSheet('rewrite')}
-          </Button>
-        ))}
-      </div>
+    <div className="space-y-5">
+      {/* From lg up the bar above leads back. */}
+      <Link href={`/calls?id=${row.id}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground lg:hidden">
+        <ArrowLeft className="size-4" />
+        {t('title')}
+      </Link>
       {content && row.sheet ? (
-        <>
-          <SheetPanel sheet={row.sheet} content={content} readers={readers} onChanged={() => Promise.all([load(), loadReaders()])} />
-          <CallSheet content={content} audio={row.has_audio ? `/api/voice/calls/${row.id}/audio` : null} answers={readers.find((r) => r.role === 'owner')?.answers} />
-        </>
+        <CallSheet
+          content={content}
+          whose={[content.person, content.company].filter(Boolean).join(' · ')}
+          actions={canEdit && (writing ? <Thinking label={tSheet('writing')} /> : (
+            <Button variant="outline" onClick={() => setSure(true)}>
+              <RefreshCw />
+              {tSheet('rewrite')}
+            </Button>
+          ))}
+          first={<SheetPanel sheet={row.sheet} content={content} readers={readers} onChanged={() => Promise.all([load(), loadReaders()])} />}
+          audio={row.has_audio ? `/api/voice/calls/${row.id}/audio` : null}
+          answers={readers.find((r) => r.role === 'owner')?.answers}
+        />
       ) : (
-        <section className="overflow-hidden rounded-xl bg-card pt-10 pb-12 text-center ring-1 ring-foreground/10">
-          <h1 className="px-4 text-2xl font-semibold tracking-tight text-balance">{row.contact?.name || t('unknown')}</h1>
+        <section className="overflow-hidden rounded-xl bg-card px-4 pt-10 pb-12 text-center ring-1 ring-foreground/10">
+          <Title>{row.contact?.name || t('unknown')}</Title>
           {talked && call && (
             <div className="mt-4 h-44">
               <VoiceCurrent call={call} falls={nothing} stages={1} second={silent} />

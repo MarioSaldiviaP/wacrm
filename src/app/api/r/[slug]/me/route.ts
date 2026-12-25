@@ -4,7 +4,7 @@ import { inside, type Params } from '@/lib/sheets/door'
 import { readTold, tell, track } from '@/lib/sheets/portal'
 
 /**
- * POST /api/r/<slug>/me { name?, company?, phone?, wantsOwn?, answers?, did? }
+ * POST /api/r/<slug>/me { name?, company?, phone?, job?, wantsOwn?, answers?, did? }
  *
  * What somebody who is in tells us, and what they did with the sheet.
  */

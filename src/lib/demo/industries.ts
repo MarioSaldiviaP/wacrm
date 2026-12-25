@@ -14,3 +14,5 @@ export const isIndustry = (id: unknown): id is IndustryId => INDUSTRIES.some((i)
 
 /** Where a browser keeps the account a demo was opened from: «Salir» goes back to it. */
 export const DEMO_FROM = 'wsp-demo-from'
+/** And the sheet, when it was opened from one by somebody with an account: their system then looks as it does to a client. */
+export const DEMO_SHEET = 'wsp-demo-sheet'

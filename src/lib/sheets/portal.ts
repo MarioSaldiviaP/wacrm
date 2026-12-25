@@ -6,7 +6,7 @@ import { sendMail } from '@/lib/mail'
 import { adminsOf } from '@/lib/notifications/team'
 import { busiestPipelineId } from '@/lib/pipelines/busiest'
 import { PIN_MINUTES, readSession, readShare } from './access'
-import { readSheet, type SheetContent } from './sheet'
+import { missingOf, readSheet, type SheetContent } from './sheet'
 
 // ============================================================
 // A sheet opened by its link. Whoever comes in is not a user of the CRM:
@@ -33,6 +33,8 @@ export interface Person {
   email: string
   name: string | null
   phone: string | null
+  /** What they do in their business. */
+  job: string | null
   role: 'owner' | 'guest'
   invited_by: string | null
   hears: boolean
@@ -43,7 +45,7 @@ export interface Person {
   /** The user the demo is opened with (see ./guest). */
   demo_user: string | null
 }
-const PERSON = 'id, sheet_id, account_id, email, name, phone, role, invited_by, hears, contact_id, answers, wants_own, entered_at, demo_user'
+const PERSON = 'id, sheet_id, account_id, email, name, phone, job, role, invited_by, hears, contact_id, answers, wants_own, entered_at, demo_user'
 
 const fail = (what: string, error: { message: string } | null) => {
   if (error) throw new Error(`${what}: ${error.message}`)
@@ -249,6 +251,7 @@ export interface Told {
   name?: string
   company?: string
   phone?: string
+  job?: string
   wantsOwn?: boolean
   answers?: Record<string, string>
 }
@@ -266,6 +269,7 @@ export function readTold(raw: unknown, content: SheetContent): Told {
     name: line(o.name, 120) || undefined,
     company: line(o.company, 120) || undefined,
     phone: phone.replace(/\D/g, '').length >= 8 ? phone : undefined,
+    job: line(o.job, 120) || undefined,
     wantsOwn: o.wantsOwn === true || undefined,
     answers: answers.length ? Object.fromEntries(answers) : undefined,
   }
@@ -277,6 +281,7 @@ export async function tell(db: SupabaseClient, sheet: Sheet, person: Person, tol
   const next = {
     name: told.name ?? person.name,
     phone: told.phone ?? person.phone,
+    job: told.job ?? person.job,
     wants_own: person.wants_own || Boolean(told.wantsOwn),
     answers,
   }
@@ -307,6 +312,9 @@ export async function tell(db: SupabaseClient, sheet: Sheet, person: Person, tol
     }
   }
 
+  if (person.role === 'owner' && !missingOf({ ...person, ...next }).length && missingOf(person).length) {
+    await tellTeam(db, sheet, person, t('crm.profile', { who }), `${next.job} · ${next.phone}`)
+  }
   if (told.wantsOwn && !person.wants_own) {
     await track(db, person, 'wants')
     await tellTeam(db, sheet, person, t('crm.wants', { who }), next.phone ?? person.email)

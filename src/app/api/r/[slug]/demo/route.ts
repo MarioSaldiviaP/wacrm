@@ -32,7 +32,7 @@ export async function POST(request: Request, context: Params) {
   if (user && !demoStatus(user)) return refuse('signed_in', 409)
 
   try {
-    const { error } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: await guestDemo(db, sheet, person, world) })
+    const { error } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: await guestDemo(db, { slug: sheet.slug, company: sheet.content.company }, person, world) })
     if (error) throw error
     // The demo goes on under the name they came in with.
     if (sheet.content.brand) (await cookies()).set({ name: BRAND_COOKIE, value: sheet.content.brand, path: '/', maxAge: 31_536_000, sameSite: 'lax' })

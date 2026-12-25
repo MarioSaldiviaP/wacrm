@@ -4172,7 +4172,6 @@
     "demo": {
       "name": "Demo",
       "hint": "See the system with sample data",
-      "here": "See an example",
       "process": "See it in the system",
       "busy": "Getting it ready…",
       "failed": "Couldn't open it. Try again."
@@ -4244,7 +4243,8 @@
       "wants": "{who} wants a roadmap for their business",
       "answered": "{who} answered the questions on their roadmap",
       "waits": "{who} is waiting for a PIN",
-      "demo": "{who} is trying the demo"
+      "demo": "{who} is trying the demo",
+      "profile": "{who} completed their profile"
     },
     "steps": {
       "call": "Call",
@@ -4304,6 +4304,32 @@
         "go": "Write it again",
         "cancel": "Keep this one"
       }
+    },
+    "example": "Example",
+    "about": {
+      "yours": "Your process, from what you told {agent}.",
+      "theirs": "The process at {company}, from what {name} told {agent}."
+    },
+    "first": {
+      "title": "To move forward",
+      "missing": {
+        "name": "Your name is missing",
+        "job": "Your job title is missing",
+        "phone": "Your WhatsApp is missing",
+        "email": "Your email is missing"
+      },
+      "complete": "Complete",
+      "answers": "Answers",
+      "answersMeta": "And we arrive with your process ready",
+      "tour": "Look around the system",
+      "tourMeta": "With sample data"
+    },
+    "profile": {
+      "title": "Your profile",
+      "hint": "With this we get your user ready.",
+      "job": "Job title",
+      "save": "Save",
+      "saved": "Profile saved"
     }
   },
   "Demo": {
@@ -4314,7 +4340,6 @@
     "withErp": "Show ERP data",
     "back": "Back to my account",
     "exit": "Exit",
-    "toSheet": "Back to the roadmap",
     "failed": "Couldn't switch. Try again.",
     "industries": {
       "alimentos": "Food distributor",

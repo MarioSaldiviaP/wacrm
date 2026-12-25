@@ -179,6 +179,11 @@ export function momentAt(moments: number[], second: number): number {
   return i
 }
 
+/** What it takes to be a user of the system. The email opened the door. */
+export const PROFILE = ['name', 'job', 'phone', 'email'] as const
+export type Profile = Record<(typeof PROFILE)[number], string | null>
+export const missingOf = (p: Profile) => PROFILE.filter((key) => !p[key])
+
 /** How far somebody took a sheet they were given, one thing after the other. */
 export const REACH = ['link', 'entered', 'listened', 'demo', 'shared', 'wants'] as const
 export function reachOf(events: { kind: string }[]): number {

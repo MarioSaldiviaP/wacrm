@@ -88,13 +88,20 @@ export const corredora: DemoWorld = {
       from: ['google', 'Departamentos en Viña del Mar'],
       deal: { title: 'Departamento 3D remodelado', stage: 'Oferta', value: 131000000 },
       chat: [
-        ['c', 'Ofrecemos 128 millones', 13],
+        ['c', 'Hola, me interesa el departamento remodelado. ¿Se puede ver?', 124],
+        ['b', 'Hola Rodolfo, claro que sí. ¿Te acomoda a las 18:30 con Tomás?', 123.9],
+        ['c', 'Sí, voy con mi señora', 123],
+        ['c', 'Nos gustó a los dos. Ofrecemos 128 millones', 13],
         ['b', 'Recibido, Rodolfo. Tomás se lo presenta hoy al dueño.', 12.98],
         ['p', 'Rodolfo, el dueño propone 131 y deja los muebles de cocina.', 7.2],
         ['c', 'Nos sirve, avancemos', 6.4],
         ['p', 'Excelente. Te mando la promesa {1} para que la revisen.', 6.1],
       ],
       todo: [['task', 'Enviar la promesa de compraventa para revisión', 'doing', 1, 'us', 'team', 6.1]],
+      visits: [{
+        title: 'Departamento 3D remodelado', when: [-2, '18:30'], asked: 123.9, confirmed: 122,
+        outcome: { what: 'interested', note: 'Ofrecen 128 millones', by: 'customer', hoursAgo: 13 },
+      }],
     },
     {
       name: 'Felipe Cárdenas', company: 'Busca departamento en arriendo', tag: 'Arriendo', zone: 'Valparaíso', seller: 'Tomás Arancibia',
@@ -115,7 +122,7 @@ export const corredora: DemoWorld = {
       deal: { title: 'Casa 3D con cocina grande', stage: 'Visitó', value: 180000000, why: 'Cocina muy chica' },
       chat: [
         ['c', 'Hola, me interesa la casa de Quilpué', 73.8],
-        ['b', 'Hola Carmen. ¿Te acomoda verla a las 16:00 con Marcela?', 73.7],
+        ['b', 'Hola Carmen. ¿Te acomoda verla a las 18:00 con Marcela?', 73.7],
         ['c', 'Sí, gracias', 73],
         ['c', 'Linda, pero la cocina es muy chica', 26],
         ['b', 'Gracias, es justo lo que necesito saber. ¿Con una cocina más grande te interesa el mismo sector?', 25.98],
@@ -124,7 +131,7 @@ export const corredora: DemoWorld = {
       ],
       todo: [['task', 'Mandar dos casas con cocina grande', 'todo', 2, 'us', 'agent', 25.4]],
       visits: [{
-        title: 'Casa 3D en Quilpué', when: [-2, '16:00'], asked: 73.7, confirmed: 72.5,
+        title: 'Casa 3D en Quilpué', when: [-2, '18:00'], asked: 73.7, confirmed: 72.5,
         outcome: { what: 'thinking', note: 'Cocina muy chica', by: 'customer', hoursAgo: 26 },
       }],
     },
@@ -143,7 +150,7 @@ export const corredora: DemoWorld = {
         outcome: {
           what: 'thinking', note: 'Lo compara con otro: busca uno con ascensor para su mamá', by: 'seller',
           call: {
-            minutes: 0.9, interest: 'medium', scenario: 'Visitó hace 3 días y no ha contestado', objective: 'Saber por Tomás cómo resultó la visita',
+            minutes: 0.9, interest: 'medium', scenario: 'Visitó y no ha contestado', objective: 'Saber por Tomás cómo resultó la visita',
             summary: 'Le gustó la luz y que queda cerca de todo. Lo compara con otro que tiene ascensor, porque ahí va a vivir su mamá.',
             pain: 'Si aparece uno con ascensor, lo toma altiro', next: 'Mandarle un departamento con ascensor',
             lines: [
@@ -197,12 +204,21 @@ export const corredora: DemoWorld = {
       from: ['facebook', 'Departamentos con terraza'],
       deal: { title: 'Departamento 2D', stage: 'Visitó', value: 118000000, lost: 'Crédito rechazado' },
       chat: [
-        ['b', 'Hola Gustavo, ¿cómo te fue con el banco?', 76],
-        ['c', 'Mal, no me aprobaron', 75],
-        ['b', 'Gracias por contarme. ¿Te dijeron qué faltó?', 74.95],
-        ['c', 'Más pie', 74],
-        ['b', 'Lo dejo anotado. Si juntas el pie o quieres arrendar mientras, te ayudo.', 73.95],
+        ['c', 'Hola, me interesa el departamento de 2 dormitorios. ¿Se puede ver?', 204],
+        ['b', 'Hola Gustavo, claro que sí. ¿Te acomoda a las 11:00 con Marcela?', 203.9],
+        ['c', 'Sí, ahí estaré', 203],
+        ['c', 'Me gustó. Voy a ver el crédito con mi banco', 56],
+        ['b', 'Qué bueno, Gustavo. Te escribo para saber cómo te va.', 55.95],
+        ['b', 'Hola Gustavo, ¿cómo te fue con el banco?', 28],
+        ['c', 'Mal, no me aprobaron', 27],
+        ['b', 'Gracias por contarme. ¿Te dijeron qué faltó?', 26.95],
+        ['c', 'Más pie', 26],
+        ['b', 'Lo dejo anotado. Si juntas el pie o quieres arrendar mientras, te ayudo.', 25.95],
       ],
+      visits: [{
+        title: 'Departamento 2D con terraza', when: [-3, '11:00'], asked: 203.9, confirmed: 202,
+        outcome: { what: 'interested', note: 'Le gustó: ve el crédito con su banco', by: 'customer', hoursAgo: 56 },
+      }],
     },
     {
       name: 'Norma Vidal', company: 'Vende su casa', tag: 'Propietario', zone: 'Quilpué', seller: 'Tomás Arancibia',

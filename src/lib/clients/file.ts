@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { ContactReferralSource } from '@/lib/contacts/referral-source'
-import { customerIds, isAsideStage, type Phase } from '@/lib/pipeline-path'
+import { customerIds, isAsideStage, type Move, type Phase } from '@/lib/pipeline-path'
 import { isLapsed, momentOf, type Care, type CareItem } from './care'
-import { VISIT_COLUMNS } from '@/lib/visits/plan'
+import { VISIT_COLUMNS, VISIT_STAGE } from '@/lib/visits/plan'
 
 // A person's file: who they are, how far they got and what happened with
 // them. Built from what the account already stores.
@@ -74,6 +74,12 @@ export const pathOf = (stages: Stage[], pipelineId: string) =>
   stages
     .filter((s) => s.pipeline_id === pipelineId && !isAsideStage(s))
     .sort((a, b) => a.position - b.position)
+
+/** When they got to a stage. Whoever visited did it the day of the visit, however long it took to hear how it went. */
+export const arrivedAt = (stage: Pick<Stage, 'name'>, move: Pick<Move, 'at'>, items: CareItem[]) =>
+  (VISIT_STAGE.made.test(stage.name) &&
+    newest(items.filter((i) => i.kind === 'visit' && !!i.starts_at && Date.parse(i.starts_at) <= Date.parse(move.at)), (i) => i.starts_at)[0]?.starts_at) ||
+  move.at
 
 /** Won, or sitting where its pipeline says people have bought: a customer already. */
 export function isCustomerDeal(deal: Pick<FileDeal, 'status' | 'stage_id' | 'pipeline_id'>, stages: Stage[]) {

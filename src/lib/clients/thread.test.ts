@@ -21,6 +21,8 @@ it('cuts a chat where it went quiet', () => {
 it('insisting is one attempt until they answer', () => {
   const talks = talksOf([said(0, 'bot'), said(48, 'bot', 'Última vez'), said(100, 'customer', 'Sí'), said(150, 'agent', 'Te llamo')])
   expect(talks.map((t) => [t.theirs, t.messages, t.text])).toEqual([[false, 2, 'Última vez'], [true, 1, 'Sí'], [false, 1, 'Te llamo']])
+  // The day goes with the words: «how was Thursday's visit?» was never written on Wednesday.
+  expect(talks.map((t) => t.at)).toEqual([48, 100, 150].map((h) => said(h, 'bot').created_at))
 })
 
 it('tells it in order and ends in what comes next', () => {

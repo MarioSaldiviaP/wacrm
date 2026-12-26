@@ -46,6 +46,8 @@ export function talksOf(rows: Said[]): Talk[] {
     // Their words weigh more than ours, and the longest say more than a hello.
     const better = theirs === last.theirs ? theirs ? (m.content_text?.length ?? 0) > (last.text?.length ?? 0) : !!m.content_text : theirs
     if (better) last.text = m.content_text
+    // What nobody has answered is as old as the last attempt, which is the one it shows.
+    if (!last.theirs) last.at = m.created_at
     last.theirs ||= theirs
   }
   return talks.map(({ until: _, ...talk }) => talk)

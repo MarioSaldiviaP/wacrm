@@ -12,7 +12,7 @@ import { WAY_ICON } from '@/components/stream/origins'
 import { ProcessMap } from '@/components/stream/process-map'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
-import { lastContact, loadFiles, loadStages, mainDeal, pathOf, story, type ClientFile, type Stage } from '@/lib/clients/file'
+import { arrivedAt, lastContact, loadFiles, loadStages, mainDeal, pathOf, story, type ClientFile, type Stage } from '@/lib/clients/file'
 import { loadTalks, threadOf, type Knot, type Talk } from '@/lib/clients/thread'
 import { formatCurrency } from '@/lib/currency'
 import { loadOrigins, type Origin } from '@/lib/engine/origin'
@@ -45,7 +45,7 @@ interface Acts {
 }
 
 /** How far they got, and when: one light that runs through the stages up to theirs. Asked, each one says why they got there. */
-function Way({ stages, deal }: { stages: Stage[]; deal: NonNullable<Who['deal']> }) {
+function Way({ stages, deal, items }: { stages: Stage[]; deal: NonNullable<Who['deal']>; items: ClientFile['care_items'] }) {
   const t = useTranslations('Clients.thread')
   const format = useFormatter()
   const { user } = useAuth()
@@ -73,8 +73,8 @@ function Way({ stages, deal }: { stages: Stage[]; deal: NonNullable<Who['deal']>
   const aside = at < 0 && stages.find((s) => s.id === stage_id)
   // Whoever was set aside still got as far as they did.
   const far = aside ? Math.max(-1, ...came.keys()) : at
-  const day = (m: Move) => format.dateTime(new Date(m.at), { day: 'numeric', month: 'short' })
-  const told = (m: Move) => [m.why, t('moved', { who: !m.moved_by ? 'system' : m.moved_by === user?.id ? 'me' : 'team' })].filter(Boolean).join(' · ')
+  const day = (s: Stage, m: Move) => format.dateTime(new Date(arrivedAt(s, m, items)), { day: 'numeric', month: 'short' })
+  const told = (s: Stage, m: Move) => [s.name, day(s, m), m.why, t('moved', { who: !m.moved_by ? 'system' : m.moved_by === user?.id ? 'me' : 'team' })].filter(Boolean).join(' · ')
   const asked = picked?.id === id ? came.get(picked.at) : undefined
   return (
     <div className="min-w-0 flex-1 max-xl:order-last max-xl:basis-full">
@@ -82,7 +82,7 @@ function Way({ stages, deal }: { stages: Stage[]; deal: NonNullable<Who['deal']>
         {path.map((s, i) => {
           const move = i <= far ? came.get(i) : undefined
           return (
-            <li key={s.id} aria-current={i === at ? 'step' : undefined} title={move ? [s.name, day(move), told(move)].join(' · ') : s.name} className="min-w-0 flex-1">
+            <li key={s.id} aria-current={i === at ? 'step' : undefined} title={move ? told(s, move) : s.name} className="min-w-0 flex-1">
               <button
                 type="button"
                 disabled={!move}
@@ -100,17 +100,17 @@ function Way({ stages, deal }: { stages: Stage[]; deal: NonNullable<Who['deal']>
                 </span>
                 <span className={cn('mt-1.5 line-clamp-2 text-xs leading-tight', i === at || (move && move === asked) ? 'text-foreground' : 'text-(--ink-3)')}>{s.name}</span>
                 {move && (
-                  <time dateTime={move.at} className="rise block text-xs leading-tight text-(--ink-3) tabular-nums underline decoration-(--ink-3) decoration-dotted underline-offset-3 group-hover:text-foreground">
-                    {day(move)}
+                  <time dateTime={arrivedAt(s, move, items)} className="rise block text-xs leading-tight text-(--ink-3) tabular-nums underline decoration-(--ink-3) decoration-dotted underline-offset-3 group-hover:text-foreground">
+                    {day(s, move)}
                   </time>
                 )}
               </button>
             </li>
           )
         })}
-        {aside && <li aria-current="step" title={moves.length > 0 ? [day(moves.at(-1)!), told(moves.at(-1)!)].join(' · ') : undefined} className="shrink-0 pl-3 pt-2 text-xs leading-tight">{aside.name}</li>}
+        {aside && <li aria-current="step" title={moves.length > 0 ? told(aside, moves.at(-1)!) : undefined} className="shrink-0 pl-3 pt-2 text-xs leading-tight">{aside.name}</li>}
       </ol>
-      <p aria-live="polite" className={cn('line-clamp-3 text-xs text-pretty text-(--ink-2)', asked && 'mt-2')}>{asked && told(asked)}</p>
+      <p aria-live="polite" className={cn('line-clamp-3 text-xs text-pretty text-(--ink-2)', asked && 'mt-2')}>{asked && told(path[picked!.at], asked)}</p>
     </div>
   )
 }
@@ -260,7 +260,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
         </div>
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-6 pl-3 max-xl:contents">
-        {deal ? <Way stages={stages} deal={deal} /> : <span className="flex-1" />}
+        {deal ? <Way stages={stages} deal={deal} items={file.care_items} /> : <span className="flex-1" />}
         <div className="flex shrink-0 items-center gap-1">
           {onStep && (
             <>

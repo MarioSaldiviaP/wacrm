@@ -4,7 +4,7 @@ import en from '../../../messages/en.json'
 import es from '../../../messages/es.json'
 import ko from '../../../messages/ko.json'
 import pt from '../../../messages/pt.json'
-import { clientState, customerValue, isCustomerDeal, nextMove, story, type ClientFile, type Stage } from './file'
+import { arrivedAt, clientState, customerValue, isCustomerDeal, nextMove, story, type ClientFile, type Stage } from './file'
 
 const stages = ([['Nuevo', 'talking'], ['Demo', 'booked'], ['Cliente', 'bought'], ['Frío', 'paused']] as const).map(([name, phase], position): Stage => ({ id: name, name, phase, position, pipeline_id: 'p' }))
 const NOW = Date.parse('2026-12-23T12:00:00Z')
@@ -48,6 +48,16 @@ it('follows how they buy when it is known', () => {
   expect(story(file({ customer_care: care(20) }), stages).map((m) => m.kind)).toEqual(['bought'])
   expect(story(file({ customer_care: care(3) }), stages).map((m) => m.kind)).toEqual(['bought', 'first'])
   expect(customerValue(file({ customer_care: care(3), deals: [deal('Cliente', 'open', 30)] }), stages)).toBe(500)
+})
+
+it('says they visited the day they did, not the day somebody told', () => {
+  const visit = (starts_at: string | null, kind = 'visit') => ({ kind, starts_at }) as ClientFile['care_items'][number]
+  const items = [visit(ago(20)), visit(ago(5)), visit(ago(-3)), visit(null), visit(ago(3), 'task')]
+  const heard = { at: ago(2) }
+  expect(arrivedAt({ name: 'Visitó' }, heard, items)).toBe(ago(5))
+  // Agreeing on a visit has a day of its own, and nobody wrote down which visit a card was dragged for.
+  expect(arrivedAt({ name: 'Visita agendada' }, heard, items)).toBe(ago(2))
+  expect(arrivedAt({ name: 'Visitó' }, heard, [])).toBe(ago(2))
 })
 
 it('tells the story newest first', () => {

@@ -400,8 +400,14 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
       // Whoever already buys has done it at their own pace, before this chat.
       const orders = steps.filter((step) => step.phase === 'bought' || step.phase === 'returning').length
       const start = p.buys && orders ? iso(Date.parse(moved) - orders * p.buys[1] * DAY) : came
+      // Nobody tries a sample in ten minutes: whoever ordered on the spot went straight there.
+      if (Date.parse(moved) - Date.parse(start) < HOUR) steps.splice(1, steps.length - 2)
+      // A visit says itself when it was agreed and when it was known how it went.
+      const visit = visits.find(({ so }) => so.confirmed_at)
+      const known = visit ? [visit.so.confirmed_at, visit.ended && iso(visit.ended)] : []
       steps.forEach((step, k) => {
-        const when = iso(Date.parse(start) + ((Date.parse(moved) - Date.parse(start)) * k) / Math.max(1, steps.length - 1))
+        const when = (step.phase === 'booked' && known.shift())
+          || iso(Date.parse(start) + ((Date.parse(moved) - Date.parse(start)) * k) / Math.max(1, steps.length - 1))
         rows.deal_moves.push({
           id: id(), account_id: accountId, deal_id: dealId,
           from_stage_id: k ? stages.get(steps[k - 1].name) : null, to_stage_id: stages.get(step.name),

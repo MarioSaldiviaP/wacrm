@@ -596,7 +596,13 @@ function Pipelines() {
             </Tabs>
           )}
           {pipelines.length > 0 && (
-            <Tabs value={report ? "report" : "live"} onValueChange={(v) => showReport(v === "report")}>
+            <Tabs
+              value={report ? "report" : "live"}
+              onValueChange={(v) => {
+                setOpenDealId(null);
+                showReport(v === "report");
+              }}
+            >
               <TabsList aria-label={t("views")}>
                 <TabsTrigger value="live" className="px-2.5 text-xs">{t("live")}</TabsTrigger>
                 <TabsTrigger value="report" className="px-2.5 text-xs">{t("report")}</TabsTrigger>

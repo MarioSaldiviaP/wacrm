@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { isLapsed, rhythm, type Care } from '@/lib/clients/care'
+import { isLapsed, rhythm, type Care, type CareItem } from '@/lib/clients/care'
+import { arrivedAt } from '@/lib/clients/file'
 import { MEDIA } from '@/lib/contacts/media'
 import { firstOrigin } from '@/lib/engine/origin'
 import { isAsideStage } from '@/lib/pipeline-path'
@@ -72,6 +73,26 @@ describe.each(INDUSTRIES.map((i) => [i.id, i.erp] as const))('%s', (id, erp) => 
         expect(Date.parse(times.at(-1)!)).toBeLessThanOrEqual(now)
       }
       expect(r.messages.some((m) => now - Date.parse(String(m.created_at)) < 3_600_000)).toBe(true)
+      // Each one's way is walked in order, and it never says something else than their visit.
+      const name = new Map(r.pipeline_stages.map((s) => [s.id, String(s.name)]))
+      for (const deal of r.deals) {
+        const items = r.care_items.filter((i) => i.contact_id === deal.contact_id) as unknown as CareItem[]
+        const way = r.deal_moves.filter((m) => m.deal_id === deal.id)
+          .map((m) => ({ stage: name.get(m.to_stage_id)!, phase: m.to_phase, at: Date.parse(arrivedAt({ name: name.get(m.to_stage_id)! }, { at: String(m.at) }, items)) }))
+        const who = `${r.contacts.find((c) => c.id === deal.contact_id)!.name} · ${new Date(now).toISOString()}`
+        expect(way.map((m) => m.at), who).toEqual(way.map((m) => m.at).sort((a, b) => a - b))
+        expect(way.at(-1)!.at, who).toBeLessThanOrEqual(now)
+        // In one sitting they write and, at most, order: no quote, visit or sample fits in between.
+        if (way.at(-1)!.at - way[0].at < 3_600_000) expect(way.length, who).toBeLessThanOrEqual(2)
+        const visit = items.find((i) => i.kind === 'visit' && i.confirmed_at)
+        if (!visit) continue
+        const [agreed, made] = way.filter((m) => m.phase === 'booked')
+        expect(agreed.at, who).toBe(Date.parse(visit.confirmed_at!))
+        if (made) expect(made.at, who).toBe(Date.parse(visit.starts_at!))
+      }
+      // Nobody receives two people at once.
+      const taken = r.care_items.filter((i) => i.kind === 'visit' && i.starts_at).map((i) => `${i.seller} ${i.starts_at}`)
+      expect(new Set(taken).size).toBe(taken.length)
     }
     // Working days only, and never «el» twice or a day left blank.
     expect(rows.care_items.filter((i) => i.status !== 'done').map((i) => i.due_at)).not.toContain('2026-12-25')

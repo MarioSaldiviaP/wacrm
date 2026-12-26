@@ -51,13 +51,15 @@ export function StageHead({
   )
   const inside = (
     <>
-      <span className={cn('text-sm', quiet ? 'line-clamp-2 leading-tight text-(--ink-2) max-sm:text-[10px] max-sm:hyphens-auto max-sm:wrap-anywhere' : 'block truncate font-medium')} title={name}>{name}</span>
+      <span className={cn('text-sm', quiet ? 'line-clamp-2 leading-tight text-(--ink-2) max-sm:text-[length:clamp(8.5px,var(--name,10px),10px)] max-sm:tracking-tight max-sm:hyphens-auto max-sm:wrap-anywhere' : 'block truncate font-medium')} title={name}>{name}</span>
       {(href || onSelect) && (
         <ArrowUpRight
           aria-hidden
           className={cn(
             'absolute top-3 right-2 size-4 rounded text-foreground opacity-0 transition duration-200 group-hover:opacity-100 group-focus-visible:opacity-100',
             open && 'rotate-90 opacity-100',
+            // On a phone it would stand on the name, and there is no hand to point with.
+            quiet && 'max-sm:hidden',
           )}
         />
       )}
@@ -93,7 +95,7 @@ export function StageHead({
     className: cn(
       'group relative px-3 pt-4 pb-3 text-left transition-opacity duration-220',
       // Whatever its name takes, every figure stands on the same line.
-      quiet ? 'flex flex-col justify-end max-sm:px-1' : 'block',
+      quiet ? 'flex flex-col justify-end max-sm:px-(--side,0.25rem)' : 'block',
       (href || onSelect) && 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
       open && 'rounded-2xl bg-(--fill)',
       className,

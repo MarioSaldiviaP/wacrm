@@ -3793,7 +3793,7 @@
     "title": "El sistema en marcha",
     "pause": "Pausar el movimiento",
     "play": "Reanudar el movimiento",
-    "talking": "Conversando",
+    "talking": "Conver\u00adsando",
     "leak": "{lost} de {total} no pasan de «{step}». Ahí está tu mayor oportunidad.",
     "moves": "{answered} respuestas · {followUp} seguimientos · {call} llamadas",
     "quiet": "Nadie ha escrito en este período.",

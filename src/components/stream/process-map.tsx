@@ -26,7 +26,7 @@ export interface MapStage {
   onSelect?: () => void
 }
 
-/** On a phone five stages share the screen; with more, the current runs past it and what is under it stays in sight. */
+/** On a phone five stages share the screen, their names as big as it lets them; with more, the current runs past it and what is under it stays in sight. */
 const STAY = 'min-w-0 max-sm:sticky max-sm:left-0 max-sm:col-span-full max-sm:w-[100cqw]'
 
 /**
@@ -138,7 +138,7 @@ export function ProcessMap({
   return (
     <div ref={box} className={cn('@container overflow-x-auto [scrollbar-width:thin]', work && 'goes-on')}>
       <div
-        className={cn('relative grid min-w-fit', work ? '[--lead:4.75rem] sm:[--lead:20rem]' : '[--lead:0px]', work && !told && (columns > 5 ? 'max-sm:[--min:4.25rem]!' : 'max-sm:[--min:0px]!'))}
+        className={cn('relative grid min-w-fit', work ? '[--lead:4.75rem] sm:[--lead:20rem]' : '[--lead:0px]', work && !told && (columns > 5 ? 'max-sm:[--min:4.25rem]!' : 'max-sm:[--min:0px]! max-sm:[--name:2.4vw] max-sm:[--side:2px]'))}
         style={{ '--min': min, gridTemplateColumns: `${work ? 'var(--lead) ' : ''}repeat(${columns}, minmax(var(--min), 1fr))` } as CSSProperties}
         onPointerMove={(e) => see(e.currentTarget, e.clientX)}
         onPointerLeave={() => setAt(null)}

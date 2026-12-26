@@ -29,7 +29,7 @@ Agents → Setup:
 | --- | --- | --- |
 | Wait before answering | 4 s | Each inbound waits this long; only the last message of a burst is answered, with all of them in view |
 | Pause after a teammate replies | 12 h | A message from a person on the team (inbox, API or the WhatsApp Business app) pauses the agent on that thread. Templates don't count. `0` never pauses |
-| File deals in | automatic | The pipeline for the agent's deals. "Automatic" creates **WhatsApp sales** with the stages New, To reactivate, Warm, Demo, Customer, Cold, Discarded |
+| File deals in | automatic | The pipeline for the agent's deals. "Automatic" creates **WhatsApp sales** with the stages New, To reactivate, Warm, Demo, Quoted, Customer, Cold, Discarded |
 | Time zone | `America/Santiago` | For the "today is…" line the model reads, so relative days resolve correctly |
 
 Migration `072_ai_sales_agent.sql` must be applied first.
@@ -42,23 +42,35 @@ Spanish because the scripts that refer to them are.
 | Tool | When the script calls it | Effect |
 | --- | --- | --- |
 | `guardar_lead` | Name and company known | Updates the contact's name, company and (valid) email. ERP and interest go to a contact note |
-| `calificar` | Something new learned about the company | Scores 0–100 from six yes/no answers (the score is computed in code, not by the model) and creates or updates the prospect's open deal: under 40 → New, 40–69 → Warm, 70+ → Demo. Notifies the team the first time a deal reaches Demo |
-| `solicitar_demo` | The person asks for or accepts a demo | Moves the deal to Demo, writes "Next step: Confirm demo: …" in its notes, notifies the team |
+| `calificar` | Something new learned about the company | Scores 0–100 from six yes/no answers (the score is computed in code, not by the model) and creates or updates the prospect's open deal: under 40 → New, from 40 → Warm. From 70 on, notifies the team the first time |
+| `solicitar_demo` | The person asks for or accepts a demo | Moves the deal to Demo when there is a day and an hour, and to Warm while they are still being settled; writes "Next step: Confirm demo: …" in its notes, notifies the team |
 | `pasar_a_humano` | The person asks for someone, complains, is an existing customer… | Notifies the team (at most once per 24 h per conversation) and leaves the reason on the thread's banner. **The agent keeps answering** |
 | `marcar_sin_respuesta` | A question the script doesn't cover | Listed under Activity so the script can be improved |
-| `registrar_baja` | The person asks not to be contacted | Turns the bot off on that thread and tags the contact "Do not contact". The goodbye still goes out |
+| `registrar_baja` | The person asks not to be contacted | Turns the bot off on that thread, tags the contact "Do not contact" and closes the open deals as lost, with that reason. From then on broadcasts leave them out, getting to a stage starts nothing for them and a sequence that was waiting ends. The goodbye still goes out |
 
 Every call is also logged to `ai_agent_actions`. That log is what the
 **Activity** tab shows, and what the model is told it has already done
 on the thread ("Ya registrado en este chat: …"), so it doesn't save the
 same lead twice or offer the same demo again.
 
-Deals only move forward, and never out of a stage the agent doesn't
-recognise (Customer, Discarded, or anything the team added): those were
-set by a person. The two parking stages are the exception — a prospect
-sitting in "To reactivate" or "Cold" who writes again and qualifies goes
-back to Warm or Demo (never back to New). In a pipeline the team built, stages are recognised by
-name — *new/nuevo/lead*, *warm/tibio/qualif…*, *demo/meeting/reunión*.
+Whoever writes for the first time is in the pipeline from that message,
+with where they came from. A call with the voice agent files them the
+same way, by what was agreed; with "Automatic", in the pipeline their deal
+is already in. After a sale was lost, a "thanks anyway" opens nothing: they
+are back once they say what they need.
+
+Deals only move forward, and never out of a stage that isn't the agent's
+(Quoted, Customer, Discarded, or anything the team added): those were
+set by a person. Two exceptions: whoever was only on a list moves to New
+when they answer, by message or by phone, and a prospect sitting in "To
+reactivate" or "Cold" who writes again and qualifies goes back to Warm or
+Demo (never back to New).
+
+The agent goes by what each stage **means**, whatever it is called:
+talking, qualified, booked. Migration 092 reads it from the name when the
+stage is created, and it can be changed under Edit stages. Every move is
+kept in `deal_moves` with its date, who did it and why; the person's line
+in the pipeline shows it.
 The agent's lines in a deal's notes start with 🤖 and are the only ones
 it rewrites.
 

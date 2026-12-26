@@ -5,6 +5,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
+  BellRing,
+  PackageCheck,
   Zap,
   Plus,
   MoreVertical,
@@ -46,13 +48,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { AUTOMATION_TEMPLATES, type TemplateSlug } from "@/lib/automations/templates"
-import { triggerMeta, formatRelative, isKnownTrigger } from "@/lib/automations/trigger-meta"
+import { triggerMeta, formatRelative, isKnownTrigger, phaseOf } from "@/lib/automations/trigger-meta"
 import { countSequenceRules, readSequenceRules } from "@/lib/automations/sequence-rules"
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { cn } from "@/lib/utils"
 import { Title } from "@/components/layout/title"
 
 const TEMPLATE_ORDER: TemplateSlug[] = [
+  "quote_follow_up",
+  "qualified_now",
+  "bought_care",
   "welcome_message",
   "out_of_office",
   "lead_qualifier",
@@ -60,6 +65,9 @@ const TEMPLATE_ORDER: TemplateSlug[] = [
 ]
 
 const TEMPLATE_ICON: Record<TemplateSlug, typeof Zap> = {
+  quote_follow_up: FileText,
+  qualified_now: BellRing,
+  bought_care: PackageCheck,
   welcome_message: MessageCircle,
   out_of_office: Clock,
   lead_qualifier: Users,
@@ -110,7 +118,7 @@ export default function AutomationsPage() {
         prev?.map((x) => (x.id === a.id ? { ...x, is_active: !next } : x)) ?? prev,
       )
       const body = await res.json().catch(() => ({}))
-      toast.error(body?.error ?? t("toasts.updateError"))
+      toast.error(body?.issues?.[0]?.message ?? body?.error ?? t("toasts.updateError"))
       return
     }
     toast.success(next ? t("toasts.activated") : t("toasts.paused"))
@@ -168,7 +176,12 @@ export default function AutomationsPage() {
     )
   }
 
-  const showTemplates = automations.length < 3
+  // The ones a stage starts are offered until that stage has its own.
+  const covered = new Set(automations.filter((a) => a.trigger_type === "stage_reached").map((a) => phaseOf(a.trigger_config)))
+  const starters = TEMPLATE_ORDER.filter((slug) => {
+    const phase = phaseOf(AUTOMATION_TEMPLATES[slug].trigger_config)
+    return phase ? !covered.has(phase) : automations.length < 3
+  })
 
   return (
     <div className="space-y-6">
@@ -218,10 +231,10 @@ export default function AutomationsPage() {
         </ul>
       )}
       <VisitsCard />
-      {showTemplates && (
+      {starters.length > 0 && (
         <section className="mt-3 flex flex-wrap items-center gap-2">
           <h2 className="mr-2 text-sm text-(--ink-2)">{t("templatesTitle")}</h2>
-          {TEMPLATE_ORDER.map((slug) => {
+          {starters.map((slug) => {
             const { name, description } = AUTOMATION_TEMPLATES[slug]
             const Icon = TEMPLATE_ICON[slug]
             return (
@@ -286,13 +299,17 @@ function AutomationCard({
   t: ReturnType<typeof useTranslations>
 }) {
   const tTriggers = useTranslations("Automations.builder.triggers")
+  const tPhases = useTranslations("Pipelines.phases")
   const tRelative = useTranslations("Automations.relative")
   const tRules = useTranslations("Automations.builder.rules")
   const ruleCount = countSequenceRules(readSequenceRules(automation.trigger_config))
   const meta = triggerMeta(automation.trigger_type)
-  const triggerLabel = isKnownTrigger(automation.trigger_type)
-    ? tTriggers(`${automation.trigger_type}.label`)
-    : automation.trigger_type
+  const phase = phaseOf(automation.trigger_config)
+  const triggerLabel = automation.trigger_type === "stage_reached" && phase
+    ? tTriggers("stage_reached.to", { phase: tPhases(phase) })
+    : isKnownTrigger(automation.trigger_type)
+      ? tTriggers(`${automation.trigger_type}.label`)
+      : automation.trigger_type
   return (
     <li data-slot="card" style={{ animationDelay: `${index * 50}ms` }} className="rise overflow-hidden bg-card">
       <div className="flex items-center gap-4 p-4">

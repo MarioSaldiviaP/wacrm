@@ -4,19 +4,24 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
   countAudience,
+  hasSteps,
+  type AskedStage,
   type AudienceConfig,
   type AudienceType,
   type CustomFieldFilter,
   type CustomFieldOperator,
 } from '@/lib/broadcast-audience';
 import { parseBroadcastCsv } from '@/lib/broadcast-csv';
+import { isOffLimitsTagName } from '@/lib/contacts/demo-chat';
 import { CustomField, Tag } from '@/types';
 import { Button } from '@/components/ui/button';
+import { StageAudience } from '@/components/broadcasts/stage-audience';
 import { PhoneCountrySelect } from '@/components/contacts/phone-country-select';
 import { toast } from 'sonner';
 import {
   Users,
   Tags,
+  GitBranch,
   Filter,
   Upload,
   FileText,
@@ -30,6 +35,8 @@ import { useTranslations } from 'next-intl';
 
 interface Step2Props {
   audience: AudienceConfig;
+  /** The stage it was asked for from. */
+  asked?: AskedStage | null;
   onUpdate: (audience: AudienceConfig) => void;
   onNext: () => void;
   onBack: () => void;
@@ -37,6 +44,7 @@ interface Step2Props {
 
 export function Step2SelectAudience({
   audience,
+  asked,
   onUpdate,
   onNext,
   onBack,
@@ -55,6 +63,12 @@ export function Step2SelectAudience({
     description: string;
     icon: typeof Users;
   }[]>(() => [
+    {
+      type: 'stage',
+      label: t('selectAudience.method.stage'),
+      description: t('selectAudience.stageDesc'),
+      icon: GitBranch,
+    },
     {
       type: 'all',
       label: t('selectAudience.method.all'),
@@ -81,6 +95,8 @@ export function Step2SelectAudience({
     },
   ], [t]);
   const [tags, setTags] = useState<Tag[]>([]);
+  // Nobody with one of the others is ever written to.
+  const pickable = tags.filter((tag) => !isOffLimitsTagName(tag.name));
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
   const [loadingTags, setLoadingTags] = useState(false);
   const [loadingFields, setLoadingFields] = useState(false);
@@ -138,28 +154,14 @@ export function Step2SelectAudience({
     setLoadingCount(true);
     let count: number | null;
     try {
-      count = await countAudience(createClient(), {
-        type: audience.type,
-        tagIds: audience.tagIds,
-        customField: audience.customField,
-        csvContacts: audience.csvContacts,
-        excludeTagIds: audience.excludeTagIds,
-        countryCode: audience.countryCode,
-      });
+      count = await countAudience(createClient(), audience);
     } catch {
       count = null;
     }
     if (seq !== estimateSeq.current) return;
     setEstimatedCount(count);
     setLoadingCount(false);
-  }, [
-    audience.type,
-    audience.tagIds,
-    audience.customField,
-    audience.csvContacts,
-    audience.excludeTagIds,
-    audience.countryCode,
-  ]);
+  }, [audience]);
 
   useEffect(() => {
     fetchEstimatedCount();
@@ -225,6 +227,7 @@ export function Step2SelectAudience({
 
   const isValid =
     audience.type === 'all' ||
+    (audience.type === 'stage' && hasSteps(audience)) ||
     (audience.type === 'tags' && audience.tagIds && audience.tagIds.length > 0) ||
     (audience.type === 'custom_field' &&
       !!audience.customField?.fieldId &&
@@ -250,21 +253,17 @@ export function Step2SelectAudience({
             <button
               key={option.type}
               onClick={() =>
+                // Only what holds for every type goes along: nothing chosen
+                // for another one leaks into this selection.
+                !isSelected &&
                 onUpdate({
-                  ...audience,
                   type: option.type,
-                  // Wipe shape fields from other types to avoid stale
-                  // config leaking across selections.
-                  tagIds: option.type === 'tags' ? audience.tagIds : undefined,
-                  customField:
-                    option.type === 'custom_field'
-                      ? audience.customField
-                      : undefined,
-                  csvContacts:
-                    option.type === 'csv' ? audience.csvContacts : undefined,
+                  stages: option.type === 'stage' && asked ? [asked] : undefined,
+                  excludeTagIds: audience.excludeTagIds,
+                  countryCode: audience.countryCode,
                 })
               }
-              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors ${
+              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors ${option.type === 'stage' ? 'sm:col-span-2' : ''} ${
                 isSelected
                   ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
                   : 'border-border bg-card/50 hover:border-border'
@@ -290,18 +289,20 @@ export function Step2SelectAudience({
         })}
       </div>
 
+      {audience.type === 'stage' && <StageAudience audience={audience} asked={asked} onUpdate={onUpdate} />}
+
       {audience.type === 'tags' && (
         <div className="rounded-xl border border-border bg-card/50 p-4">
           <p className="mb-3 text-sm font-medium text-foreground">{t('selectAudience.selectTags')}</p>
           {loadingTags ? (
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          ) : tags.length === 0 ? (
+          ) : pickable.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t('selectAudience.noTagsFound')}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {tags.map((tag) => {
+              {pickable.map((tag) => {
                 const isSelected = audience.tagIds?.includes(tag.id);
                 return (
                   <button
@@ -440,21 +441,25 @@ export function Step2SelectAudience({
 
       {/* Exclude list — applies regardless of audience type */}
       <div className="rounded-xl border border-border bg-card/50 p-4">
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-1 flex items-center gap-2">
           <X className="h-4 w-4 text-red-400" />
           <p className="text-sm font-medium text-foreground">
             {t('selectAudience.excludeTags')}
           </p>
         </div>
+        <p className="mb-3 text-xs text-muted-foreground">{t('selectAudience.alwaysOut')}</p>
         {tags.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t('selectAudience.noTagsFound')}</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {tags.map((tag) => {
-              const isExcluded = audience.excludeTagIds?.includes(tag.id);
+              const always = isOffLimitsTagName(tag.name);
+              const isExcluded = always || audience.excludeTagIds?.includes(tag.id);
               return (
                 <button
                   key={tag.id}
+                  aria-pressed={isExcluded}
+                  disabled={always}
                   onClick={() => toggleExcludeTag(tag.id)}
                   className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                     isExcluded
@@ -508,7 +513,7 @@ export function Step2SelectAudience({
         </Button>
         <Button
           onClick={onNext}
-          disabled={!isValid}
+          disabled={!isValid || estimatedCount === 0}
           className="bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {t('next')}

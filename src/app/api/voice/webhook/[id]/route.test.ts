@@ -239,6 +239,44 @@ describe('POST /api/voice/webhook/[id]: the demonstration', () => {
   })
 })
 
+describe('POST /api/voice/webhook/[id]: how far the person got', () => {
+  const left = (fields: Record<string, unknown>, over: Record<string, unknown> = {}) => event({
+    analysis: { transcript_summary: 'Tiene una tienda.', data_collection_results: Object.fromEntries(Object.entries(fields).map(([k, value]) => [k, { value }])) }, ...over,
+  })
+  const stageOf = (deal: Record<string, unknown>) => tables.pipeline_stages.find((s) => s.id === deal.stage_id)?.phase
+
+  it('leaves them in the pipeline, with why and what comes next, and tells the team once', async () => {
+    tables.profiles = [{ user_id: 'owner-a', account_id: 'acc-a', account_role: 'owner' }]
+    const booked = left({ interes: 'Alto', dolor: 'Responde tarde', proximo_paso: 'Reunión el jueves a las 10:00' })
+    // A delivery that fails half way comes again, and so does one that didn't.
+    h.addTag.mockRejectedValueOnce(new Error('down'))
+    const accepts = left({ interes: 'Alto', dolor: 'Responde tarde', proximo_paso: 'Reunión el jueves a las 10:00', acepta_whatsapp: true })
+    expect((await send(CONFIG_A, accepts)).status).toBe(500)
+    await send(CONFIG_A, booked)
+    await send(CONFIG_A, booked)
+    expect(tables.deals).toHaveLength(1)
+    expect(tables.deals[0]).toMatchObject({
+      account_id: 'acc-a', contact_id: tables.contacts[0].id, title: 'Empresa Ejemplo', status: 'open',
+      notes: '🤖 Call: Responde tarde\n🤖 Next step: Reunión el jueves a las 10:00',
+    })
+    expect(stageOf(tables.deals[0])).toBe('booked')
+    expect(tables.notifications).toHaveLength(1)
+    expect(tables.notifications[0]).toMatchObject({ type: 'ai_agent_demo', contact_id: tables.contacts[0].id })
+  })
+
+  it('counts what the team wrote before the call ended', async () => {
+    tables.voice_calls.push({ id: 'k', account_id: 'acc-a', contact_id: 'c1', conversation_id: 'conv_1', status: 'started', pain: 'Pierde pedidos', interest: 'medium' })
+    await send(CONFIG_A, left({ interes: 'Ninguno' }))
+    expect(stageOf(tables.deals[0])).toBe('qualified')
+    expect(tables.deals[0].notes).toBe('🤖 Call: Pierde pedidos')
+  })
+
+  it('files nobody who did not pick up', async () => {
+    await send(CONFIG_A, left({}, { transcript: [{ role: 'agent', message: 'Hola' }] }))
+    expect(tables.deals ?? []).toHaveLength(0)
+  })
+})
+
 describe('POST /api/voice/webhook/[id]: a call about a visit', () => {
   const asked = (callee: string | null) => {
     tables.voice_calls.push({ id: 'k1', account_id: 'acc-a', contact_id: callee ? null : 'c1', callee, conversation_id: 'conv_1', status: 'started' })
@@ -255,6 +293,7 @@ describe('POST /api/voice/webhook/[id]: a call about a visit', () => {
     expect(tables.contacts).toHaveLength(1)
     expect(tables.voice_calls[0]).toMatchObject({ contact_id: null, status: 'done' })
     expect(tables.care_items[0]).toMatchObject({ outcome: 'thinking', outcome_note: 'Precio: Lo va a conversar', outcome_by: 'seller' })
+    expect(tables.deals ?? []).toHaveLength(0)
   })
 
   it('a customer who did not pick up is an answer too', async () => {

@@ -1,19 +1,31 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Columns3, X } from 'lucide-react'
+import Link from 'next/link'
+import { Columns3, Radio, X, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { ClientGrid } from '@/components/clients/client-grid'
 import { Skeleton } from '@/components/dashboard/skeleton'
 import { LineEnd } from '@/components/stream/stream-legend'
 import { Button } from '@/components/ui/button'
+import { useCan } from '@/hooks/use-can'
 import { loadFiles, loadStages, type ClientFile, type Stage } from '@/lib/clients/file'
+import type { Phase } from '@/lib/pipeline-path'
 import { createClient } from '@/lib/supabase/client'
+
+/** An automation that getting to a stage starts. */
+export interface StageStart {
+  id: string
+  name: string
+  phase: Phase | null
+}
+export const startsAt = (starts: StageStart[], stage: { phase: Phase | null }) => (stage.phase ? starts.filter((a) => a.phase === stage.phase) : [])
 
 /** Who is behind one stage of the pipeline's funnel: those stopped in it come first, then the ones still there. */
 export function StagePeople({
   stage,
+  starts,
   settled = false,
   stopped,
   stageOf,
@@ -22,7 +34,8 @@ export function StagePeople({
   onClose,
   onChanged,
 }: {
-  stage: { id: string; name: string; people: string[] }
+  stage: { id: string; name: string; phase: Phase | null; people: string[] }
+  starts: StageStart[]
   /** It was there from the start: the page doesn't go to it. */
   settled?: boolean
   /** The contacts nobody takes forward from this stage. */
@@ -36,6 +49,8 @@ export function StagePeople({
   onChanged: () => void
 }) {
   const t = useTranslations('Pipelines.people')
+  const canSend = useCan('send-messages')
+  const here = startsAt(starts, stage)
   const [data, setData] = useState<{ files: ClientFile[]; stages: Stage[]; now: number } | null>(null)
   const [failed, setFailed] = useState(false)
   const ref = useRef<HTMLElement>(null)
@@ -68,7 +83,26 @@ export function StagePeople({
           <h2 className="text-base font-medium">{stage.name}</h2>
           <p className="text-xs text-muted-foreground">{t('summary', { reached: stage.people.length, still })}</p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
+          {/* What happens to whoever gets here. */}
+          {here.map((a) => (
+            <Link key={a.id} href={`/automations/${a.id}/edit`} title={t('sets')} className="pill">
+              <Zap aria-hidden className="size-3.5 text-primary" />
+              {a.name}
+            </Link>
+          ))}
+          {!here.length && stage.phase && canSend && (
+            <Link href={`/automations/new?phase=${stage.phase}`} className="pill">
+              <Zap aria-hidden className="size-3.5" />
+              {t('setUp')}
+            </Link>
+          )}
+          {canSend && still > 0 && (
+            <Link href={`/broadcasts/new?stage=${stage.id}`} className="pill">
+              <Radio aria-hidden className="size-3.5" />
+              {t('write')}
+            </Link>
+          )}
           <Button variant="ghost" size="sm" onClick={onBoard} className="max-sm:hidden">
             <Columns3 aria-hidden />
             {t('board')}

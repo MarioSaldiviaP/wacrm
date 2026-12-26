@@ -174,6 +174,13 @@ describe('calls', () => {
     expect(optOut).toHaveBeenCalled()
   })
 
+  it('knows a call was about a visit though somebody wrote down meanwhile how it went', async () => {
+    tables.care_items = [visit('v1', 'c1', { call_id: 'k9', status: 'done', outcome: 'interested', outcome_by: 'seller' })]
+    expect(await applyVisitCall(db, 'acc', { id: 'k9', callee: null }, heard('Felipe | declined | - | No quiso'), true)).toBe(true)
+    expect(saved('v1')).toMatchObject({ outcome: 'interested', outcome_by: 'seller' })
+    expect(await applyVisitCall(db, 'acc', { id: 'otra', callee: null }, null, true)).toBe(false)
+  })
+
   it('asks a person when it cannot call: calls off, no phone, or refused', async () => {
     Object.assign(tables.voice_configs[0], { visit_calls: false })
     await run('2027-01-07', '11:00')

@@ -1,9 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { cleanReason, kindOf } from '@/lib/clients/care'
+import { findOptOutTagIds } from '@/lib/contacts/demo-chat'
 import { getT } from '@/lib/i18n/translate'
+import { AGENT_NOTE, mergeDealNotes, scoreIn } from './notes'
 import {
   actionDetail,
+  HOT_SCORE,
+  isMeeting,
   qualifyScore,
+  saysWhen,
   stageForScore,
   str,
   toolResultsFor,
@@ -14,6 +19,7 @@ import {
 } from './tools'
 import type { AgentSalesProfile } from './profile'
 import { adminsOf } from '@/lib/notifications/team'
+import type { Phase } from '@/lib/pipeline-path'
 import { sendTeamAlert } from './team-alert'
 
 // ============================================================
@@ -23,12 +29,17 @@ import { sendTeamAlert } from './team-alert'
 // around; here they land on CRM records instead of a side table:
 //
 //   guardar_lead         → the contact's name / company / email
-//   calificar            → a deal in the sales pipeline, staged by score
-//   solicitar_demo       → that deal moved to "Demo" + a team alert
+//   calificar            → a deal in the sales pipeline, staged by score,
+//                          and a team alert when it is a good one
+//   solicitar_demo       → a team alert, and that deal booked once there
+//                          is a day and an hour
 //   pasar_a_humano       → a team alert; the agent keeps answering
 //   marcar_sin_respuesta → a line in the Activity tab + alert
-//   registrar_baja       → the bot off on the thread + a "do not
-//                          contact" tag
+//   registrar_baja       → the bot off on the thread, a "do not
+//                          contact" tag, and out of the pipeline
+//
+// A phone call leaves the same in the pipeline (`fileCall`), and so does
+// writing for the first time (`fileNewcomer`).
 //
 // Every tool also appends to `ai_agent_actions`. All writes are
 // best-effort: a failed write is logged and the model is told to carry
@@ -63,95 +74,23 @@ export interface AgentExecContext {
   pipelineId: string | null
   /** The account's sales profile; absent or null = the built-in one. */
   profile?: AgentSalesProfile | null
+  /** Their next step is a visit, and a person confirms those: until then
+   *  the hour they asked for is only asked for. */
+  teamConfirms?: boolean
 }
+
+/** To file somebody there may be no chat: whoever only talked on the phone has none. */
+export type FilingContext = Omit<AgentExecContext, 'conversationId'> & { conversationId: string | null }
 
 const ALERT_REPEAT_MS = 24 * 60 * 60 * 1000
 
 /** Stages the agent may move a deal between, lowest first. */
 const STAGE_ORDER: AgentStageKey[] = ['nuevo', 'tibio', 'demo']
 
-/** How a stage is recognised by name in a pipeline the team built. */
-const STAGE_MATCH: Record<AgentStageKey, RegExp> = {
-  nuevo: /nuevo|novo|new|lead|prospect/,
-  tibio: /tibio|morno|warm|interes|calific|qualif/,
-  demo: /demo|reuni|meeting|agend|calient|quente|\bhot\b/,
-}
-
-/**
- * Stages for prospects that went quiet ("Por reactivar", "Frío"). A
- * person parks a deal there, but unlike Customer or Discarded it is not
- * a verdict: when that prospect writes again and qualifies, the agent
- * brings the deal back into the funnel.
- */
-const PARKED_MATCH = /reac?tiv|\bfri[oa]s?\b|\bcold\b|dormant|esfri|inactiv/
-
-/** Lower-case, accent-free — stage names are typed by people. */
-function fold(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-}
-
-/**
- * The names the agent gives its own stages, in the app's language. The
- * top stage has two: "Demo" for the built-in profile and "Hot" for an
- * account whose next step is something else (a visit, a quote, an
- * appointment).
- */
-function seededStageNames(key: AgentStageKey): string[] {
-  if (key === 'demo') return [t('stageDemo'), t('stageHot')]
-  return [t(key === 'nuevo' ? 'stageNew' : 'stageWarm')]
-}
-
-export function stageKeyOf(name: string): AgentStageKey | null {
-  const folded = fold(name).trim()
-  // The stages the agent seeded itself, whatever language they're in —
-  // the patterns below only know Spanish, English and Portuguese roots.
-  for (const key of STAGE_ORDER) {
-    if (seededStageNames(key).some((name) => fold(name).trim() === folded)) return key
-  }
-  // Highest first, so "Demo agendada" reads as demo, not as a new lead.
-  for (const key of [...STAGE_ORDER].reverse()) {
-    if (STAGE_MATCH[key].test(folded)) return key
-  }
-  return null
-}
-
-/** True for a stage the agent may pull a deal out of (see PARKED_MATCH). */
-export function isParkedStage(name: string): boolean {
-  return stageKeyOf(name) === null && PARKED_MATCH.test(fold(name))
-}
+/** What each of them means, in whatever pipeline and with whatever name. */
+const PHASE_OF: Record<AgentStageKey, Phase> = { nuevo: 'talking', tibio: 'qualified', demo: 'booked' }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-const AGENT_NOTE = '🤖 '
-
-/**
- * Rewrite the agent's own lines in a deal's notes, leaving anything a
- * person wrote untouched. The agent's lines carry a prefix so the two
- * never mix.
- */
-export function mergeDealNotes(
-  existing: string | null,
-  update: { summary?: string; next?: string },
-): string {
-  const lines = (existing ?? '').split('\n')
-  const human = lines.filter((l) => !l.startsWith(AGENT_NOTE))
-  const nextPrefix = `${AGENT_NOTE}${t('nextAction')}: `
-  let summary = lines.find(
-    (l) => l.startsWith(AGENT_NOTE) && !l.startsWith(nextPrefix),
-  )
-  let next = lines.find((l) => l.startsWith(nextPrefix))
-  if (update.summary) summary = `${AGENT_NOTE}${oneLine(update.summary)}`
-  if (update.next) next = `${nextPrefix}${oneLine(update.next)}`
-  const rest = human.join('\n').trim()
-  return [summary, next, rest].filter(Boolean).join('\n')
-}
-
-function oneLine(s: string): string {
-  return s.replace(/\s+/g, ' ').trim()
-}
 
 interface ContactRow {
   name: string | null
@@ -159,7 +98,7 @@ interface ContactRow {
   company: string | null
 }
 
-async function loadContact(ctx: AgentExecContext): Promise<ContactRow | null> {
+async function loadContact(ctx: FilingContext): Promise<ContactRow | null> {
   const { data } = await ctx.db
     .from('contacts')
     .select('name, phone, company')
@@ -199,13 +138,13 @@ async function logAction(
 /** What an alert needs. Outside a chat there may be no conversation to open. */
 export type AlertContext = Pick<
   AgentExecContext,
-  'db' | 'accountId' | 'contactId' | 'handoffAgentId' | 'alertPhone' | 'demoChat'
-> & { conversationId: string | null }
+  'db' | 'accountId' | 'handoffAgentId' | 'alertPhone' | 'demoChat'
+> & { conversationId: string | null; contactId: string | null }
 
 /** Alert the handoff agent, or the owner and admins when none is set. */
 export async function notifyTeam(
   ctx: AlertContext,
-  type: 'ai_agent_handoff' | 'ai_agent_demo' | 'ai_agent_hot_lead',
+  type: 'ai_agent_handoff' | 'ai_agent_demo' | 'ai_agent_hot_lead' | 'stage_reached',
   title: string,
   body: string,
   contact?: ContactRow | null,
@@ -246,18 +185,18 @@ export async function notifyTeam(
 
 interface StageRow {
   id: string
-  name: string
   position: number
+  phase: Phase | null
 }
 
 /** The pipeline the agent files deals in, created on first use. */
 async function resolvePipeline(
-  ctx: AgentExecContext,
+  ctx: FilingContext,
 ): Promise<{ id: string; stages: StageRow[] } | null> {
   const loadStages = async (pipelineId: string): Promise<StageRow[]> => {
     const { data } = await ctx.db
       .from('pipeline_stages')
-      .select('id, name, position')
+      .select('id, position, phase')
       .eq('pipeline_id', pipelineId)
       .order('position', { ascending: true })
     return (data ?? []) as StageRow[]
@@ -303,14 +242,18 @@ async function resolvePipeline(
   // Funnel left to right, with the two parking stages where a sales
   // team expects them: quiet prospects worth another try right after
   // New, cold ones next to Discarded.
-  const seed: { name: string; color: string }[] = [
-    { name: t('stageNew'), color: '#64748b' },
-    { name: t('stageReactivate'), color: '#8b5cf6' },
-    { name: t('stageWarm'), color: '#f59e0b' },
-    { name: t(ctx.profile ? 'stageHot' : 'stageDemo'), color: '#16a34a' },
-    { name: t('stageCustomer'), color: '#0ea5e9' },
-    { name: t('stageCold'), color: '#94a3b8' },
-    { name: t('stageDiscarded'), color: '#ef4444' },
+  // The top stage has two names: "Demo" for the built-in profile and
+  // "Booked" for an account whose next step is something else (a visit,
+  // an appointment). The quote is the team's to move.
+  const seed: { name: string; color: string; phase: Phase }[] = [
+    { name: t('stageNew'), color: '#64748b', phase: 'talking' },
+    { name: t('stageReactivate'), color: '#8b5cf6', phase: 'paused' },
+    { name: t('stageWarm'), color: '#f59e0b', phase: 'qualified' },
+    { name: t(ctx.profile ? 'stageBooked' : 'stageDemo'), color: '#16a34a', phase: 'booked' },
+    { name: t('stageQuoted'), color: '#14b8a6', phase: 'quoted' },
+    { name: t('stageCustomer'), color: '#0ea5e9', phase: 'bought' },
+    { name: t('stageCold'), color: '#94a3b8', phase: 'paused' },
+    { name: t('stageDiscarded'), color: '#ef4444', phase: 'lost' },
   ]
   const { error: stageErr } = await ctx.db.from('pipeline_stages').insert(
     seed.map((s, position) => ({ pipeline_id: pipelineId, position, ...s })),
@@ -324,39 +267,67 @@ async function resolvePipeline(
 
 interface DealUpdate {
   stage: AgentStageKey
+  /** They asked for the next step… */
+  asked?: boolean
+  /** …and there is a day and an hour for it. */
+  booked?: boolean
   name?: string
   company?: string
   summary?: string
+  /** What they said on the phone. */
+  call?: string
   next?: string
   /** Why they don't buy, if they said it. */
   lostReason?: string | null
 }
 
 /**
+ * The pipeline has them already, or they buy from us: to talk again says
+ * nothing new. Not even of a sale that was lost: "thanks anyway" doesn't
+ * open another one, saying what they need does.
+ */
+async function isKnown({ db, accountId, contactId }: FilingContext): Promise<boolean> {
+  const [deals, care] = await Promise.all([
+    db.from('deals').select('id').eq('account_id', accountId).eq('contact_id', contactId).limit(1),
+    db.from('customer_care').select('contact_id').eq('account_id', accountId).eq('contact_id', contactId).limit(1),
+  ])
+  return !!deals.data?.length || !!care.data?.length
+}
+
+/**
  * Create or update the prospect's open deal. The stage only ever moves
- * forward, and never out of a stage the agent doesn't recognise
- * (Customer, Discarded, anything the team added) — those were set by a
- * person. The exception is a parking stage ("Por reactivar", "Frío"):
- * a prospect there who qualifies again goes back into the funnel.
- * Returns whether the deal just reached the demo stage.
+ * forward, and never out of one that isn't the agent's (Quoted,
+ * Customer, Discarded, anything the team added) — those were set by a
+ * person. Two exceptions: whoever was only on a list starts here, and a
+ * prospect parked for later ("Por reactivar", "Frío") who qualifies
+ * again goes back into the funnel.
+ * Returns whether this is news of them: they just came in, moved, or
+ * never scored this well before.
  */
 async function upsertDeal(
-  ctx: AgentExecContext,
+  ctx: FilingContext,
   update: DealUpdate,
-): Promise<{ reachedDemo: boolean }> {
+): Promise<{ news: boolean }> {
   // A demo chat is a test of the system, kept out of the pipeline.
-  if (ctx.demoChat) return { reachedDemo: false }
+  if (ctx.demoChat) return { news: false }
   const pipeline = await resolvePipeline(ctx)
-  if (!pipeline) return { reachedDemo: false }
+  if (!pipeline) return { news: false }
 
-  // A pipeline setup built says which stages are the agent's; in it, a
-  // name that happens to look like one ("Interesados") means nothing.
+  // A pipeline setup built says which stages are the agent's; in it, any
+  // other one is the team's, whatever it means.
   const ids = ctx.profile?.stageIds
   const mapped = ids && pipeline.stages.some((s) => Object.values(ids).includes(s.id)) ? ids : null
   const keyOf = (s: StageRow): AgentStageKey | null =>
-    mapped ? (STAGE_ORDER.find((key) => mapped[key] === s.id) ?? null) : stageKeyOf(s.name)
-  const stageFor = (key: AgentStageKey) => pipeline.stages.find((s) => keyOf(s) === key) ?? null
-  const target = stageFor(update.stage)
+    STAGE_ORDER.find((key) => (mapped ? mapped[key] === s.id : PHASE_OF[key] === s.phase)) ?? null
+  const of = (key: AgentStageKey) => pipeline.stages.filter((s) => keyOf(s) === key)
+  const rank = (s: StageRow | undefined) => (s ? STAGE_ORDER.findIndex((key) => key === keyOf(s)) : -1)
+  // A good score is an opinion. A stage that says there is a day and an
+  // hour, or a price, waits until there is one.
+  const top = of('demo')[0]
+  const proven = top?.phase === 'booked' ? update.booked : top && (!top.phase || top.phase === 'qualified')
+  // Where two stages say they fit, whoever asked is in the last one: "Visit requested".
+  const target: StageRow | undefined =
+    (update.stage === 'demo' && proven && top) || (update.stage !== 'nuevo' && of('tibio').at(update.asked ? -1 : 0)) || of('nuevo')[0]
 
   const { data: deals } = await ctx.db
     .from('deals')
@@ -378,6 +349,7 @@ async function upsertDeal(
   const company = update.company?.trim() || contact?.company?.trim() || ''
 
   if (!deal) {
+    if (update.stage === 'nuevo' && (await isKnown(ctx))) return { news: false }
     const stage = target ?? pipeline.stages[0]
     const { data: account } = await ctx.db
       .from('accounts')
@@ -400,25 +372,21 @@ async function upsertDeal(
     })
     if (error) {
       console.error('[ai agent] deal insert failed:', error)
-      return { reachedDemo: false }
+      return { news: false }
     }
-    return { reachedDemo: keyOf(stage) === 'demo' }
+    return { news: true }
   }
 
   const current = pipeline.stages.find((s) => s.id === deal.stage_id)
-  const currentKey = current ? keyOf(current) : null
   const patch: Record<string, unknown> = {}
-  let reachedDemo = false
+  const [from, to] = [rank(current), rank(target)]
   const movesForward =
-    currentKey !== null &&
-    STAGE_ORDER.indexOf(update.stage) > STAGE_ORDER.indexOf(currentKey)
+    current?.phase === 'listed' ||
+    (from >= 0 && (to > from || (to === from && target!.position > current!.position)))
   // Out of parking only on real interest — "new" says nothing yet.
-  const revived =
-    !!current && isParkedStage(current.name) && update.stage !== 'nuevo'
-  if (target && (movesForward || revived)) {
-    patch.stage_id = target.id
-    reachedDemo = update.stage === 'demo'
-  }
+  const revived = current?.phase === 'paused' && update.stage !== 'nuevo'
+  const moves = !!target && (movesForward || revived)
+  if (moves) patch.stage_id = target.id
   const notes = mergeDealNotes(deal.notes, update)
   if (notes !== (deal.notes ?? '')) patch.notes = notes
   // Only noted: closing the deal as lost is for a person to decide.
@@ -431,11 +399,64 @@ async function upsertDeal(
     const { error } = await ctx.db.from('deals').update(patch).eq('id', deal.id)
     if (error) {
       console.error('[ai agent] deal update failed:', error)
-      return { reachedDemo: false }
+      return { news: false }
     }
   }
-  return { reachedDemo }
+  return { news: moves || ((from === 0 || from === 1) && scoreIn(deal.notes) < HOT_SCORE) }
 }
+
+/** Writing is the first step of a sale: they are in the pipeline before anything is known of them. */
+export async function fileNewcomer(ctx: AgentExecContext): Promise<void> {
+  if (!ctx.demoChat && !(await isKnown(ctx))) await upsertDeal(ctx, { stage: 'nuevo' })
+}
+
+/** What a call left written down. */
+export interface CallLeft {
+  interest?: string | null
+  pain?: string | null
+  summary?: string | null
+  agreement?: string | null
+  next_step?: string | null
+}
+
+/** Where their sale is, for an account that never chose a pipeline for the agent. */
+async function theirPipeline({ db, accountId, contactId }: FilingContext): Promise<string | null> {
+  const { data } = await db
+    .from('deals')
+    .select('pipeline_id')
+    .eq('account_id', accountId)
+    .eq('contact_id', contactId)
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(1)
+  return (data as { pipeline_id: string }[] | null)?.[0]?.pipeline_id ?? null
+}
+
+/**
+ * A call, by the same rules as the chat: whoever spoke is talking, whoever
+ * said what they need fits, and a meeting with its day and hour is booked.
+ * What they said is why, and what was agreed comes next.
+ */
+export async function fileCall(from: FilingContext, call: CallLeft): Promise<void> {
+  const ctx = from.pipelineId ? from : { ...from, pipelineId: await theirPipeline(from) }
+  const when = [call.agreement, call.next_step].find(isMeeting)
+  const fits = call.interest ? call.interest === 'high' || call.interest === 'medium' : !!call.pain
+  const said = (call.pain || call.summary || '').slice(0, 300)
+  const { news } = await upsertDeal(ctx, {
+    stage: when ? 'demo' : fits ? 'tibio' : 'nuevo',
+    asked: !!when,
+    booked: !!when,
+    call: said,
+    next: [...new Set([when, call.next_step || call.agreement])].filter(Boolean).join(' · ') || undefined,
+  })
+  if (!when && !(news && call.interest === 'high')) return
+  const contact = await loadContact(ctx)
+  const body = `${contactLabel(contact)}: ${when || said}`
+  await notifyTeam(ctx, when ? 'ai_agent_demo' : 'ai_agent_hot_lead', when ? askedTitle(ctx) : t('hotLeadTitle'), body, contact)
+}
+
+const askedTitle = ({ profile }: Pick<AgentExecContext, 'profile'>) =>
+  profile ? t('nextStepTitle', { step: profile.stepLabel }) : t('demoTitle')
 
 async function saveLead(ctx: AgentExecContext, input: AgentToolInput) {
   const patch: Record<string, unknown> = {}
@@ -512,21 +533,6 @@ async function fileForService(ctx: AgentExecContext, reason: string) {
   if (error) console.error('[ai agent] service item insert failed:', error)
 }
 
-/** They asked not to be written to again. */
-export async function hasOptedOut(db: SupabaseClient, accountId: string, contactId: string): Promise<boolean> {
-  const { data: tags, error } = await db.from('tags').select('id').eq('account_id', accountId).eq('name', t('optOutTag'))
-  if (error) throw new Error(`tags: ${error.message}`)
-  if (!tags?.length) return false
-  const { data, error: linkError } = await db
-    .from('contact_tags')
-    .select('tag_id')
-    .eq('contact_id', contactId)
-    .in('tag_id', tags.map((tag) => tag.id as string))
-    .limit(1)
-  if (linkError) throw new Error(`contact_tags: ${linkError.message}`)
-  return !!data?.length
-}
-
 export async function optOut(
   ctx: Pick<AgentExecContext, 'db' | 'accountId' | 'contactId' | 'ownerUserId'> & { conversationId: string | null },
 ) {
@@ -542,21 +548,14 @@ export async function optOut(
     if (error) console.error('[ai agent] opt-out update failed:', error)
   }
 
-  const tagName = t('optOutTag')
-  const { data: tags } = await ctx.db
-    .from('tags')
-    .select('id')
-    .eq('account_id', ctx.accountId)
-    .eq('name', tagName)
-    .limit(1)
-  let tagId = ((tags ?? [])[0] as { id: string } | undefined)?.id
+  let tagId: string | undefined = (await findOptOutTagIds(ctx.db, ctx.accountId).catch(() => []))[0]
   if (!tagId) {
     const { data: created, error: tagErr } = await ctx.db
       .from('tags')
       .insert({
         user_id: ctx.ownerUserId,
         account_id: ctx.accountId,
-        name: tagName,
+        name: t('optOutTag'),
         color: '#ef4444',
       })
       .select('id')
@@ -573,6 +572,19 @@ export async function optOut(
       )
     if (linkErr) console.error('[ai agent] opt-out tag link failed:', linkErr)
   }
+
+  // Out of the pipeline too, and that is why. Whoever already bought is still a customer.
+  const { data } = await ctx.db
+    .from('deals')
+    .select('id, stage:pipeline_stages(phase)')
+    .eq('account_id', ctx.accountId)
+    .eq('contact_id', ctx.contactId)
+    .eq('status', 'open')
+  const open = (data ?? []) as unknown as { id: string; stage: { phase: Phase | null } | null }[]
+  const out = open.filter((d) => d.stage?.phase !== 'bought' && d.stage?.phase !== 'returning').map((d) => d.id)
+  if (out.length === 0) return
+  const { error } = await ctx.db.from('deals').update({ status: 'lost', lost_reason: t('optOutReason') }).in('id', out)
+  if (error) console.error('[ai agent] opt-out deal update failed:', error)
 }
 
 /**
@@ -679,14 +691,14 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
         await logAction(ctx, name, input)
         const score = qualifyScore(input, ctx.profile)
         const summary = `${t('score', { score })}. ${str(input, 'resumen')}`.trim()
-        const { reachedDemo } = await upsertDeal(ctx, {
+        const { news } = await upsertDeal(ctx, {
           stage: stageForScore(score),
           name: str(input, 'nombre'),
           company: str(input, 'empresa'),
           summary,
           lostReason: cleanReason(str(input, 'motivo_no_compra')),
         })
-        if (reachedDemo) {
+        if (news && score >= HOT_SCORE) {
           const contact = await loadContact(ctx)
           await notifyTeam(
             ctx,
@@ -696,23 +708,24 @@ export function createAgentExecutor(ctx: AgentExecContext): AgentToolExecutor {
             contact,
           )
         }
-        return score >= 70 ? RESULT.qualifiedHot : RESULT.qualified
+        return score >= HOT_SCORE ? RESULT.qualifiedHot : RESULT.qualified
       }
       case 'solicitar_demo': {
         await logAction(ctx, name, input)
         const when = str(input, 'cuando') || t('toBeDefined')
+        const confirm = ctx.profile ? t('confirmNextStep', { step: ctx.profile.stepLabel, when }) : t('confirmDemo', { when })
         await upsertDeal(ctx, {
           stage: 'demo',
-          summary: str(input, 'resumen') || undefined,
-          next: ctx.profile
-            ? t('confirmNextStep', { step: ctx.profile.stepLabel, when })
-            : t('confirmDemo', { when }),
+          asked: true,
+          booked: !ctx.teamConfirms && saysWhen(when),
+          // What it is for goes with it: the line above keeps why they fit.
+          next: [confirm, str(input, 'resumen')].filter(Boolean).join(' · '),
         })
         const contact = await loadContact(ctx)
         await notifyTeam(
           ctx,
           'ai_agent_demo',
-          ctx.profile ? t('nextStepTitle', { step: ctx.profile.stepLabel }) : t('demoTitle'),
+          askedTitle(ctx),
           `${contactLabel(contact)}: ${when}`,
           contact,
         )
@@ -754,7 +767,7 @@ export function createSimExecutor(
       case 'marcar_sin_respuesta':
         return RESULT.unanswered
       case 'calificar':
-        return qualifyScore(input, profile) >= 70
+        return qualifyScore(input, profile) >= HOT_SCORE
           ? RESULT.qualifiedHot
           : RESULT.qualified
       case 'solicitar_demo':

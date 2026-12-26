@@ -33,6 +33,8 @@ import {
   ArrowUp,
   MousePointerClick,
   List,
+  ListTodo,
+  BellRing,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -62,6 +64,12 @@ import {
 } from "@/components/interactive/interactive-builder"
 import { interactivePayloadPreviewText } from "@/lib/whatsapp/interactive"
 import { createClient } from "@/lib/supabase/client"
+import { PhaseSelect } from "@/components/pipelines/phase-select"
+import { stateOf } from "@/components/settings/agent-alert-field"
+import { useAuth } from "@/hooks/use-auth"
+import { QUOTE_TEMPLATE } from "@/lib/automations/templates"
+import { phaseOf } from "@/lib/automations/trigger-meta"
+import { extractTemplateVariables } from "@/lib/whatsapp/template-validators"
 import {
   childPath,
   insertAt,
@@ -133,6 +141,8 @@ const STEP_META: Record<AutomationStepType, StepMeta> = {
   condition: { label: "condition", icon: GitBranch },
   send_webhook: { label: "send_webhook", icon: Webhook },
   close_conversation: { label: "close_conversation", icon: CircleSlash },
+  notify_team: { label: "notify_team", icon: BellRing },
+  create_task: { label: "create_task", icon: ListTodo },
 }
 
 const ADDABLE_STEPS: AutomationStepType[] = [
@@ -140,6 +150,8 @@ const ADDABLE_STEPS: AutomationStepType[] = [
   "send_buttons",
   "send_list",
   "send_template",
+  "notify_team",
+  "create_task",
   "add_tag",
   "remove_tag",
   "assign_conversation",
@@ -152,6 +164,7 @@ const ADDABLE_STEPS: AutomationStepType[] = [
 ]
 
 const TRIGGER_OPTIONS: { value: AutomationTriggerType }[] = [
+  { value: "stage_reached" },
   { value: "new_message_received" },
   { value: "first_inbound_message" },
   { value: "keyword_match" },
@@ -208,6 +221,10 @@ function blankConfig(type: AutomationStepType): Record<string, unknown> {
       return { field: "name", value: "" }
     case "create_deal":
       return { pipeline_id: "", stage_id: "", title: "", value: 0 }
+    case "notify_team":
+      return { text: "" }
+    case "create_task":
+      return { title: "", days: 0 }
     case "wait":
       return { amount: 1, unit: "hours" }
     case "condition":
@@ -234,7 +251,9 @@ function blankConfig(type: AutomationStepType): Record<string, unknown> {
 interface AutomationResources {
   tags: TagRecord[]
   members: AccountMember[]
+  /** Whatever WhatsApp has said about them: only the approved ones can go. */
   templates: MessageTemplate[]
+  reloadTemplates: () => Promise<void>
   customFields: CustomField[]
   pipelines: PipelineOption[]
   stages: PipelineStageOption[]
@@ -256,6 +275,7 @@ const ResourcesContext = createContext<AutomationResources>({
   tags: [],
   members: [],
   templates: [],
+  reloadTemplates: async () => {},
   customFields: [],
   pipelines: [],
   stages: [],
@@ -273,23 +293,22 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
   const [pipelines, setPipelines] = useState<PipelineOption[]>([])
   const [stages, setStages] = useState<PipelineStageOption[]>([])
 
+  const reloadTemplates = async () => {
+    const { data } = await createClient().from("message_templates").select("*").order("name")
+    setTemplates((data as MessageTemplate[] | null) ?? [])
+  }
+
   useEffect(() => {
     let cancelled = false
     const supabase = createClient()
 
     // Tags, templates and custom fields come straight from the DB — RLS
-    // scopes them to the caller's account. Only APPROVED templates can
-    // actually be sent (anything else 400s at send time), matching the
-    // broadcast picker.
+    // scopes them to the caller's account.
     void (async () => {
       const [tagsRes, templatesRes, customFieldsRes, pipelinesRes, stagesRes] =
         await Promise.all([
           supabase.from("tags").select("*").order("name"),
-          supabase
-            .from("message_templates")
-            .select("*")
-            .eq("status", "APPROVED")
-            .order("name"),
+          supabase.from("message_templates").select("*").order("name"),
           supabase.from("custom_fields").select("*").order("field_name"),
           supabase.from("pipelines").select("id, name").order("name"),
           supabase
@@ -326,7 +345,7 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
 
   return (
     <ResourcesContext.Provider
-      value={{ tags, members, templates, customFields, pipelines, stages }}
+      value={{ tags, members, templates, reloadTemplates, customFields, pipelines, stages }}
     >
       {children}
     </ResourcesContext.Provider>
@@ -569,22 +588,116 @@ function DealPipelineFields({
   )
 }
 
+/** What an approved template says and what fills its blanks. The one a recipe
+ *  brings can be sent to WhatsApp for review from here. */
+function SendTemplateFields({
+  config,
+  onChange,
+  t,
+}: {
+  config: Record<string, unknown>
+  onChange: (patch: Record<string, unknown>) => void
+  t: ReturnType<typeof useTranslations>
+}) {
+  const { templates, reloadTemplates } = useResources()
+  const { canEditSettings } = useAuth()
+  const tVisits = useTranslations("Visits")
+  const [busy, setBusy] = useState(false)
+  const templateName = (config.template_name as string) ?? ""
+  const language = (config.language as string) ?? ""
+  const values = (config.variables as Record<string, string> | undefined) ?? {}
+
+  // Anything else 400s at send time.
+  const approved = templates.filter((m) => m.status === "APPROVED")
+  const chosen = approved.find((m) => m.name === templateName && (m.language ?? "en_US") === language)
+  const own = !chosen && templateName === QUOTE_TEMPLATE.name ? QUOTE_TEMPLATE : null
+  const state = stateOf(templates.flatMap((m) => (m.name === templateName ? String(m.status ?? "") : [])))
+  const body = chosen?.body_text ?? own?.body_text ?? ""
+
+  async function createOwn() {
+    setBusy(true)
+    try {
+      const res = await fetch("/api/whatsapp/templates/submit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(QUOTE_TEMPLATE),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error)
+      toast.success(t("templates.sent"))
+      await reloadTemplates()
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || t("templates.failed"))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      {(!own || approved.length > 0) && (
+        <TemplatePicker
+          templates={approved}
+          templateName={templateName}
+          language={language}
+          // Their name goes in the first blank, which is nearly always for it.
+          onChange={(patch) => {
+            const next = approved.find((m) => m.name === patch.template_name && (m.language ?? "en_US") === patch.language)
+            const blanks = extractTemplateVariables(next?.body_text ?? "")
+            onChange({ ...patch, variables: Object.fromEntries(blanks.map((k, i) => [k, i ? "" : "{{ contact.name }}"])) })
+          }}
+          t={t}
+        />
+      )}
+      {body && (
+        <p className="mb-2 rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap text-foreground">
+          {body.replace(/\{\{(\w+)\}\}/g, (blank, k) =>
+            /contact\.name/.test(values[k] ?? "") ? `[${t("fields.name")}]` : values[k] || blank,
+          )}
+        </p>
+      )}
+      {own && (
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <p className="text-[11px] text-muted-foreground">
+            {state !== "missing" ? tVisits(`template.${state}`) : t(canEditSettings ? "templates.createHint" : "templates.askAdmin")}
+          </p>
+          {state === "missing" && canEditSettings && (
+            <Button size="sm" className="shrink-0" onClick={() => void createOwn()} disabled={busy}>
+              {busy && <Loader2 className="animate-spin" />}
+              {t("templates.create")}
+            </Button>
+          )}
+        </div>
+      )}
+      {!own && extractTemplateVariables(body).map((k) => (
+        <FieldBlock key={k} label={t("templates.variable", { n: k })}>
+          <Input
+            value={values[k] ?? ""}
+            onChange={(e) => onChange({ variables: { ...values, [k]: e.target.value } })}
+            placeholder="{{ contact.name }}"
+            className="bg-muted text-foreground"
+          />
+        </FieldBlock>
+      ))}
+    </>
+  )
+}
+
 /** Template dropdown showing approved templates by name + language,
  *  storing both template_name and language. Falls back to manual name +
  *  language inputs when no approved templates are synced yet. */
-function SendTemplateFields({
+function TemplatePicker({
+  templates,
   templateName,
   language,
   onChange,
   t,
 }: {
+  templates: MessageTemplate[]
   templateName: string
   language: string
   onChange: (patch: { template_name: string; language: string }) => void
   t: ReturnType<typeof useTranslations>
 }) {
-  const { templates } = useResources()
-
   if (templates.length === 0) {
     return (
       <>
@@ -739,7 +852,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-background">
+    <div data-full className="flex h-full flex-col">
       {/* Top bar. At sub-sm widths the "Active" label is hidden and the
           switch moves to the right of the save button, so the name input
           gets maximum width. */}
@@ -848,6 +961,8 @@ function TriggerCard({
   onConfigChange: (c: Record<string, unknown>) => void
   t: ReturnType<typeof useTranslations>
 }) {
+  const tPhases = useTranslations("Pipelines.phases")
+  const phase = phaseOf(config)
   const [open, setOpen] = useState(false)
   return (
     // Card width: full on mobile, fixed 320px on sm+. The canvas wrapper
@@ -865,7 +980,9 @@ function TriggerCard({
           <div className="min-w-0 flex-1">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("trigger")}</div>
             <div className="truncate text-sm font-medium text-foreground">
-              {t(`triggers.${type}.label`)}
+              {type === "stage_reached" && phase
+                ? t("triggers.stage_reached.to", { phase: tPhases(phase) })
+                : t(`triggers.${type}.label`)}
             </div>
           </div>
           <ChevronDown
@@ -902,6 +1019,20 @@ function TriggerCard({
             )}
             {type === "interactive_reply" && (
               <InteractiveReplyConfig config={config} onChange={onConfigChange} t={t} />
+            )}
+            {type === "stage_reached" && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  {t("config.phaseLabel")}
+                </label>
+                <PhaseSelect
+                  className="w-full bg-muted text-foreground"
+                  value={phase}
+                  onChange={(next) => onConfigChange({ ...config, phase: next })}
+                  label={t("config.phaseLabel")}
+                  placeholder={t("config.pickPhase")}
+                />
+              </div>
             )}
             {type === "tag_added" && (
               <div>
@@ -1471,12 +1602,44 @@ function StepEditor({
       )
     case "send_template":
       return (
-        <SendTemplateFields
-          templateName={(cfg.template_name as string) ?? ""}
-          language={(cfg.language as string) ?? ""}
-          onChange={(patch) => set(patch)}
-          t={t}
-        />
+        <SendTemplateFields config={cfg} onChange={set} t={t} />
+      )
+    case "notify_team":
+      return (
+        <>
+          <FieldBlock label={t("config.alertText")}>
+            <Input
+              value={(cfg.text as string) ?? ""}
+              onChange={(e) => set({ text: e.target.value })}
+              maxLength={200}
+              className="bg-muted text-foreground"
+            />
+          </FieldBlock>
+          <p className="text-[11px] text-muted-foreground">{t("config.alertHint")}</p>
+        </>
+      )
+    case "create_task":
+      return (
+        <>
+          <FieldBlock label={t("config.taskTitle")}>
+            <Input
+              value={(cfg.title as string) ?? ""}
+              onChange={(e) => set({ title: e.target.value })}
+              maxLength={200}
+              className="bg-muted text-foreground"
+            />
+          </FieldBlock>
+          <FieldBlock label={t("config.taskDays")}>
+            <Input
+              type="number"
+              min={0}
+              value={(cfg.days as number) ?? 0}
+              onChange={(e) => set({ days: Math.max(0, Math.round(Number(e.target.value))) })}
+              className="bg-muted text-foreground"
+            />
+          </FieldBlock>
+          <p className="text-[11px] text-muted-foreground">{t("config.taskHint")}</p>
+        </>
       )
     case "add_tag":
     case "remove_tag":
@@ -1683,6 +1846,10 @@ function previewFor(
         : subject
       return t("preview.when", { subject: label })
     }
+    case "notify_team":
+      return (step.step_config.text as string) || t("preview.noText")
+    case "create_task":
+      return (step.step_config.title as string) || t("preview.noText")
     case "send_webhook":
       return (step.step_config.url as string) || t("preview.noUrl")
     default:

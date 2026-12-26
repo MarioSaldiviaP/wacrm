@@ -12,13 +12,13 @@ import { StatRow, StatTile } from '@/components/dashboard/stat-tile'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { loadFiles, loadStages, type ClientFile, type Stage } from '@/lib/clients/file'
 import { parseOverviewRange } from '@/lib/dashboard/overview'
-import { isCustomerStep, stepHref, type FunnelStep } from '@/lib/engine/funnel'
+import { stepHref, type FunnelStep } from '@/lib/engine/funnel'
 import { morph } from '@/lib/morph'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { Title } from '@/components/layout/title'
 
-type Step = Pick<FunnelStep, 'key' | 'name' | 'count' | 'reached'>
+type Step = Pick<FunnelStep, 'key' | 'name' | 'customers' | 'count' | 'reached'>
 interface Data {
   steps: Step[]
   files: ClientFile[]
@@ -111,9 +111,9 @@ function People() {
               value={s.count.toLocaleString()}
               pressed={i === current}
               onSelect={() => {
-                if (isCustomerStep(steps, i)) return router.push('/customers')
+                if (s.customers) return router.push('/customers')
                 morph(() => setKey(s.key))
-                window.history.replaceState(null, '', stepHref(steps, i, range))
+                window.history.replaceState(null, '', stepHref(s, range))
               }}
             />
           ))}

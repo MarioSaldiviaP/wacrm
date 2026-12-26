@@ -31,7 +31,7 @@ vi.mock('./meta-send', () => ({
 }))
 
 import { claimPendingExecution, resumePendingExecution, runAutomationsForTrigger } from './engine'
-import { engineSendText } from './meta-send'
+import { engineSendTemplate, engineSendText } from './meta-send'
 
 const ACCOUNT = 'acct-1'
 const HOUR = 3_600_000
@@ -341,6 +341,103 @@ describe('a follow-up sequence, start to finish', () => {
   })
 })
 
+describe('what a stage starts lasts for as long as the deal is there', () => {
+  /** Chasing a quote: a template with their name after two days, a call to make after five. */
+  async function quoted() {
+    vi.setSystemTime(santiago('10:00'))
+    seed({ stop_on_reply: true })
+    h.tables.contacts = [{ id: 'c1', account_id: ACCOUNT, name: '  María José Soto ', phone: '56911112222' }]
+    h.tables.deals = [{ id: 'd1', account_id: ACCOUNT, contact_id: 'c1', status: 'open', stage: { phase: 'quoted' }, owner: { user_id: 'u7', full_name: 'Ana Ruiz' } }]
+    h.tables.tags = [{ id: 'tag-out', account_id: ACCOUNT, name: 'Do not contact' }]
+    h.tables.automations[0].trigger_type = 'stage_reached'
+    h.tables.automations[0].trigger_config = { phase: 'quoted', rules: { stop_on_reply: true } }
+    h.tables.automation_steps = [
+      step('w1', 0, 'wait', { amount: 2, unit: 'days', from: 'start' }),
+      step('s1', 1, 'send_template', { template_name: 'q', language: 'es', variables: { 1: '{{ contact.name }}', 2: 'hoy' } }),
+      step('w2', 2, 'wait', { amount: 5, unit: 'days', from: 'start' }),
+      step('s2', 3, 'create_task', { title: 'Llamar por {{ vars.deal }}', days: 1 }),
+    ]
+    await runAutomationsForTrigger({
+      accountId: ACCOUNT,
+      triggerType: 'stage_reached',
+      contactId: 'c1',
+      context: { deal_id: 'd1', phase: 'quoted', vars: { deal: 'Pedido' } },
+    })
+    vi.setSystemTime(santiago('10:00', 2))
+  }
+
+  it('writes to them by their name and leaves the call to whoever has the deal', async () => {
+    await quoted()
+    await wake(livePending()[0])
+    expect(vi.mocked(engineSendTemplate).mock.calls[0][0]).toMatchObject({ templateName: 'q', params: ['María', 'hoy'], conversationId: 'conv-1' })
+
+    vi.setSystemTime(santiago('10:00', 5))
+    await wake(livePending()[0])
+    expect(h.tables.care_items).toMatchObject([{ kind: 'task', source: 'agent', title: 'Llamar por Pedido', contact_id: 'c1', seller: 'Ana Ruiz', due_at: '2026-12-20' }])
+    expect(log().status).toBe('success')
+  })
+
+  it.each([
+    ['they bought', () => (h.tables.deals[0].status = 'won'), /no longer in that stage/],
+    ['it went back', () => (h.tables.deals[0].stage = { phase: 'booked' }), /no longer in that stage/],
+    ['the deal is gone', () => (h.tables.deals = []), /no longer in that stage/],
+    ['they asked us not to write', () => h.tables.contact_tags.push({ contact_id: 'c1', tag_id: 'tag-out' }), /not to be contacted/],
+  ])('ends without writing when %s', async (_name, change, reason) => {
+    await quoted()
+    change()
+    const row = livePending()[0]
+    await wake(row)
+    expect(engineSendTemplate).not.toHaveBeenCalled()
+    expect(row.status).toBe('expired')
+    expect(steps().at(-1)?.detail).toMatch(reason)
+  })
+
+  it('lets what a tag started go on, though a stage put the tag', async () => {
+    vi.setSystemTime(santiago('10:00'))
+    seed(null)
+    h.tables.deals = [{ id: 'd1', account_id: ACCOUNT, contact_id: 'c1', status: 'open', stage: { phase: 'quoted' } }]
+    h.tables.automations[0].trigger_type = 'tag_added'
+    h.tables.automations[0].trigger_config = { tag_id: 'tag-vip' }
+    h.tables.automation_steps = [step('w1', 0, 'wait', { amount: 2, unit: 'hours' }), step('s1', 1, 'send_message', { text: 'Hola' })]
+    await runAutomationsForTrigger({ accountId: ACCOUNT, triggerType: 'tag_added', contactId: 'c1', context: { tag_id: 'tag-vip', deal_id: 'd1', phase: 'quoted' } })
+    Object.assign(h.tables.deals[0], { stage: { phase: 'booked' } })
+    vi.setSystemTime(santiago('12:00'))
+    await wake(livePending()[0])
+    expect(engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts nothing by where it lands, a deal a stage opens', async () => {
+    seed(null)
+    // As the database does with every new deal.
+    h.tables.deals = Object.assign([], {
+      push(this: Record<string, unknown>[], ...made: Record<string, unknown>[]) {
+        h.tables.deal_moves.push(...made.map((d) => ({ deal_id: d.id, acted_at: null, told: null })))
+        return Array.prototype.push.apply(this, made)
+      },
+    })
+    h.tables.deal_moves = [{ deal_id: 'd1', acted_at: null, told: null }]
+    h.tables.automation_steps = [step('s1', 0, 'create_deal', { pipeline_id: 'p1', stage_id: 'st-1', title: 'Renovación' })]
+    const open = async (triggerType: 'stage_reached' | 'tag_added', context: Record<string, unknown>) => {
+      Object.assign(h.tables.automations[0], { trigger_type: triggerType, trigger_config: { phase: 'bought', tag_id: 'tag-vip' } })
+      await runAutomationsForTrigger({ accountId: ACCOUNT, triggerType, contactId: 'c1', context })
+      return h.tables.deal_moves.at(-1)!
+    }
+    const made = await open('stage_reached', { deal_id: 'd1', phase: 'bought' })
+    expect(made).toMatchObject({ acted_at: expect.any(String), told: [] })
+    expect(h.tables.deal_moves[0]).toMatchObject({ acted_at: null, told: null })
+    // Opened by a tag, it is news like any other.
+    expect(await open('tag_added', { tag_id: 'tag-vip' })).toMatchObject({ acted_at: null, told: null })
+  })
+
+  it('only starts what was set up for that stage', async () => {
+    seed(null)
+    h.tables.automations[0].trigger_type = 'stage_reached'
+    h.tables.automations[0].trigger_config = { phase: 'bought' }
+    await runAutomationsForTrigger({ accountId: ACCOUNT, triggerType: 'stage_reached', contactId: 'c1', context: { deal_id: 'd1', phase: 'quoted' } })
+    expect(h.tables.automation_logs).toHaveLength(0)
+  })
+})
+
 describe('automations without rules are untouched', () => {
   it('a wait still goes on whatever happened meanwhile, as it always did', async () => {
     const wrote = santiago('23:58', -1)
@@ -349,7 +446,7 @@ describe('automations without rules are untouched', () => {
     customerWrites(wrote)
     await trigger()
 
-    // Replied, assigned, opted out, 3 a.m. — none of it is looked at.
+    // Replied, assigned, 3 a.m. — none of it is looked at.
     h.tables.conversations[0].last_inbound_at = santiago('00:30').toISOString()
     h.tables.conversations[0].assigned_agent_id = 'u7'
     vi.setSystemTime(santiago('02:58'))
@@ -360,6 +457,20 @@ describe('automations without rules are untouched', () => {
       // And the rule facts are never even read.
       expect(h.tables[table]).toBeDefined()
     }
+  })
+
+  it('except for whoever asked not to be written to meanwhile', async () => {
+    vi.setSystemTime(santiago('10:00'))
+    seed(null)
+    h.tables.tags = [{ id: 'tag-out', account_id: ACCOUNT, name: 'No contactar' }]
+    customerWrites(santiago('10:00'))
+    await trigger()
+    h.tables.contact_tags.push({ contact_id: 'c1', tag_id: 'tag-out' })
+    vi.setSystemTime(santiago('13:00'))
+    await wake(livePending()[0])
+
+    expect(engineSendText).not.toHaveBeenCalled()
+    expect(steps().at(-1)?.detail).toMatch(/not to be contacted/)
   })
 
   it('a plain wait counts from the previous step', async () => {

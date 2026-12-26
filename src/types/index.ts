@@ -1,6 +1,7 @@
 import type { AccountRole } from "@/lib/auth/roles";
 import type { InteractiveMessagePayload } from "@/lib/whatsapp/interactive";
 import type { ContactReferralSource } from "@/lib/contacts/referral-source";
+import type { Move, Phase } from "@/lib/pipeline-path";
 
 export type {
   InteractiveMessagePayload,
@@ -219,7 +220,9 @@ export type NotificationType =
   | 'ai_agent_demo'
   | 'ai_agent_hot_lead'
   // Somebody opened the sheet of a call, or left something on it (084).
-  | 'sheet_opened';
+  | 'sheet_opened'
+  // What an automation says when a deal gets to a stage (092).
+  | 'stage_reached';
 
 export interface Notification {
   id: string;
@@ -403,6 +406,8 @@ export interface PipelineStage {
   name: string;
   position: number;
   color: string;
+  /** Which step of the path it is. Null: nobody has said. */
+  phase: Phase | null;
   created_at: string;
 }
 
@@ -433,6 +438,8 @@ export interface Deal {
   contact?: Contact;
   stage?: PipelineStage;
   assignee?: Profile;
+  /** Every change of stage, the oldest first. */
+  moves?: Move[];
 }
 
 export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed';
@@ -510,7 +517,9 @@ export type AutomationTriggerType =
   | 'time_based'
   /** Customer tapped a reply button / list row whose id matches; lets
    *  multi-step menus be chained across automations. */
-  | 'interactive_reply';
+  | 'interactive_reply'
+  /** A deal got to a stage with this meaning, in any pipeline (092). */
+  | 'stage_reached';
 
 export type AutomationStepType =
   | 'send_message'
@@ -525,7 +534,9 @@ export type AutomationStepType =
   | 'wait'
   | 'condition'
   | 'send_webhook'
-  | 'close_conversation';
+  | 'close_conversation'
+  | 'notify_team'
+  | 'create_task';
 
 export type AutomationLogStatus = 'success' | 'partial' | 'failed';
 
@@ -558,12 +569,17 @@ export interface InteractiveReplyTriggerConfig {
   reply_ids: string[];
 }
 
+export interface StageReachedTriggerConfig {
+  phase: Phase;
+}
+
 export type AutomationTriggerConfig =
   | Record<string, never>
   | KeywordMatchTriggerConfig
   | TagTriggerConfig
   | TimeBasedTriggerConfig
   | InteractiveReplyTriggerConfig
+  | StageReachedTriggerConfig
   | Record<string, unknown>;
 
 export interface SendMessageStepConfig {
@@ -653,6 +669,18 @@ export interface SendWebhookStepConfig {
   body_template?: string;
 }
 
+/** An alert in the app, to whoever has the deal or to the team. */
+export interface NotifyTeamStepConfig {
+  text: string;
+}
+
+/** Something left to do about the person, in their file and in Service. */
+export interface CreateTaskStepConfig {
+  title: string;
+  /** Days until it is due. 0, or none: today. */
+  days?: number;
+}
+
 export type AutomationStepConfig =
   | SendMessageStepConfig
   | SendButtonsStepConfig
@@ -665,6 +693,8 @@ export type AutomationStepConfig =
   | WaitStepConfig
   | ConditionStepConfig
   | SendWebhookStepConfig
+  | NotifyTeamStepConfig
+  | CreateTaskStepConfig
   | Record<string, never>
   | Record<string, unknown>;
 

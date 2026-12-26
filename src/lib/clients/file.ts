@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { ContactReferralSource } from '@/lib/contacts/referral-source'
-import { isAsideStage } from '@/lib/pipeline-path'
+import { customerIds, isAsideStage, type Phase } from '@/lib/pipeline-path'
 import { isLapsed, momentOf, type Care, type CareItem } from './care'
 import { VISIT_COLUMNS } from '@/lib/visits/plan'
 
@@ -13,6 +13,7 @@ export interface Stage {
   name: string
   position: number
   pipeline_id: string
+  phase?: Phase | null
 }
 export interface FileDeal {
   id: string
@@ -25,6 +26,8 @@ export interface FileDeal {
   created_at: string
   updated_at: string | null
   closed_at: string | null
+  notes?: string | null
+  stage?: { phase: Phase | null } | null
 }
 export interface FileChat {
   id: string
@@ -69,15 +72,14 @@ const newest = <T>(list: T[], at: (item: T) => string | null | undefined) =>
 /** The stages that lead to a sale in one pipeline, in order. */
 export const pathOf = (stages: Stage[], pipelineId: string) =>
   stages
-    .filter((s) => s.pipeline_id === pipelineId && !isAsideStage(s.name))
+    .filter((s) => s.pipeline_id === pipelineId && !isAsideStage(s))
     .sort((a, b) => a.position - b.position)
 
-/** Won, or sitting in the last stage of its pipeline: a customer already. */
+/** Won, or sitting where its pipeline says people have bought: a customer already. */
 export function isCustomerDeal(deal: Pick<FileDeal, 'status' | 'stage_id' | 'pipeline_id'>, stages: Stage[]) {
   if (deal.status === 'won') return true
   if (deal.status === 'lost') return false
-  const path = pathOf(stages, deal.pipeline_id)
-  return path.length > 1 && path[path.length - 1].id === deal.stage_id
+  return customerIds(pathOf(stages, deal.pipeline_id)).has(deal.stage_id)
 }
 
 export const latestChat = (f: ClientFile) => newest(f.conversations, (c) => c.last_message_at)[0]
@@ -105,16 +107,23 @@ export function clientState(f: ClientFile, now: number): ClientState {
   return now - lastContact(f) > QUIET_DAYS * 86_400_000 ? 'quiet' : 'ok'
 }
 
+/** The line of a deal's notes where the assistant keeps what comes next (`AgentEngine.nextAction`, in any of the app's languages). */
+const NEXT = /^🤖 (?:Próxima acción|Next step|Próxima ação|다음 단계): (.+)$/m
+/** Once there is a price, whatever the assistant agreed is an old promise. */
+const HERS: (Phase | null | undefined)[] = ['talking', 'qualified', 'booked']
+
 /**
  * What comes next with a person, in one line: what they asked and nobody
- * answered, what they are owed, what a call agreed, or the last thing said.
+ * answered, what they are owed, what the assistant agreed with them by chat
+ * or by phone, or the last thing said.
  */
 export function nextMove(f: ClientFile, now: number): { kind: 'waiting' | 'owed' | 'agreed' | 'said'; text: string; /** Since when they wait, or when it is due. */ at?: string | null } | null {
   const said = latestChat(f)?.last_message_text
   if (said && clientState(f, now) === 'waiting') return { kind: 'waiting', text: said, at: latestChat(f)!.last_inbound_at }
   const owed = f.care_items.filter((i) => i.status !== 'done').sort((a, b) => momentOf(a).localeCompare(momentOf(b)))[0]
   if (owed) return { kind: 'owed', text: owed.title, at: owed.starts_at ?? owed.due_at }
-  const agreed = latestCall(f)?.next_step
+  const deal = mainDeal(f)
+  const agreed = (HERS.includes(deal?.stage?.phase) && deal?.notes?.match(NEXT)?.[1]) || latestCall(f)?.next_step
   if (agreed) return { kind: 'agreed', text: agreed }
   return said ? { kind: 'said', text: said } : null
 }
@@ -165,7 +174,7 @@ export function story(f: ClientFile, stages: Stage[]): Moment[] {
 
 const COLUMNS = `id, name, phone, company, created_at, referral_source, referral_received_at,
   conversations(id, status, created_at, last_message_text, last_message_at, last_inbound_at, last_reply_at),
-  deals(id, title, value, currency, status, stage_id, pipeline_id, created_at, updated_at, closed_at),
+  deals(id, title, value, currency, status, stage_id, pipeline_id, created_at, updated_at, closed_at, notes, stage:pipeline_stages(phase)),
   voice_calls(id, started_at, answered, summary, pain, agreement, next_step, interest),
   customer_care(seller, zone, last_order_at, order_every_days, monthly_value, no_buy_reason),
   care_items(id, kind, title, status, waits_on, source, due_at, created_at, done_at, ${VISIT_COLUMNS})`
@@ -177,7 +186,7 @@ export const FILES_MAX = 1000
 const PART = 100
 
 export async function loadStages(db: SupabaseClient): Promise<Stage[]> {
-  const { data, error } = await db.from('pipeline_stages').select('id, name, position, pipeline_id')
+  const { data, error } = await db.from('pipeline_stages').select('id, name, position, pipeline_id, phase')
   if (error) throw new Error(`stages: ${error.message}`)
   return data as Stage[]
 }

@@ -975,14 +975,16 @@
       "live": "실시간",
       "report": "보고서",
       "period": "딜 생성 기간",
-      "always": "전체"
+      "always": "전체",
+      "unsaid": "{count, plural, =1 {‘{stage}’의 의미를 정해 주세요} other {의미를 정하지 않은 단계 #개}}"
     },
     "board": {
       "addDeal": "추가",
       "aside": "경로 밖",
       "stopped": "{count}건 멈춤",
       "more": "{count}건 더 보기",
-      "less": "접기"
+      "less": "접기",
+      "sets": "도달하면: {what}"
     },
     "card": {
       "noContact": "연락처 없음",
@@ -1059,7 +1061,12 @@
       "toastMoveOrDeleteDeals": "먼저 이 단계의 딜을 이동하거나 삭제하세요",
       "toastFailedDeleteStage": "단계를 삭제하지 못했습니다",
       "toastFailedDeletePipeline": "파이프라인을 삭제하지 못했습니다",
-      "toastDeleted": "파이프라인이 삭제되었습니다"
+      "toastDeleted": "파이프라인이 삭제되었습니다",
+      "means": "의미",
+      "meansOf": "{stage}의 의미",
+      "unsaid": "선택",
+      "missing": "전체 과정 중 이 파이프라인에서 쓰지 않는 단계:",
+      "addPhase": "“{phase}” 단계 추가"
     },
     "analytics": {
       "pipelineValue": "전체 금액",
@@ -1077,7 +1084,8 @@
       "funnel": "퍼널",
       "funnelHint": "각 단계에 도달한 딜 수입니다. 실패한 딜은 제외됩니다.",
       "best": "{way}: 전체 인원의 {start}%, ‘{stage}’ 단계에 도달한 인원의 {end}%.",
-      "funnelEmpty": "이 기간에 새 딜이 없습니다."
+      "funnelEmpty": "이 기간에 새 딜이 없습니다.",
+      "days": "{days, plural, =0 {1일 미만} other {약 #일}}"
     },
     "people": {
       "summary": "{reached}명이 여기까지 도달 · {still}명이 아직 이 단계에 있음",
@@ -1085,7 +1093,32 @@
       "close": "닫기",
       "failed": "불러오지 못했습니다.",
       "retry": "다시 시도",
-      "nobody": "이 단계에 도달한 사람이 없습니다."
+      "nobody": "이 단계에 도달한 사람이 없습니다.",
+      "sets": "여기에 도달하면",
+      "setUp": "도달했을 때 할 일 선택",
+      "write": "메시지 보내기"
+    },
+    "phases": {
+      "listed": "목록",
+      "talking": "대화 중",
+      "qualified": "적격",
+      "booked": "예약",
+      "quoted": "견적",
+      "bought": "구매",
+      "returning": "재구매",
+      "paused": "보류",
+      "lost": "이탈",
+      "what": {
+        "listed": "등록만 되고 아직 대화하지 않음",
+        "talking": "먼저 쓰거나 답했음",
+        "qualified": "무엇이 필요한지 알고 있음",
+        "booked": "날짜와 시간이 정해짐",
+        "quoted": "가격을 받았음",
+        "bought": "구매함",
+        "returning": "다시 구매함",
+        "paused": "지금은 아님: 나중에 다시",
+        "lost": "더 진행하지 않음"
+      }
     }
   },
   "Broadcasts": {
@@ -1118,7 +1151,8 @@
       "delivered": "전달됨",
       "read": "읽음",
       "replied": "응답함",
-      "unknown": "알 수 없음"
+      "unknown": "알 수 없음",
+      "leftOut": "보내지 않음"
     },
     "detail": {
       "backToBroadcasts": "브로드캐스트로 돌아가기",
@@ -1146,7 +1180,7 @@
         "sent": "전송됨",
         "delivered": "전달됨",
         "read": "읽음",
-        "error": "오류"
+        "error": "사유"
       },
       "stats": {
         "totalRecipients": "수신자",
@@ -1192,7 +1226,9 @@
       "broadcastFailed": "브로드캐스트 실패",
       "toastSendTakenOver": "다른 전송 작업이 이 브로드캐스트를 넘겨받아 이 탭에서는 전송을 중단했습니다. 브로드캐스트를 열어 진행 상황을 확인하세요.",
       "toastSendInterrupted": "서버 연결이 끊겨 전송이 중단되었습니다. 브로드캐스트를 열고 이어서 발송을 눌러 남은 수신자에게 보내세요. 버튼은 5분 이내에 표시됩니다.",
-      "toastScheduled": "{when}에 브로드캐스트가 예약되었습니다."
+      "toastScheduled": "{when}에 브로드캐스트가 예약되었습니다.",
+      "forStage": "‘{name}’ 단계에 있는 사람들에게 보냅니다.",
+      "toastNoStage": "해당 단계를 불러오지 못했습니다. 받는 사람을 선택하세요."
     },
     "wizard": {
       "next": "다음",
@@ -1212,7 +1248,8 @@
           "all": "전체 연락처",
           "tags": "태그로 필터링",
           "customField": "커스텀 필드",
-          "csv": "CSV 업로드"
+          "csv": "CSV 업로드",
+          "stage": "단계와 유입 경로별"
         },
         "allDesc": "데이터베이스의 전체 연락처 {count}명에게 보냅니다.",
         "allDescLoading": "데이터베이스의 전체 연락처에게 보냅니다.",
@@ -1245,7 +1282,14 @@
         "audienceSummary": "대상 요약",
         "calculating": "계산 중…",
         "estimatedRecipients": "예상 수신자",
-        "selectTypeForEstimate": "예상치를 보려면 대상 유형을 선택하세요."
+        "selectTypeForEstimate": "예상치를 보려면 대상 유형을 선택하세요.",
+        "stageDesc": "판매 단계가 같은 사람들에게 보내고, 유입 경로도 선택하세요.",
+        "whereAre": "어느 단계에 있나요?",
+        "whereFrom": "어디에서 왔나요? (선택)",
+        "onlyStage": "‘{name}’만",
+        "errorLoadStages": "단계를 불러오지 못했습니다",
+        "alwaysOut": "연락을 원하지 않는다고 한 사람과 테스트 채팅은 항상 제외됩니다.",
+        "otherStages": "다른 단계 선택"
       },
       "personalize": {
         "title": "변수 개인화",
@@ -1422,7 +1466,9 @@
         "wait": "대기",
         "condition": "조건 (If/Else)",
         "send_webhook": "웹훅 보내기",
-        "close_conversation": "대화 닫기"
+        "close_conversation": "대화 닫기",
+        "notify_team": "팀에 알리기",
+        "create_task": "작업 남기기"
       },
       "triggers": {
         "new_message_received": {
@@ -1456,6 +1502,11 @@
         "time_based": {
           "label": "시간 기반",
           "hint": "반복 일정에 따라"
+        },
+        "stage_reached": {
+          "label": "단계에 도달",
+          "to": "“{phase}” 단계에 도달",
+          "hint": "어느 파이프라인에서든 그 단계까지 왔을 때 시작합니다. 단계를 벗어나면 저절로 멈춥니다."
         }
       },
       "trigger": "트리거",
@@ -1514,7 +1565,13 @@
         "languageLabel": "언어",
         "select": "템플릿 선택…",
         "unknown": "{name} ({lang}) — 승인 목록에 없음",
-        "unknownLang": "알 수 없음"
+        "unknownLang": "알 수 없음",
+        "variable": "값 {n}",
+        "create": "템플릿 만들기",
+        "createHint": "상대방이 받는 내용입니다. WhatsApp이 한 번 검토한 뒤 사용할 수 있습니다.",
+        "sent": "템플릿을 WhatsApp에 검토 요청했습니다",
+        "failed": "템플릿을 만들 수 없습니다",
+        "askAdmin": "관리자가 만들어야 합니다. WhatsApp이 한 번 검토한 뒤 사용할 수 있습니다."
       },
       "branches": {
         "yes": "예",
@@ -1578,7 +1635,14 @@
           "previous": "이전 단계",
           "start": "시퀀스 시작"
         },
-        "waitFromHint": "시퀀스를 시작한 시점부터 시간을 계산하므로, 앞선 대기가 길어져도 이 단계가 늦어지지 않습니다."
+        "waitFromHint": "시퀀스를 시작한 시점부터 시간을 계산하므로, 앞선 대기가 길어져도 이 단계가 늦어지지 않습니다.",
+        "phaseLabel": "단계",
+        "pickPhase": "단계 선택",
+        "alertText": "알림 내용",
+        "alertHint": "거래 담당자에게, 담당자가 없으면 에이전트가 넘기는 담당자나 관리자에게 전달됩니다. 앱의 알림에 남습니다.",
+        "taskTitle": "해야 할 일",
+        "taskDays": "며칠 뒤까지",
+        "taskHint": "고객 파일과 서비스에 남습니다. 0은 오늘입니다."
       },
       "preview": {
         "noText": "아직 텍스트 없음",
@@ -2836,7 +2900,18 @@
         "email": "서명과 각 이메일",
         "call": "전화를 받음",
         "team": "팀이 메시지를 보냄",
-        "automation": "자동화가 메시지를 보냄"
+        "automation": "자동화가 메시지를 보냄",
+        "referral": "고객이 다른 사람에게 전달하는 링크",
+        "event": "부스 QR 코드용 링크",
+        "offline": "광고, 간판, 전단지 QR 코드용 링크"
+      },
+      "meta": {
+        "title": "어떤 광고가 판매로 이어지는지 Meta에 알리기",
+        "help": "누가 조건에 맞았고 누가 얼마에 구매했는지 알려 비슷한 사람을 더 찾게 합니다. 이름, 전화번호, 대화는 보내지 않습니다.",
+        "connect": "켜려면 WhatsApp을 연결하세요.",
+        "stuck": "Meta가 받지 못하고 있습니다. 액세스 토큰에 whatsapp_business_manage_events 권한이 필요합니다.",
+        "told": "{count, plural, other {30일 동안 #건}}",
+        "failed": "변경하지 못했습니다. 다시 시도하세요."
       }
     }
   },
@@ -3075,6 +3150,7 @@
     "stageNew": "신규",
     "stageWarm": "관심",
     "stageDemo": "데모",
+    "stageQuoted": "견적",
     "stageCustomer": "고객",
     "stageDiscarded": "제외",
     "stageReactivate": "재접촉",
@@ -3097,10 +3173,12 @@
     "unansweredTitle": "답하지 못한 질문: 직접 답변이 필요합니다",
     "windowClosedNote": "⚠️ 24시간 창이 닫혔습니다: 템플릿을 사용하세요. 에이전트가 답하지 않았습니다.",
     "windowClosedTitle": "24시간 창이 닫혔습니다: 템플릿을 사용하세요",
-    "stageHot": "유망",
+    "stageBooked": "예약됨",
     "confirmNextStep": "{step} 확정: {when}",
     "nextStepTitle": "{step} 요청",
-    "demoChatMark": "테스트 데모"
+    "demoChatMark": "테스트 데모",
+    "callNote": "통화",
+    "optOutReason": "연락 거부"
   },
   "Metadata": {
     "description": "직접 호스팅할 수 있는 WhatsApp용 CRM 템플릿입니다."
@@ -3154,6 +3232,24 @@
       "name": "후속 리마인더",
       "description": "연락처가 3시간 동안 답하지 않으면 다시 메시지를 보냅니다. 연락처가 답하거나 담당자가 채팅을 맡으면 스스로 멈춥니다.",
       "text": "다시 연락드립니다 — 다른 궁금한 점이 있으신가요? 기꺼이 도와드리겠습니다!"
+    },
+    "quote_follow_up": {
+      "name": "견적 다시 챙기기",
+      "description": "2일 뒤 메시지를 보내고 5일 뒤 전화할 일을 남깁니다. 답하거나 구매하면 멈춥니다.",
+      "text": "안녕하세요 {name}님, 보내 드린 견적은 확인하셨나요? 맞지 않는 부분이 있으면 여기서 조정해 드릴게요.",
+      "sample": "민준",
+      "task": "견적 건으로 전화하기"
+    },
+    "qualified_now": {
+      "name": "적격: 오늘 연락하기",
+      "description": "거래 담당자에게 알리고 날짜와 시간을 제안할 일을 남깁니다.",
+      "alert": "적격: 오늘 연락하기 좋습니다",
+      "task": "날짜와 시간 제안하기"
+    },
+    "bought_care": {
+      "name": "구매 후 챙기기",
+      "description": "3일 뒤 모든 것이 잘되었는지 물어볼 일을 남깁니다.",
+      "task": "모든 것이 잘되었는지 물어보기"
     }
   },
   "StarterFlows": {
@@ -3258,7 +3354,7 @@
     },
     "engine": {
       "needsContact": "{step}에는 연락처가 필요합니다",
-      "emptyText": "send_message의 텍스트가 비어 있습니다",
+      "emptyText": "{step}의 텍스트가 비어 있습니다",
       "needsTemplateName": "send_template에는 template_name이 필요합니다",
       "needsContactAndTag": "{step}에는 연락처 + tag_id가 필요합니다",
       "needsPipelineStage": "create_deal에는 파이프라인 + 단계가 필요합니다",
@@ -3283,9 +3379,16 @@
         "stage": "시퀀스 중지: 거래가 제외 단계에 있습니다",
         "no_open_question": "시퀀스 중지: 답 없이 남은 우리 질문이 없습니다",
         "window_closed": "시퀀스 중지: 24시간 창이 이미 닫혔습니다",
-        "demo_chat": "시퀀스 중지: 테스트 데모 채팅입니다"
+        "demo_chat": "시퀀스 중지: 테스트 데모 채팅입니다",
+        "moved_on": "시퀀스 중지: 거래가 더 이상 그 단계에 있지 않습니다",
+        "opted_out": "시퀀스 중지: 연락하지 말아 달라고 요청했습니다"
       },
       "demoAccount": "send_webhook: 데모 계정은 아무것도 보내지 않습니다"
+    },
+    "broadcastLeft": {
+      "noPhone": "유효한 전화번호가 없습니다",
+      "excluded": "보내지 않음: 이제 제외된 태그가 있습니다",
+      "movedOn": "보내지 않음: 선택한 단계에 더 이상 없습니다"
     }
   },
   "Validation": {
@@ -3378,7 +3481,9 @@
       "rulesInvalid": "시퀀스 규칙이 올바르지 않습니다",
       "rulesHoursInvalid": "발송 시간대에는 09:00~20:30처럼 시작과 종료가 필요합니다",
       "rulesTimezoneInvalid": "발송 시간대에는 올바른 시간대가 필요합니다",
-      "rulesListInvalid": "규칙에는 태그나 단계를 최대 {max}개까지 넣을 수 있습니다"
+      "rulesListInvalid": "규칙에는 태그나 단계를 최대 {max}개까지 넣을 수 있습니다",
+      "templateVariablesRequired": "템플릿에 비어 있는 값이 있습니다",
+      "templateNotApproved": "WhatsApp이 아직 “{name}” 템플릿을 승인하지 않았습니다"
     },
     "templates": {
       "nameRequired": "템플릿 이름은 필수입니다.",
@@ -3749,6 +3854,10 @@
       "callsNeedVoice": "먼저 설정의 음성에서 발신 전화를 준비하세요: 키, 에이전트, 번호, 통화 종료 알림.",
       "callsFailed": "방문용 음성을 준비할 수 없습니다. 다시 시도하세요.",
       "agentName": "방문 결과"
+    },
+    "conversions": {
+      "notConnected": "먼저 WhatsApp을 연결하세요.",
+      "refused": "Meta가 허용하지 않았습니다. 액세스 토큰에 whatsapp_business_manage_events 권한이 필요합니다. ({reason})"
     }
   },
   "Brand": {
@@ -4025,7 +4134,8 @@
         "stopped": "멈춤",
         "lost": "구매 안 함"
       },
-      "unsaid": "이유를 말하지 않았습니다."
+      "unsaid": "이유를 말하지 않았습니다.",
+      "moved": "{who, select, me {직접 옮김} team {팀이 옮김} other {자동으로 옮겨짐}}"
     }
   },
   "Care": {
@@ -4384,11 +4494,14 @@
     "automation": "자동",
     "star": "{medium} 강조하기",
     "unstar": "{medium} 강조 해제",
-    "hello": "{medium, select, web {안녕하세요, 웹사이트에서 보고 연락드려요} email {안녕하세요, 이메일을 받고 연락드려요} other {안녕하세요, {name}에서 보고 연락드려요}}",
+    "hello": "{medium, select, web {안녕하세요, 웹사이트에서 보고 연락드려요} email {안녕하세요, 이메일을 받고 연락드려요} referral {안녕하세요, 추천받아 연락드려요} event {안녕하세요, 박람회에서 보고 연락드려요} offline {안녕하세요, 인쇄 광고를 보고 연락드려요} other {안녕하세요, {name}에서 보고 연락드려요}}",
     "cameFrom": "유입 경로",
     "auto": "기록에 따라 자동",
     "open": "광고 보기",
-    "notSaved": "유입 경로를 저장하지 못했습니다."
+    "notSaved": "유입 경로를 저장하지 못했습니다.",
+    "referral": "추천",
+    "event": "박람회",
+    "offline": "전통 광고"
   },
   "Visits": {
     "one": "방문",

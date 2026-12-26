@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { toast } from 'sonner';
@@ -11,7 +11,7 @@ import { Step2SelectAudience } from '@/components/broadcasts/step2-select-audien
 import { Step3Personalize } from '@/components/broadcasts/step3-personalize';
 import { Step4ScheduleSend } from '@/components/broadcasts/step4-schedule-send';
 import { useBroadcastSending } from '@/hooks/use-broadcast-sending';
-import type { AudienceConfig } from '@/lib/broadcast-audience';
+import type { AskedStage, AudienceConfig } from '@/lib/broadcast-audience';
 import { Title } from '@/components/layout/title';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -23,7 +23,17 @@ const steps = [
   { label: 'send', key: 'send' },
 ] as const;
 
+// `useSearchParams` requires a Suspense boundary (see automations/new).
 export default function NewBroadcastPage() {
+  return (
+    <Suspense fallback={null}>
+      <NewBroadcast />
+    </Suspense>
+  );
+}
+
+function NewBroadcast() {
+  const stageId = useSearchParams().get('stage');
   const router = useRouter();
   const t = useTranslations('Broadcasts.new');
   const { accountId } = useAuth();
@@ -31,12 +41,29 @@ export default function NewBroadcastPage() {
 
   const [currentStep, setCurrentStep] = useState(0);
   const [template, setTemplate] = useState<MessageTemplate | null>(null);
-  const [audience, setAudience] = useState<AudienceConfig>({ type: 'all' });
+  // Asked for from a stage, it never goes to everybody unless somebody says so.
+  const [audience, setAudience] = useState<AudienceConfig>({ type: stageId ? 'stage' : 'all' });
+  const [asked, setAsked] = useState<AskedStage | null>(null);
   const [variables, setVariables] = useState<
     Record<string, { type: 'static' | 'field' | 'custom_field'; value: string }>
   >({});
   const [headerMediaUrl, setHeaderMediaUrl] = useState('');
   const [name, setName] = useState('');
+
+  // Asked for from a stage of the pipeline, it goes to whoever is there.
+  useEffect(() => {
+    if (!stageId) return;
+    void createClient()
+      .from('pipeline_stages')
+      .select('id, name')
+      .eq('id', stageId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data) return void toast.error(t('toastNoStage'));
+        setAsked(data);
+        setAudience({ type: 'stage', stages: [data] });
+      });
+  }, [stageId, t]);
 
   async function handleSend(scheduledAt?: string) {
     if (!template) return;
@@ -45,14 +72,7 @@ export default function NewBroadcastPage() {
       const { broadcastId, interruption, scheduledAt: savedFor } = await createAndSendBroadcast({
         name,
         template,
-        audience: {
-          type: audience.type,
-          tagIds: audience.tagIds,
-          customField: audience.customField,
-          csvContacts: audience.csvContacts,
-          excludeTagIds: audience.excludeTagIds,
-          countryCode: audience.countryCode,
-        },
+        audience,
         variables,
         headerMediaUrl,
         ...(scheduledAt ? { scheduledAt } : {}),
@@ -117,11 +137,7 @@ export default function NewBroadcastPage() {
       template_name: template.name,
       template_language: template.language ?? 'en_US',
       template_variables: variables,
-      audience_filter: {
-        type: audience.type,
-        tagIds: audience.tagIds,
-        countryCode: audience.countryCode,
-      },
+      audience_filter: { ...audience, csvContacts: undefined },
       status: 'draft',
       total_recipients: 0,
       sent_count: 0,
@@ -145,7 +161,7 @@ export default function NewBroadcastPage() {
       <div>
         <Title>{t('title')}</Title>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t('subtitle')}
+          {audience.stages?.length ? t('forStage', { name: audience.stages[0].name }) : t('subtitle')}
         </p>
       </div>
 
@@ -206,6 +222,7 @@ export default function NewBroadcastPage() {
           {currentStep === 1 && (
             <Step2SelectAudience
               audience={audience}
+              asked={asked}
               onUpdate={setAudience}
               onNext={() => setCurrentStep(2)}
               onBack={() => setCurrentStep(0)}

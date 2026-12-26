@@ -4,7 +4,7 @@ import type { DemoWorld } from '../world'
 export const corredora: DemoWorld = {
   company: 'Quillay Propiedades',
   pipeline: 'Compra y arriendo',
-  stages: ['Interesado', 'Visita agendada', 'Visitó', 'Oferta', 'Cliente', 'Por reactivar'],
+  stages: [['Interesado', 'qualified'], ['Visita agendada', 'booked'], ['Visitó', 'booked'], ['Oferta', 'quoted'], ['Cliente', 'bought'], ['Por reactivar', 'paused']],
   people: [
     {
       name: 'Jaime Cornejo', company: 'Montajes Tres Esteros · arrienda para sus equipos', tag: 'Empresa', zone: 'Quilpué', seller: 'Tomás Arancibia',

@@ -4,7 +4,7 @@ import type { DemoWorld } from '../world'
 export const ferreteria: DemoWorld = {
   company: 'Puntal Insumos',
   pipeline: 'Cotizaciones',
-  stages: ['Consulta', 'Cotizado', 'En revisión', 'Orden de compra', 'Cliente', 'Por reactivar'],
+  stages: [['Consulta', 'talking'], ['Cotizado', 'quoted'], ['En revisión', 'quoted'], ['Orden de compra', 'bought'], ['Cliente', 'returning'], ['Por reactivar', 'paused']],
   people: [
     {
       name: 'Héctor Valdivia', company: 'Maestranza El Yunque', tag: 'Maestranza', zone: 'San Bernardo', seller: 'Andrea Figueroa',

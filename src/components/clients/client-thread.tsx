@@ -16,6 +16,7 @@ import { lastContact, loadFiles, loadStages, mainDeal, pathOf, story, type Clien
 import { loadTalks, threadOf, type Knot, type Talk } from '@/lib/clients/thread'
 import { formatCurrency } from '@/lib/currency'
 import { loadOrigins, type Origin } from '@/lib/engine/origin'
+import { arrivals, reachOf, type Move } from '@/lib/pipeline-path'
 import { paceOf } from '@/lib/stream'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -43,29 +44,74 @@ interface Acts {
   onChanged: () => void
 }
 
-/** How far they got: one light that runs through the stages up to theirs. */
+/** How far they got, and when: one light that runs through the stages up to theirs. Asked, each one says why they got there. */
 function Way({ stages, deal }: { stages: Stage[]; deal: NonNullable<Who['deal']> }) {
+  const t = useTranslations('Clients.thread')
+  const format = useFormatter()
+  const { user } = useAuth()
+  const [moves, setMoves] = useState<Move[]>([])
+  const [picked, setPicked] = useState<{ id: string; at: number } | null>(null)
+  const { id, stage_id, status } = deal
+  useEffect(() => {
+    let gone = false
+    void createClient()
+      .from('deal_moves')
+      .select('at, to_stage_id, to_phase, moved_by, why')
+      .eq('deal_id', id)
+      .order('at')
+      // Without them it still says how far they are.
+      .then(({ data, error }) => (error ? console.error('[thread] moves', error) : !gone && setMoves(data as Move[])))
+    return () => {
+      gone = true
+    }
+  }, [id, stage_id, status])
+
   const path = pathOf(stages, deal.pipeline_id)
   if (path.length < 2) return null
-  const at = deal.status === 'won' ? path.length - 1 : path.findIndex((s) => s.id === deal.stage_id)
-  const aside = at < 0 && stages.find((s) => s.id === deal.stage_id)
+  const came = arrivals(path, moves)
+  const at = reachOf(path, deal)
+  const aside = at < 0 && stages.find((s) => s.id === stage_id)
+  // Whoever was set aside still got as far as they did.
+  const far = aside ? Math.max(-1, ...came.keys()) : at
+  const day = (m: Move) => format.dateTime(new Date(m.at), { day: 'numeric', month: 'short' })
+  const told = (m: Move) => [m.why, t('moved', { who: !m.moved_by ? 'system' : m.moved_by === user?.id ? 'me' : 'team' })].filter(Boolean).join(' · ')
+  const asked = picked?.id === id ? came.get(picked.at) : undefined
   return (
-    <ol className="flex min-w-0 flex-1 gap-1 max-xl:order-last max-xl:basis-full">
-      {path.map((s, i) => (
-        <li key={s.id} aria-current={i === at ? 'step' : undefined} title={s.name} className="min-w-0 flex-1">
-          <span aria-hidden className="block h-0.75 overflow-hidden rounded-full bg-(--fill-2)">
-            {i <= at && (
-              <span
-                className="rail-fill block h-full"
-                style={{ background: 'var(--aurora)', backgroundSize: `${path.length * 100}% 100%`, backgroundPosition: `${(i / (path.length - 1)) * 100}% 0`, animationDelay: `${i * 120}ms` }}
-              />
-            )}
-          </span>
-          <span className={cn('mt-1.5 line-clamp-2 text-xs leading-tight', i === at ? 'text-foreground' : 'text-(--ink-3)')}>{s.name}</span>
-        </li>
-      ))}
-      {aside && <li aria-current="step" className="shrink-0 self-end pl-3 text-xs">{aside.name}</li>}
-    </ol>
+    <div className="min-w-0 flex-1 max-xl:order-last max-xl:basis-full">
+      <ol className="flex gap-1">
+        {path.map((s, i) => {
+          const move = i <= far ? came.get(i) : undefined
+          return (
+            <li key={s.id} aria-current={i === at ? 'step' : undefined} title={move ? [s.name, day(move), told(move)].join(' · ') : s.name} className="min-w-0 flex-1">
+              <button
+                type="button"
+                disabled={!move}
+                aria-pressed={!!move && move === asked}
+                onClick={() => setPicked(move === asked ? null : { id, at: i })}
+                className="group block w-full rounded-xs text-left outline-offset-4"
+              >
+                <span aria-hidden className="block h-0.75 overflow-hidden rounded-full bg-(--fill-2)">
+                  {i <= far && (
+                    <span
+                      className="rail-fill block h-full"
+                      style={{ background: 'var(--aurora)', backgroundSize: `${path.length * 100}% 100%`, backgroundPosition: `${(i / (path.length - 1)) * 100}% 0`, animationDelay: `${i * 120}ms` }}
+                    />
+                  )}
+                </span>
+                <span className={cn('mt-1.5 line-clamp-2 text-xs leading-tight', i === at || (move && move === asked) ? 'text-foreground' : 'text-(--ink-3)')}>{s.name}</span>
+                {move && (
+                  <time dateTime={move.at} className="rise block text-xs leading-tight text-(--ink-3) tabular-nums underline decoration-(--ink-3) decoration-dotted underline-offset-3 group-hover:text-foreground">
+                    {day(move)}
+                  </time>
+                )}
+              </button>
+            </li>
+          )
+        })}
+        {aside && <li aria-current="step" title={moves.length > 0 ? [day(moves.at(-1)!), told(moves.at(-1)!)].join(' · ') : undefined} className="shrink-0 pl-3 pt-2 text-xs leading-tight">{aside.name}</li>}
+      </ol>
+      <p aria-live="polite" className={cn('line-clamp-3 text-xs text-pretty text-(--ink-2)', asked && 'mt-2')}>{asked && told(asked)}</p>
+    </div>
   )
 }
 

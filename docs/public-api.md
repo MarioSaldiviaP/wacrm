@@ -217,7 +217,8 @@ referral.
 A form, an ads platform or another CRM can say where it got somebody:
 send `medium` and, optionally, `campaign` when you create or update the
 contact. `medium` is one of `instagram`, `facebook`, `linkedin`,
-`youtube`, `google`, `ad`, `social`, `web`, `direct` (inbound),
+`youtube`, `google`, `ad`, `social`, `web`, `referral`, `event`,
+`offline`, `direct` (inbound),
 `broadcast`, `email`, `call`, `team` (outbound) or `automation`; the
 usual names work too («LinkedIn», «Google Ads»). They come back as
 `referral_source.medium` and `referral_source.headline`.
@@ -292,8 +293,9 @@ curl -X POST https://your-crm.example.com/api/v1/broadcasts \
 
 Recipients are capped at **1000 per request** — split larger sends.
 Invalid phone numbers — including any without a leading `+` and country
-code — are dropped and counted as `rejected`; if none are valid the
-request fails with `400 bad_request`. Recipients that resolve to a
+code — are dropped and counted as `rejected`, and so is whoever asked not
+to be written to again (their contact carries the "Do not contact" tag);
+if none are left the request fails with `400 bad_request`. Recipients that resolve to a
 contact already listed earlier in the same request are messaged once and
 counted as `duplicates`. Response (202):
 

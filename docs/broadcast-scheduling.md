@@ -19,9 +19,10 @@ sent by the server: nobody needs to have the app open.
    - flips it `scheduled → sending` with one conditional UPDATE (only one
      tick can win);
    - takes the same delivery lock Resume uses;
-   - skips pending recipients who now carry one of the campaign's
-     excluded tags or the «Demo de prueba» tag (stamped `failed`,
-     reason recorded);
+   - skips pending recipients who should no longer get it (stamped
+     `failed`, reason recorded): they carry one of the campaign's excluded
+     tags, «Demo de prueba» or «No contactar», or they left the stages it
+     was aimed at. Resuming a campaign checks the same;
    - plans the rest like a Resume and delivers them in `after()`.
 4. Counts, delivered/read ticks and replies then work as for any
    broadcast.

@@ -1,4 +1,7 @@
+import { getT } from '@/lib/i18n/translate'
 import { supabaseAdmin } from './admin-client'
+import { QUOTE_TEMPLATE } from './templates'
+import type { ValidationIssue } from './validate'
 
 // ------------------------------------------------------------
 // Builder payload → flat rows for automation_steps.
@@ -34,6 +37,31 @@ const uid = () =>
     : Math.random().toString(36).slice(2) + Date.now().toString(36)
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * WhatsApp only takes approved templates, and a sequence finds that out days
+ * later: until then it isn't switched on. A name typed by hand that was never
+ * synced goes through, for there is no telling.
+ */
+export async function templatesNotReady(accountId: string, steps: BuilderStepInput[]): Promise<ValidationIssue[]> {
+  const names = new Set<string>()
+  const visit = (list: BuilderStepInput[] = []) =>
+    list.forEach(({ step_type, step_config, branches }) => {
+      if (step_type === 'send_template') names.add(String(step_config?.template_name ?? ''))
+      visit(branches?.yes)
+      visit(branches?.no)
+    })
+  visit(steps)
+  if (!names.size) return []
+  const { data, error } = await supabaseAdmin().from('message_templates').select('name, status').eq('account_id', accountId).in('name', [...names])
+  if (error) throw new Error(`message_templates: ${error.message}`)
+  const t = getT('Validation.automations')
+  return [...names].flatMap((name) => {
+    const known = (data ?? []).filter((row) => row.name === name)
+    const ready = known.length ? known.some((row) => row.status === 'APPROVED') : name !== QUOTE_TEMPLATE.name
+    return ready ? [] : [{ path: '', message: t('templateNotApproved', { name }) }]
+  })
+}
 
 export async function replaceSteps(
   automationId: string,

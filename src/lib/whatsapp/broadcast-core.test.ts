@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { findOrCreateContact } from '@/lib/api/v1/contacts';
 import {
   createBroadcast,
   finalizeBroadcastStatus,
@@ -51,7 +52,7 @@ describe('createBroadcast validation', () => {
 // Build a Supabase-shaped mock that gets createBroadcast past its config +
 // template lookups and into persistence. `rpcResult` is what the atomic
 // create_broadcast_with_recipients RPC returns.
-function makeDb(rpcResult: { data: unknown; error: unknown }) {
+function makeDb(rpcResult: { data: unknown; error: unknown }, optedOut: string[] = []) {
   const calls = {
     rpc: [] as { name: string; args: unknown }[],
     // Incremented if the OLD non-atomic path (a direct broadcasts /
@@ -78,6 +79,18 @@ function makeDb(rpcResult: { data: unknown; error: unknown }) {
           select: () => chain,
           eq: () => chain,
           maybeSingle: () => Promise.resolve({ data: null, error: null }),
+        };
+        return chain;
+      }
+      if (table === 'tags') {
+        return { select: () => ({ eq: async () => ({ data: [{ id: 'tag-out', name: 'No contactar' }], error: null }) }) };
+      }
+      if (table === 'contact_tags') {
+        const chain = {
+          select: () => chain,
+          in: () => chain,
+          order: () => chain,
+          range: async (from: number) => ({ data: from ? [] : optedOut.map((contact_id) => ({ contact_id })), error: null }),
         };
         return chain;
       }
@@ -144,6 +157,20 @@ describe('createBroadcast recipient validation (#586)', () => {
     expect(plan.planned).toEqual([
       { recipientRowId: 'r-1', phone: '14155550123', params: ['first'] },
     ]);
+  });
+
+  it('rejects whoever asked not to be written to again', async () => {
+    const { db } = makeDb(
+      { data: [{ broadcast_id: 'b-1', recipient_id: 'r-1', contact_id: 'c1' }], error: null },
+      ['c2'],
+    );
+    vi.mocked(findOrCreateContact).mockResolvedValueOnce({ id: 'c2', created: false });
+    const plan = await createBroadcast(db, 'acc', 'user', {
+      templateName: 'promo',
+      recipients: [{ to: '+14155550199' }, { to: '+14155550123' }],
+    });
+    expect(plan.rejected).toBe(1);
+    expect(plan.planned.map((p) => p.phone)).toEqual(['14155550123']);
   });
 
   it('fails the whole request when no recipient carries a country code', async () => {

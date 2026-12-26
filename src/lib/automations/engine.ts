@@ -17,8 +17,18 @@ import type {
   WaitStepConfig,
   CreateDealStepConfig,
   AssignConversationStepConfig,
+  StageReachedTriggerConfig,
+  NotifyTeamStepConfig,
+  CreateTaskStepConfig,
 } from '@/types'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseAdmin } from './admin-client'
+import { notifyTeam } from '@/lib/ai/agent/execute'
+import { hasOptedOut } from '@/lib/contacts/demo-chat'
+import { dayOf } from '@/lib/clients/care'
+import { dealPhase, type Phase } from '@/lib/pipeline-path'
+import { firstName } from '@/lib/visits/templates'
+import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation'
 import { addContactTagIfAbsent } from '@/lib/contacts/tag-write'
 import { MAX_TAG_CHAIN_DEPTH, getTagChainDepth } from '@/lib/contacts/tag-chain'
 import { engineSendText, engineSendTemplate, engineSendInteractive } from './meta-send'
@@ -55,6 +65,10 @@ export interface AutomationContext {
   agent_id?: string
   /** Button / list-row id the customer tapped, for interactive_reply. */
   interactive_reply_id?: string
+  /** The deal that got to a stage and what that stage means, for
+   *  stage_reached. The run lasts for as long as the deal is there. */
+  deal_id?: string
+  phase?: Phase
   /** Set by the sequence rules once a wait of this run found our
    *  question unanswered; later waits of the same run don't ask again
    *  (see `questionConfirmed` in sequence-rules.ts). */
@@ -209,6 +223,17 @@ export async function resumePendingExecution(pending: {
       return
     }
 
+    // What a stage starts is about that stage: chasing a quote ends the
+    // day they buy, whatever else its rules say. What a tag started goes by
+    // the tag, even if a stage put it on. And nothing goes on writing to
+    // whoever asked not to be written to.
+    const { account_id, trigger_type } = automation as Automation
+    const over = await runOver(db, account_id, pending.contact_id, trigger_type === 'stage_reached' ? pending.context : null)
+    if (over) {
+      await endBySequenceRule(pending, over)
+      return
+    }
+
     // Sequence rules: the wait is over, but should the run go on? The
     // contact may have answered, a teammate may own the thread, or it
     // may be the middle of the night. Checked here — after the wait,
@@ -251,6 +276,27 @@ export async function resumePendingExecution(pending: {
     console.error('[automations] resume failed:', err)
     await markPending(pending.id, 'failed')
   }
+}
+
+/** Why a run has nothing left to do: its person asked out, or left the stage that started it. Null: it goes on. */
+export async function runOver(
+  db: SupabaseClient,
+  accountId: string,
+  contactId: string | null,
+  context: AutomationContext | null | undefined,
+): Promise<StopReason | null> {
+  if (context?.phase && context.deal_id) {
+    const { data, error } = await db
+      .from('deals')
+      .select('status, stage:pipeline_stages(phase)')
+      .eq('id', context.deal_id)
+      .eq('account_id', accountId)
+      .maybeSingle()
+    if (error) throw new Error(`deals: ${error.message}`)
+    const deal = data as unknown as { status: string | null; stage: { phase: Phase | null } | null } | null
+    if (!deal || dealPhase(deal.status, deal.stage ?? undefined) !== context.phase) return 'moved_on'
+  }
+  return contactId && (await hasOptedOut(db, accountId, contactId)) ? 'opted_out' : null
 }
 
 /**
@@ -569,6 +615,8 @@ async function executeAutomation(automation: Automation, input: DispatchInput) {
 interface ExecuteArgs {
   automation: Automation
   contactId: string | null
+  /** Filled in by the first step that says something about them. */
+  contact?: Record<string, string>
   context: AutomationContext
   parentStepId: string | null
   branch: 'yes' | 'no' | null
@@ -857,13 +905,16 @@ async function parkForReply(step: AutomationStep, args: ExecuteArgs): Promise<vo
 
 async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string> {
   const db = supabaseAdmin()
+  if (args.contactId && !args.contact && /\{\{\s*contact\./.test(JSON.stringify(step.step_config ?? {}))) {
+    args.contact = await loadContactFacts(db, args)
+  }
 
   switch (step.step_type) {
     case 'send_message': {
       const cfg = step.step_config as SendMessageStepConfig
       if (!args.contactId) throw new Error(tErr('needsContact', { step: 'send_message' }))
       const text = interpolate(cfg.text, args)
-      if (!text.trim()) throw new Error(tErr('emptyText'))
+      if (!text.trim()) throw new Error(tErr('emptyText', { step: 'send_message' }))
       const conversationId = await resolveConversationId(args)
       const { whatsapp_message_id } = await engineSendText({
         accountId: args.automation.account_id,
@@ -916,7 +967,7 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
               if (bNum) return 1
               return a.localeCompare(b)
             })
-            .map((k) => String(cfg.variables![k]))
+            .map((k) => interpolate(String(cfg.variables![k]), args))
         : []
       const { whatsapp_message_id } = await engineSendTemplate({
         accountId: args.automation.account_id,
@@ -1069,7 +1120,7 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
         .select('default_currency')
         .eq('id', args.automation.account_id)
         .maybeSingle()
-      await db.from('deals').insert({
+      const { data: made } = await db.from('deals').insert({
         // Tenancy + audit, same split as automation_logs above.
         account_id: args.automation.account_id,
         user_id: args.automation.user_id,
@@ -1080,7 +1131,12 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
         value: cfg.value ?? 0,
         currency: acct?.default_currency ?? 'USD',
         status: 'open',
-      })
+      }).select('id').maybeSingle()
+      // What a stage opens starts nothing by being there: opening one in a
+      // stage that means the same would never end. Nor is it another sale.
+      if (args.context.phase && made) {
+        await db.from('deal_moves').update({ acted_at: new Date().toISOString(), told: [] }).eq('deal_id', made.id)
+      }
       return 'deal created'
     }
 
@@ -1124,6 +1180,55 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
       return 'conversation closed'
     }
 
+    case 'notify_team': {
+      const cfg = step.step_config as NotifyTeamStepConfig
+      if (!args.contactId) throw new Error(tErr('needsContact', { step: 'notify_team' }))
+      const title = interpolate(cfg.text ?? '', args).trim()
+      if (!title) throw new Error(tErr('emptyText', { step: 'notify_team' }))
+      const accountId = args.automation.account_id
+      const [owner, { data: agent }, { data: contact }] = await Promise.all([
+        dealOwner(db, args),
+        db.from('ai_configs').select('handoff_agent_id').eq('account_id', accountId).maybeSingle(),
+        db.from('contacts').select('name, company, phone, conversations(id)').eq('id', args.contactId).eq('account_id', accountId).maybeSingle(),
+      ])
+      await notifyTeam(
+        {
+          db,
+          accountId,
+          contactId: args.contactId,
+          conversationId: args.context.conversation_id ?? contact?.conversations?.[0]?.id ?? null,
+          handoffAgentId: owner?.user_id ?? agent?.handoff_agent_id ?? null,
+          // ponytail: only in the app. The phone takes 30 alerts a day, and a
+          // stage can use them all up before somebody asks for a person.
+          alertPhone: null,
+        },
+        'stage_reached',
+        title.slice(0, 200),
+        [contact?.name || contact?.phone, contact?.company, args.context.vars?.stage].filter(Boolean).join(' · '),
+      )
+      return 'team notified'
+    }
+
+    case 'create_task': {
+      const cfg = step.step_config as CreateTaskStepConfig
+      if (!args.contactId) throw new Error(tErr('needsContact', { step: 'create_task' }))
+      const title = interpolate(cfg.title ?? '', args).trim().slice(0, 200)
+      if (!title) throw new Error(tErr('emptyText', { step: 'create_task' }))
+      const own = { account_id: args.automation.account_id, contact_id: args.contactId, kind: 'task', title }
+      // Going back and forth between stages leaves one thing to do, not three.
+      const { data: open, error: openErr } = await db.from('care_items').select('id').match(own).neq('status', 'done').limit(1)
+      if (openErr) throw new Error(`care_items: ${openErr.message}`)
+      if (open?.length) return 'task already open'
+      const { error } = await db.from('care_items').insert({
+        ...own,
+        source: 'agent',
+        seller: (await dealOwner(db, args))?.full_name ?? null,
+        due_at: dayOf(Date.now() + (cfg.days ?? 0) * 86_400_000),
+      })
+      if (error) throw new Error(`care_items: ${error.message}`)
+      return 'task created'
+    }
+
     default:
       return `unknown step: ${step.step_type}`
   }
@@ -1165,12 +1270,48 @@ async function resolveConversationId(args: ExecuteArgs): Promise<string> {
     .eq('contact_id', args.contactId)
     .maybeSingle()
   if (error) throw new Error(getT('LibErrors.send')('conversationLookupFailed', { message: error.message }))
+  // People get to a stage without ever having written: loaded from a list,
+  // quoted by mail. Their chat opens with the first message, like in a campaign.
+  if (!data?.id && args.context.phase) {
+    const { data: contact } = await supabaseAdmin()
+      .from('contacts')
+      .select('phone')
+      .eq('id', args.contactId)
+      .eq('account_id', args.automation.account_id)
+      .maybeSingle()
+    const digits = String(contact?.phone ?? '').replace(/\D/g, '')
+    if (digits) return (await resolveConversationByPhone(supabaseAdmin(), args.automation.account_id, `+${digits}`)).conversationId
+  }
   if (!data?.id) {
     throw new Error(
       tErr(args.triggerEvent === 'tag_added' ? 'tagAddedNoConversation' : 'noConversation'),
     )
   }
   return data.id as string
+}
+
+/** What a step may say about the person: {{ contact.name }} is the name to call them by. */
+async function loadContactFacts(db: SupabaseClient, args: ExecuteArgs): Promise<Record<string, string>> {
+  const { data, error } = await db
+    .from('contacts')
+    .select('id, name, phone, email, company')
+    .eq('id', args.contactId!)
+    .eq('account_id', args.automation.account_id)
+    .maybeSingle()
+  if (error) throw new Error(`contacts: ${error.message}`)
+  return { ...data, name: firstName(data?.name, process.env.NEXT_PUBLIC_APP_LOCALE) }
+}
+
+/** Whoever has the deal this run is about: what it leaves to do is for them. */
+async function dealOwner(db: SupabaseClient, args: ExecuteArgs) {
+  if (!args.context.deal_id) return null
+  const { data } = await db
+    .from('deals')
+    .select('owner:profiles(user_id, full_name)')
+    .eq('id', args.context.deal_id)
+    .eq('account_id', args.automation.account_id)
+    .maybeSingle()
+  return (data as unknown as { owner: { user_id: string; full_name: string | null } | null } | null)?.owner ?? null
 }
 
 /** Letter, digit or underscore in any script — the "inside a word" test. */
@@ -1240,6 +1381,11 @@ export function triggerMatches(automation: Automation, ctx: AutomationContext | 
       return false
     }
     return cfg.reply_ids.includes(replyId)
+  }
+
+  if (automation.trigger_type === 'stage_reached') {
+    const cfg = automation.trigger_config as StageReachedTriggerConfig
+    return Boolean(cfg?.phase && cfg.phase === ctx?.phase)
   }
 
   if (automation.trigger_type === 'tag_added') {
@@ -1321,6 +1467,7 @@ function interpolate(s: string, args: ExecuteArgs): string {
     const [ns, prop] = String(key).split('.')
     if (ns === 'message' && prop === 'text') return String(args.context.message_text ?? '')
     if (ns === 'vars' && prop) return String(args.context.vars?.[prop] ?? '')
+    if (ns === 'contact' && prop) return String(args.contact?.[prop] ?? '')
     return ''
   })
 }

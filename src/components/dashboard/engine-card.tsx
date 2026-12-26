@@ -11,7 +11,7 @@ import { CameFrom, useWaysIn } from '@/components/stream/origins'
 import { ProcessMap } from '@/components/stream/process-map'
 import { StreamSummary } from '@/components/stream/stream-legend'
 import { usePolled } from '@/hooks/use-polled'
-import { isCustomerStep, stepHref, type FunnelStep } from '@/lib/engine/funnel'
+import { stepHref, type FunnelStep } from '@/lib/engine/funnel'
 import type { EngineData } from '@/lib/engine/flow'
 import type { Source } from '@/lib/engine/origin'
 import { needleOf, OUT, paceOf, perLine, type Traveler } from '@/lib/stream'
@@ -45,7 +45,7 @@ export function EngineCard({ range }: { range: number }) {
         ...s.here.map((p) => {
           const pace = paceOf(p.at, now.getTime())
           // As in the pipeline: a deal stops, unless it got to the end.
-          return { id: p.id, name: p.name, at, moving: pace > 0 || !p.deal || isCustomerStep(all, at), pace, medium: p.origin?.key }
+          return { id: p.id, name: p.name, at, moving: pace > 0 || !p.deal || !!all[at].customers, pace, medium: p.origin?.key }
         }),
         ...s.out.map((p) => ({ id: p.id, name: p.name, at: OUT, moving: false, pace: 0, medium: p.origin?.key })),
       ]),
@@ -80,7 +80,7 @@ export function EngineCard({ range }: { range: number }) {
               const [count, all] = from ? [from.reached[i], from.count] : [s.count, steps[0].count]
               return i ? tStream('reached', { percent: Math.round((count / all) * 100) }) : ''
             },
-            href: stepHref(steps, i, range),
+            href: stepHref(s, range),
           }))}
           people={people}
           lit={lit}

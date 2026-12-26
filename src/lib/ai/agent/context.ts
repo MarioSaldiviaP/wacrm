@@ -32,6 +32,7 @@ import {
 
 export interface AgentDbMessage {
   id?: string
+  message_id?: string | null
   sender_type: 'customer' | 'agent' | 'bot'
   content_type: string | null
   content_text: string | null
@@ -217,6 +218,8 @@ export interface BuildAgentMessagesOptions {
   loadImage?: AgentImageLoader
   /** Turns a voice note into words. Omit to keep it a description. */
   transcribe?: (row: AgentDbMessage) => Promise<string | null>
+  /** WhatsApp's id of the message being answered: it reads last, even if a reply crossed with it. */
+  answering?: string
 }
 
 /** Load the recent thread and shape it for the model. */
@@ -225,11 +228,11 @@ export async function buildAgentMessages(
   conversationId: string,
   options: BuildAgentMessagesOptions = {},
 ): Promise<AgentMessage[]> {
-  const { limit = AGENT_CONTEXT_MESSAGES, loadImage, transcribe } = options
+  const { limit = AGENT_CONTEXT_MESSAGES, loadImage, transcribe, answering } = options
   const { data, error } = await db
     .from('messages')
     .select(
-      'id, sender_type, content_type, content_text, template_name, media_url, media_type',
+      'id, message_id, sender_type, content_type, content_text, template_name, media_url, media_type',
     )
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: false })
@@ -237,6 +240,8 @@ export async function buildAgentMessages(
 
   if (error) throw error
   const rows = ((data ?? []) as AgentDbMessage[]).reverse()
+  const asked = answering ? rows.findIndex((r) => r.message_id === answering) : -1
+  if (asked >= 0) rows.push(...rows.splice(asked, 1))
   if (transcribe) {
     await Promise.all(
       pendingAudioRows(rows).map(async (row) => {

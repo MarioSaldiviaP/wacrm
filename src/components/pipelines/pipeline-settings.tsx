@@ -23,6 +23,8 @@ import {
   reconcileStages,
   sortByPosition,
 } from "@/lib/pipelines/stage-sync";
+import { isAsideStage, PATH_PHASES, type Phase } from "@/lib/pipeline-path";
+import { PhaseSelect } from "@/components/pipelines/phase-select";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +47,16 @@ import { useTranslations } from "next-intl";
 // The database asks each stage for a colour; no screen shows it.
 const STAGE_COLOR = "#00a844";
 
+/** The steps a sale usually takes. Being on a list, or coming back, isn't for every pipeline. */
+const USUAL: readonly Phase[] = ["talking", "qualified", "booked", "quoted", "bought"];
+
+/** Where a new step goes: before the first one that comes later on the path, or that is out of it. */
+function placeOf(phase: Phase, stages: PipelineStage[]) {
+  const rank = (p: Phase | null) => PATH_PHASES.findIndex((one) => one === p);
+  const at = stages.findIndex((s) => isAsideStage(s) || rank(s.phase) > rank(phase));
+  return at < 0 ? stages.length : at;
+}
+
 interface PipelineSettingsProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -65,6 +77,7 @@ export function PipelineSettings({
   onCreateNewPipeline,
 }: PipelineSettingsProps) {
   const t = useTranslations("Pipelines.settings");
+  const tPhase = useTranslations("Pipelines.phases");
   const supabase = createClient();
 
   const [name, setName] = useState(pipeline.name);
@@ -73,7 +86,10 @@ export function PipelineSettings({
   const [saving, setSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const wasOpen = useRef(false);
+  /** The stages somebody here said the meaning of. */
+  const said = useRef(new Set<string>());
 
   // Reset form state when the dialog opens or its prop inputs change
   // — legitimate prop-driven sync.
@@ -88,6 +104,7 @@ export function PipelineSettings({
       return;
     }
     wasOpen.current = true;
+    said.current.clear();
     setName(pipeline.name);
     setLocalStages(sortByPosition(stages));
     setShowDeleteConfirm(false);
@@ -124,7 +141,8 @@ export function PipelineSettings({
     // One upsert for all stages — batches N stage writes into a single
     // round-trip. Previous implementation did N sequential UPDATEs which
     // latency-scaled linearly with stage count.
-    const stageRows = buildStageUpdateRows(localStages, existingIds);
+    // Saving straight from the field, a new name hasn't been read yet.
+    const stageRows = buildStageUpdateRows(await Promise.all(localStages.map(readName)), existingIds);
 
     const [renameRes, stagesRes] = await Promise.all([
       supabase
@@ -147,26 +165,55 @@ export function PipelineSettings({
     toast.success(t("toastSaved"));
   }
 
-  async function handleAddStage() {
+  const change = (id: string, patch: Partial<PipelineStage>) =>
+    setLocalStages((current) => current.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+
+  /** A stage with what its new name means, unless somebody said it by hand. The database reads it, as wherever else a stage is written. */
+  async function readName(stage: PipelineStage): Promise<PipelineStage> {
+    if (said.current.has(stage.id) || !stage.name.trim() || stages.find((s) => s.id === stage.id)?.name === stage.name) return stage;
+    const { data } = await supabase.rpc("stage_phase", { stage: stage.name });
+    return data && !said.current.has(stage.id) ? { ...stage, phase: data as Phase } : stage;
+  }
+
+  async function addTyped() {
     const trimmed = newStageName.trim();
-    if (!trimmed) return;
+    if (trimmed && (await addStage(trimmed))) setNewStageName("");
+  }
+
+  const missing = USUAL.filter((phase) => !localStages.some((s) => s.phase === phase));
+
+  /** Without a phase its name says it, and it goes last. Returns whether it was added. */
+  async function addStage(stageName: string, phase?: Phase): Promise<boolean> {
+    if (adding) return false;
+    setAdding(true);
+    const added = await insertStage(stageName, phase);
+    setAdding(false);
+    return added;
+  }
+
+  async function insertStage(stageName: string, phase?: Phase): Promise<boolean> {
+    const saved = sortByPosition(stages);
+    const at = phase ? placeOf(phase, saved) : localStages.length;
     const { data, error } = await supabase
       .from("pipeline_stages")
-      .insert({
-        pipeline_id: pipeline.id,
-        name: trimmed,
-        color: STAGE_COLOR,
-        position: localStages.length,
-      })
+      .insert({ pipeline_id: pipeline.id, name: stageName, color: STAGE_COLOR, position: at, phase: phase ?? null })
       .select()
       .single();
     if (error || !data) {
       toast.error(t("toastFailedAddStage"));
-      return;
+      return false;
     }
-    setLocalStages((current) => [...current, data as PipelineStage]);
-    setNewStageName("");
+    const after = saved.slice(at).map((s, i) => ({ ...s, position: at + 1 + i }));
+    if (after.length > 0) {
+      const moved = await supabase.from("pipeline_stages").upsert(after, { onConflict: "id" });
+      if (moved.error) toast.error(t("toastFailedSave"));
+    }
+    setLocalStages((current) => {
+      const i = phase ? placeOf(phase, current) : current.length;
+      return [...current.slice(0, i), data as PipelineStage, ...current.slice(i)];
+    });
     onStagesChanged();
+    return true;
   }
 
   async function handleRemoveStage(stageId: string) {
@@ -210,7 +257,7 @@ export function PipelineSettings({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-popover border-border max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-lg bg-popover border-border max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-popover-foreground">{t("managePipeline")}</DialogTitle>
         </DialogHeader>
@@ -258,7 +305,11 @@ export function PipelineSettings({
               </div>
 
               <div className="grid gap-2">
-                <Label className="text-muted-foreground">{t("stages")}</Label>
+                <div className="flex items-end justify-between gap-2">
+                  <Label className="text-muted-foreground">{t("stages")}</Label>
+                  {/* Over the column of the selects: the bin and the gap are to its right. */}
+                  <span aria-hidden className="mr-[41px] w-32 text-xs text-muted-foreground">{t("means")}</span>
+                </div>
                 <DndContext
                   sensors={sensors}
                   collisionDetection={closestCenter}
@@ -269,17 +320,17 @@ export function PipelineSettings({
                     strategy={verticalListSortingStrategy}
                   >
                     <div className="space-y-2">
-                      {localStages.map((stage, index) => (
+                      {localStages.map((stage) => (
                         <SortableStageRow
                           key={stage.id}
                           stage={stage}
-                          onNameChange={(v) => {
-                            const updated = [...localStages];
-                            updated[index] = { ...updated[index], name: v };
-                            setLocalStages(updated);
+                          onName={(name) => change(stage.id, { name })}
+                          onNamed={() => void readName(stage).then((read) => read !== stage && change(stage.id, { phase: read.phase }))}
+                          onPhase={(phase) => {
+                            said.current.add(stage.id);
+                            change(stage.id, { phase });
                           }}
                           onRemove={() => handleRemoveStage(stage.id)}
-                          t={t}
                         />
                       ))}
                     </div>
@@ -294,20 +345,39 @@ export function PipelineSettings({
                     placeholder={t("newStageNamePlaceholder")}
                     className="border-border bg-muted text-sm text-foreground"
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") handleAddStage();
+                      if (e.key === "Enter") void addTyped();
                     }}
                   />
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={handleAddStage}
-                    disabled={!newStageName.trim()}
+                    onClick={() => void addTyped()}
+                    disabled={adding || !newStageName.trim()}
                     className="shrink-0 border-border bg-transparent text-muted-foreground hover:bg-muted"
                   >
                     <Plus className="mr-1 h-3 w-3" />
                     {t("add")}
                   </Button>
                 </div>
+
+                {missing.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+                    {t("missing")}
+                    {missing.map((phase) => (
+                      <Button
+                        key={phase}
+                        variant="outline"
+                        size="xs"
+                        disabled={adding}
+                        title={`${t("addPhase", { phase: tPhase(phase) })} · ${tPhase(`what.${phase}`)}`}
+                        onClick={() => void addStage(tPhase(phase), phase)}
+                      >
+                        <Plus />
+                        {tPhase(phase)}
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <Button
@@ -351,16 +421,19 @@ export function PipelineSettings({
 
 function SortableStageRow({
   stage,
-  onNameChange,
+  onName,
+  onNamed,
+  onPhase,
   onRemove,
-  t,
 }: {
   stage: PipelineStage;
-  onNameChange: (v: string) => void;
+  onName: (name: string) => void;
+  /** They finished typing it. */
+  onNamed: () => void;
+  onPhase: (phase: Phase) => void;
   onRemove: () => void;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  t: any;
 }) {
+  const t = useTranslations("Pipelines.settings");
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: stage.id });
 
@@ -387,8 +460,17 @@ function SortableStageRow({
       </button>
       <Input
         value={stage.name}
-        onChange={(e) => onNameChange(e.target.value)}
-        className="h-7 flex-1 border-transparent bg-transparent text-sm text-foreground focus:border-border"
+        onChange={(e) => onName(e.target.value)}
+        onBlur={onNamed}
+        className="h-7 min-w-0 flex-1 border-transparent bg-transparent text-sm text-foreground focus:border-border"
+      />
+      <PhaseSelect
+        size="sm"
+        className="w-32 shrink-0"
+        value={stage.phase}
+        onChange={onPhase}
+        label={t("meansOf", { stage: stage.name })}
+        placeholder={t("unsaid")}
       />
       <Button
         variant="ghost"

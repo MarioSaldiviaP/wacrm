@@ -10,7 +10,6 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getT } from '@/lib/i18n/translate'
-import { isAsideStage } from '@/lib/pipeline-path'
 import type { AgentStageIds } from '../agent/profile'
 import { salesProfileOf } from './qualification'
 import type { BusinessProfile } from './types'
@@ -21,6 +20,9 @@ export const STAGE_LIMITS = { min: 4, max: 6, chars: 40 } as const
 
 const COLORS = ['#64748b', '#f59e0b', '#16a34a', '#0ea5e9', '#8b5cf6', '#14b8a6']
 
+/** What it proposes for whoever left. Lost and parked deals get their own columns when the pipeline is created. */
+const ASIDE = /fr[ií]o|descartad|perdid|reactiv|no calific|\bcold\b|\blost\b|discard|unqualified/i
+
 /** 4 to 6 distinct names, or none: three leave the team without a stage of its own. */
 export function cleanStages(raw: unknown): string[] {
   if (!Array.isArray(raw)) return []
@@ -28,8 +30,7 @@ export function cleanStages(raw: unknown): string[] {
   for (const item of raw) {
     if (typeof item !== 'string') continue
     const name = item.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, STAGE_LIMITS.chars).trim()
-    // Lost and parked deals get their own columns when it is created.
-    if (!name || isAsideStage(name)) continue
+    if (!name || ASIDE.test(name)) continue
     if (out.some((s) => s.toLowerCase() === name.toLowerCase())) continue
     out.push(name)
     if (out.length >= STAGE_LIMITS.max) break
@@ -59,9 +60,10 @@ export async function createPipeline(
   }
   const id = pipeline.id as string
   const rows = [
-    ...stages.map((stage, i) => ({ name: stage, color: COLORS[i] })),
-    { name: t('stageReactivate'), color: '#94a3b8' },
-    { name: t('stageDiscarded'), color: '#ef4444' },
+    // The first two are what they are by definition. What the rest mean, their name says.
+    ...stages.map((stage, i) => ({ name: stage, color: COLORS[i], phase: (['talking', 'qualified'] as const)[i] ?? null })),
+    { name: t('stageReactivate'), color: '#94a3b8', phase: 'paused' },
+    { name: t('stageDiscarded'), color: '#ef4444', phase: 'lost' },
   ].map((row, position) => ({ pipeline_id: id, position, ...row }))
   const { data: created, error: stageErr } = await db
     .from('pipeline_stages')

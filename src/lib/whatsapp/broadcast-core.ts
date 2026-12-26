@@ -18,6 +18,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { fetchTaggedContactIds } from '@/lib/broadcast-audience';
+import { findOptOutTagIds } from '@/lib/contacts/demo-chat';
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import {
@@ -70,7 +72,7 @@ export interface BroadcastPlan {
   accessToken: string;
   templateRow: MessageTemplate | null;
   planned: PlannedRecipient[];
-  /** Phones rejected up front (invalid E.164) — counted as failed. */
+  /** Rejected up front: an invalid E.164, or they asked not to be written to. */
   rejected: number;
 }
 
@@ -150,6 +152,9 @@ export async function createBroadcast(
   // `to` is raw integrator input, so the leading `+` is required — a
   // national-format number would otherwise be delivered to whichever
   // country its leading digits spell (issue #586).
+  // So is whoever asked not to be written to again.
+  const optOutTagIds = await findOptOutTagIds(db, accountId);
+  const optedOut = optOutTagIds.length ? await fetchTaggedContactIds(db, optOutTagIds) : new Set<string>();
   const resolved: { contactId: string; phone: string; params: string[] }[] = [];
   let rejected = 0;
   for (const r of recipients) {
@@ -162,6 +167,10 @@ export async function createBroadcast(
     const { id } = await findOrCreateContact(db, accountId, auditUserId, {
       phone: to,
     });
+    if (optedOut.has(id)) {
+      rejected++;
+      continue;
+    }
     resolved.push({
       contactId: id,
       phone: sanitized,
@@ -186,7 +195,7 @@ export async function createBroadcast(
   if (deduped.length === 0) {
     throw new BroadcastError(
       'bad_request',
-      'No recipients had a valid international phone number (leading + and country code, e.g. +14155550123)',
+      'No recipients left to send to: each needs a valid international phone number (leading + and country code, e.g. +14155550123) and must not have asked to stop receiving messages',
       400
     );
   }

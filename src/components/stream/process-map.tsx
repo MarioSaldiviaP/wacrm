@@ -21,6 +21,8 @@ export interface MapStage {
   mark?: string
   /** One more fact, of everybody or of those who came in one way. */
   note?: string | ((from: Share | undefined) => string)
+  /** What getting here starts. */
+  sets?: string
   open?: boolean
   href?: string
   onSelect?: () => void

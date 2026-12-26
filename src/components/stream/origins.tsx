@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useState, type CSSProperties } from 'react'
-import { Globe, Magnet, Mail, Phone, Radio, Send, Share2, Star, UsersRound, Zap } from 'lucide-react'
+import { Globe, Magnet, Mail, Newspaper, Phone, Radio, Send, Share2, Star, Tent, UserRoundPlus, UsersRound, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { useAuth } from '@/hooks/use-auth'
@@ -15,7 +15,7 @@ import { Facebook, Google, Instagram, Linkedin, Meta, Whatsapp, Youtube, type Ma
 export const WAY_ICON: Record<WayKey, Mark> = {
   inbound: Magnet, outbound: Send, system: Zap,
   instagram: Instagram, facebook: Facebook, linkedin: Linkedin, youtube: Youtube, google: Google,
-  ad: Meta, social: Share2, web: Globe, direct: Whatsapp,
+  ad: Meta, social: Share2, web: Globe, referral: UserRoundPlus, event: Tent, offline: Newspaper, direct: Whatsapp,
   broadcast: Radio, email: Mail, call: Phone, team: UsersRound, automation: Zap,
 }
 

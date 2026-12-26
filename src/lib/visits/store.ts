@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { cleanReason, dayOf } from '@/lib/clients/care'
-import { isAsideStage } from '@/lib/pipeline-path'
+import { isAsideStage, type Phase } from '@/lib/pipeline-path'
 import { FRESH, VISIT_COLUMNS, VISIT_STAGE, type Visit, type VisitOutcome, type VisitSource } from './plan'
 
 // What gets written down about a visit, whoever says it: the team, the
@@ -88,11 +88,11 @@ export async function updateDeal(
   const patch: Record<string, string> = {}
   if (change.lostReason) patch.lost_reason = change.lostReason
   if (change.stage) {
-    const { data: stages } = await db.from('pipeline_stages').select('id, name, position').eq('pipeline_id', deal.pipeline_id)
-    const list = (stages ?? []) as { id: string; name: string; position: number }[]
+    const { data: stages } = await db.from('pipeline_stages').select('id, name, position, phase').eq('pipeline_id', deal.pipeline_id)
+    const list = (stages ?? []) as { id: string; name: string; position: number; phase: Phase | null }[]
     const now = list.find((s) => s.id === deal.stage_id)
     const next = list.find((s) => VISIT_STAGE[change.stage!].test(s.name))
-    if (now && next && next.id !== now.id && (isAsideStage(now.name) || next.position > now.position)) patch.stage_id = next.id
+    if (now && next && next.id !== now.id && (isAsideStage(now) || next.position > now.position)) patch.stage_id = next.id
   }
   if (Object.keys(patch).length === 0) return
   const { error } = await db.from('deals').update(patch).eq('id', deal.id)

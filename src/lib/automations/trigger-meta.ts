@@ -1,4 +1,5 @@
 import type { AutomationTriggerType } from '@/types'
+import { isPhase, type Phase } from '@/lib/pipeline-path'
 
 export interface TriggerMeta {
   /** Tailwind classes for the Badge pill on the list row. */
@@ -35,6 +36,15 @@ export const TRIGGER_META: Record<AutomationTriggerType, TriggerMeta> = {
   interactive_reply: {
     pillClass: 'border-pink-500/30 bg-pink-500/10 text-pink-300',
   },
+  stage_reached: {
+    pillClass: 'border-primary/30 bg-primary/10 text-primary',
+  },
+}
+
+/** The stage that starts it, for the ones a stage starts. */
+export function phaseOf(triggerConfig: unknown): Phase | null {
+  const phase = (triggerConfig as { phase?: unknown } | null)?.phase
+  return isPhase(phase) ? phase : null
 }
 
 export function isKnownTrigger(t: string): t is AutomationTriggerType {

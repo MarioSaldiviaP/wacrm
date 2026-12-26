@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   countAudience,
+  fetchReachable,
   resolveAudienceContacts,
   type AudienceConfig,
 } from './broadcast-audience';
@@ -76,6 +77,7 @@ function cappedPostgrest(tables: Record<string, Row[]>) {
           window = [from, to];
           return builder;
         },
+        limit: () => builder,
         then<R>(resolve: (result: unknown) => R) {
           requests.push({ table, inValues, head });
           if (inChars > MAX_IN_CLAUSE_CHARS) {
@@ -107,6 +109,8 @@ function cappedPostgrest(tables: Record<string, Row[]>) {
       };
       return builder;
     },
+    // What a function returns is read like a table.
+    rpc: (name: string) => db.from(name),
   } as unknown as SupabaseClient;
 
   return { db, requests };
@@ -416,7 +420,7 @@ describe('resolveAudienceContacts', () => {
 
     await expect(
       resolveAudienceContacts(db, { type: 'tags', tagIds: ['t'] }, noCsv),
-    ).rejects.toThrow(/^Failed to fetch (contact tags|demo tag): denied$/);
+    ).rejects.toThrow(/^Failed to fetch (contact tags|off-limits tags): denied$/);
   });
 });
 
@@ -482,14 +486,14 @@ describe('countAudience', () => {
     ).toBe(1500);
   });
 
-  it('counts CSV rows without a query', async () => {
+  it('counts CSV rows, asking only who is never written to', async () => {
     const { db, requests } = cappedPostgrest({});
     const audience: AudienceConfig = {
       type: 'csv',
       csvContacts: [{ phone: '+1' }, { phone: '+2' }],
     };
     expect(await countAudience(db, audience)).toBe(2);
-    expect(requests).toHaveLength(0);
+    expect(requests).toEqual([{ table: 'tags', inValues: 0, head: false }]);
   });
 
   it('returns null for a partially configured audience', async () => {
@@ -505,7 +509,53 @@ describe('countAudience', () => {
   });
 });
 
-describe('demo chats are never an audience', () => {
+describe('an audience by where they are and what brought them', () => {
+  const people = contacts(6).map((c, i): Row => (i === 1 ? { ...c, referral_source: { medium: 'instagram' } } : c));
+  const at = (i: number, phase: string, stage_id: string | null = null) => ({ contact_id: people[i].id, phase, stage_id });
+  const fixture = () =>
+    cappedPostgrest({
+      contacts: people,
+      contact_phases: [
+        at(0, 'quoted', 's-quote'),
+        at(1, 'quoted', 's-quote'),
+        at(2, 'paused', 's-21-days'),
+        at(3, 'paused', 's-7-days'),
+        at(4, 'listed'),
+        at(5, 'quoted', 's-quote'),
+      ],
+      tags: [{ id: 'tag-baja', name: 'No contactar' }],
+      contact_tags: [{ id: uuid('b', 5), contact_id: people[5].id, tag_id: 'tag-baja' }],
+    });
+
+  it.each<[string, Partial<AudienceConfig>, number[]]>([
+    ['one step, without whoever asked not to be written to', { phases: ['quoted'] }, [0, 1]],
+    ['several steps, those never written to among them', { phases: ['listed', 'paused'] }, [2, 3, 4]],
+    ['one stage, and no other of the same step', { stages: [{ id: 's-7-days', name: 'Frío' }] }, [3]],
+    ['only who came through one medium', { phases: ['quoted'], media: ['instagram'] }, [1]],
+    ['nobody, when none of them came that way', { phases: ['paused'], media: ['instagram'] }, []],
+  ])('%s', async (_name, steps, expected) => {
+    const { db } = fixture();
+    const audience: AudienceConfig = { type: 'stage', ...steps };
+    const sent = await resolveAudienceContacts(db, audience, noCsv);
+    expect(sent.map((c) => c.id).sort()).toEqual(expected.map((i) => people[i].id));
+    expect(await countAudience(db, audience)).toBe(expected.length);
+  });
+
+  it('counts at each step only whoever it could go to', async () => {
+    const who = async (audience: Parameters<typeof fetchReachable>[1]) =>
+      (await fetchReachable(fixture().db, audience)).map((p) => people.findIndex((c) => c.id === p.contact_id));
+    expect(await who({})).toEqual([0, 1, 2, 3, 4]);
+    expect(await who({ countryCode: '56' })).toEqual([]);
+  });
+
+  it('is nobody until a step is chosen, not everybody', async () => {
+    const { db } = fixture();
+    expect(await resolveAudienceContacts(db, { type: 'stage', phases: [], media: ['instagram'] }, noCsv)).toEqual([]);
+    expect(await countAudience(db, { type: 'stage' })).toBeNull();
+  });
+});
+
+describe('demo chats and whoever opted out are never an audience', () => {
   const people = contacts(6);
   const fixture = () =>
     cappedPostgrest({
@@ -516,7 +566,7 @@ describe('demo chats are never an audience', () => {
         { id: 'tag-baja', name: 'No contactar' },
       ],
       contact_tags: [
-        // 0 and 1 are demo chats; 1 also carries the campaign tag.
+        // 0 and 1 are demo chats, 1 also carries the campaign tag; 3 opted out.
         { id: uuid('d', 0), contact_id: people[0].id, tag_id: 'tag-demo' },
         { id: uuid('d', 1), contact_id: people[1].id, tag_id: 'tag-demo' },
         { id: uuid('k', 1), contact_id: people[1].id, tag_id: 'tag-campaign' },
@@ -530,31 +580,39 @@ describe('demo chats are never an audience', () => {
   it('leaves them out of "everyone"', async () => {
     const { db } = fixture();
     const sent = await resolveAudienceContacts(db, { type: 'all' }, noCsv);
-    expect(idsOf(sent)).toEqual(people.slice(2).map((c) => c.id));
-    expect(await countAudience(db, { type: 'all' })).toBe(4);
+    expect(idsOf(sent)).toEqual([2, 4, 5].map((i) => people[i].id));
+    expect(await countAudience(db, { type: 'all' })).toBe(3);
   });
 
-  it('leaves them out of a tag audience, on top of the excludes chosen', async () => {
+  it('leaves them out of a tag audience, without anybody having to exclude them', async () => {
     const { db } = fixture();
-    const audience = { type: 'tags' as const, tagIds: ['tag-campaign'], excludeTagIds: ['tag-baja'] };
+    const audience = { type: 'tags' as const, tagIds: ['tag-campaign'] };
     expect(idsOf(await resolveAudienceContacts(db, audience, noCsv))).toEqual([people[2].id]);
     expect(await countAudience(db, audience)).toBe(1);
   });
 
-  it('leaves them out even when the audience IS the demo tag', async () => {
+  it('leaves them out even when the audience IS their tag', async () => {
     const { db } = fixture();
-    const audience = { type: 'tags' as const, tagIds: ['tag-demo'] };
+    const audience = { type: 'tags' as const, tagIds: ['tag-demo', 'tag-baja'] };
     expect(await resolveAudienceContacts(db, audience, noCsv)).toEqual([]);
     expect(await countAudience(db, audience)).toBe(0);
   });
 
-  it('leaves them out of a CSV upload', async () => {
+  it('leaves them out of a CSV upload, however their number is written', async () => {
     const { db } = fixture();
-    const sent = await resolveAudienceContacts(
-      db,
-      { type: 'csv', csvContacts: [{ phone: '+15550000000' }, { phone: '+15550000004' }] },
-      async () => [people[0], people[4]] as unknown as Contact[],
-    );
+    const audience: AudienceConfig = { type: 'csv', csvContacts: [{ phone: '1 (555) 000-0000' }, { phone: '+15550000004' }] };
+    const sent = await resolveAudienceContacts(db, audience, async () => [people[0], people[4]] as unknown as Contact[]);
     expect(idsOf(sent)).toEqual([people[4].id]);
+    expect(await countAudience(db, audience)).toBe(1);
+  });
+
+  it('leaves them out of an account with more tags than an answer brings', async () => {
+    const many = Array.from({ length: 1200 }, (_, i) => ({ id: uuid('a', i), name: `Tag ${i}` }));
+    const { db } = cappedPostgrest({
+      contacts: people,
+      tags: [...many, { id: 'tag-baja', name: 'No contactar' }],
+      contact_tags: [{ id: uuid('b', 3), contact_id: people[3].id, tag_id: 'tag-baja' }],
+    });
+    expect(await countAudience(db, { type: 'all' })).toBe(5);
   });
 });

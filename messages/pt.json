@@ -975,14 +975,16 @@
       "live": "Ao vivo",
       "report": "Relatório",
       "period": "Negócios criados em",
-      "always": "Tudo"
+      "always": "Tudo",
+      "unsaid": "{count, plural, one {Falta dizer o que significa «{stage}»} other {Falta dizer o que significam # etapas}}"
     },
     "board": {
       "addDeal": "Adicionar",
       "aside": "Fora do caminho",
       "stopped": "{count, plural, =1 {1 parado} other {# parados}}",
       "more": "e mais {count}",
-      "less": "Ver menos"
+      "less": "Ver menos",
+      "sets": "Ao chegar: {what}"
     },
     "card": {
       "noContact": "Sem contato",
@@ -1059,7 +1061,12 @@
       "toastMoveOrDeleteDeals": "Mova ou exclua os negócios desta etapa primeiro",
       "toastFailedDeleteStage": "Falha ao excluir a etapa",
       "toastFailedDeletePipeline": "Falha ao excluir o pipeline",
-      "toastDeleted": "Pipeline excluído"
+      "toastDeleted": "Pipeline excluído",
+      "means": "O que significa",
+      "meansOf": "O que significa {stage}",
+      "unsaid": "Escolher",
+      "missing": "Do caminho completo, este pipeline não usa:",
+      "addPhase": "Adicionar a etapa “{phase}”"
     },
     "analytics": {
       "pipelineValue": "Em jogo",
@@ -1077,7 +1084,8 @@
       "funnel": "Funil",
       "funnelHint": "Quantos negócios chegaram a cada etapa. Os perdidos não contam.",
       "best": "{way} traz {start}% das pessoas e {end}% das que chegam a «{stage}».",
-      "funnelEmpty": "Nenhum negócio novo neste período."
+      "funnelEmpty": "Nenhum negócio novo neste período.",
+      "days": "{days, plural, =0 {menos de 1 dia} one {# dia} other {uns # dias}}"
     },
     "people": {
       "summary": "{reached, plural, =1 {1 pessoa chegou} other {# pessoas chegaram}} até aqui · {still, plural, =0 {nenhuma continua} =1 {1 continua} other {# continuam}} nesta etapa",
@@ -1085,7 +1093,32 @@
       "close": "Fechar",
       "failed": "Não foi possível carregar.",
       "retry": "Tentar de novo",
-      "nobody": "Ninguém chegou a esta etapa."
+      "nobody": "Ninguém chegou a esta etapa.",
+      "sets": "Ao chegar aqui",
+      "setUp": "Escolher o que acontece ao chegar",
+      "write": "Escrever para eles"
+    },
+    "phases": {
+      "listed": "Na lista",
+      "talking": "Conversa",
+      "qualified": "Qualifica",
+      "booked": "Agenda",
+      "quoted": "Orçamento",
+      "bought": "Compra",
+      "returning": "Volta",
+      "paused": "Em pausa",
+      "lost": "Fora",
+      "what": {
+        "listed": "Está carregado e ninguém falou com ele",
+        "talking": "Escreveu ou respondeu",
+        "qualified": "Sabe-se do que precisa",
+        "booked": "Tem dia e hora",
+        "quoted": "Já tem o preço",
+        "bought": "Comprou",
+        "returning": "Comprou de novo",
+        "paused": "Agora não: retoma-se depois",
+        "lost": "Não segue"
+      }
     }
   },
   "Broadcasts": {
@@ -1118,7 +1151,8 @@
       "delivered": "Entregue",
       "read": "Lida",
       "replied": "Respondida",
-      "unknown": "Desconhecido"
+      "unknown": "Desconhecido",
+      "leftOut": "Não enviado"
     },
     "detail": {
       "backToBroadcasts": "Voltar aos disparos",
@@ -1146,7 +1180,7 @@
         "sent": "Enviada",
         "delivered": "Entregue",
         "read": "Lida",
-        "error": "Erro"
+        "error": "Motivo"
       },
       "stats": {
         "totalRecipients": "Destinatários",
@@ -1192,7 +1226,9 @@
       "broadcastFailed": "Falha no disparo",
       "toastSendTakenOver": "Outro envio assumiu esta transmissão, então esta aba parou de enviar. Abra a transmissão para acompanhar o progresso.",
       "toastSendInterrupted": "O envio parou porque a conexão com o servidor caiu. Abra a transmissão e use Retomar envio para enviar aos destinatários restantes. O botão aparece em até 5 minutos.",
-      "toastScheduled": "Transmissão agendada para {when}."
+      "toastScheduled": "Transmissão agendada para {when}.",
+      "forStage": "Para quem está em “{name}”.",
+      "toastNoStage": "Não foi possível ler essa etapa. Escolha para quem escrever."
     },
     "wizard": {
       "next": "Avançar",
@@ -1212,7 +1248,8 @@
           "all": "Todos os contatos",
           "tags": "Filtrar por tags",
           "customField": "Campo personalizado",
-          "csv": "Enviar CSV"
+          "csv": "Enviar CSV",
+          "stage": "Por etapa e origem"
         },
         "allDesc": "Enviar para todos os {count} contatos do seu banco de dados.",
         "allDescLoading": "Enviar para todos os contatos do seu banco de dados.",
@@ -1245,7 +1282,14 @@
         "audienceSummary": "Resumo do público",
         "calculating": "Calculando…",
         "estimatedRecipients": "destinatários estimados",
-        "selectTypeForEstimate": "Selecione um tipo de público para ver a estimativa."
+        "selectTypeForEstimate": "Selecione um tipo de público para ver a estimativa.",
+        "stageDesc": "Escreva para quem está no mesmo ponto da venda e escolha de onde chegaram.",
+        "whereAre": "Em que etapa estão?",
+        "whereFrom": "De onde chegaram? (opcional)",
+        "onlyStage": "Só “{name}”",
+        "errorLoadStages": "Falha ao carregar as etapas",
+        "alwaysOut": "Quem pediu para não ser contatado e os chats de teste ficam sempre de fora.",
+        "otherStages": "Escolher outras etapas"
       },
       "personalize": {
         "title": "Personalizar variáveis",
@@ -1422,7 +1466,9 @@
         "wait": "Aguardar",
         "condition": "Condição (Se/Senão)",
         "send_webhook": "Enviar webhook",
-        "close_conversation": "Fechar conversa"
+        "close_conversation": "Fechar conversa",
+        "notify_team": "Avisar a equipe",
+        "create_task": "Deixar uma tarefa"
       },
       "triggers": {
         "new_message_received": {
@@ -1456,6 +1502,11 @@
         "time_based": {
           "label": "Por horário",
           "hint": "Em um agendamento recorrente"
+        },
+        "stage_reached": {
+          "label": "Chega a uma etapa",
+          "to": "Chega a “{phase}”",
+          "hint": "Quando alguém avança até ali, em qualquer pipeline. Se sair da etapa, para sozinha."
         }
       },
       "trigger": "Gatilho",
@@ -1514,7 +1565,13 @@
         "languageLabel": "Idioma",
         "select": "Selecione um modelo…",
         "unknown": "{name} ({lang}) — não está na lista de aprovados",
-        "unknownLang": "desconhecido"
+        "unknownLang": "desconhecido",
+        "variable": "Dado {n}",
+        "create": "Criar modelo",
+        "createHint": "Isto é o que a pessoa recebe. O WhatsApp analisa uma única vez antes de poder usar.",
+        "sent": "Modelo enviado ao WhatsApp para análise",
+        "failed": "Não foi possível criar o modelo",
+        "askAdmin": "Um administrador precisa criar. O WhatsApp analisa uma única vez antes de poder usar."
       },
       "branches": {
         "yes": "Sim",
@@ -1578,7 +1635,14 @@
           "previous": "O passo anterior",
           "start": "O início da sequência"
         },
-        "waitFromHint": "O tempo conta a partir do momento que iniciou a sequência, assim uma espera anterior que se alongou não atrasa este passo."
+        "waitFromHint": "O tempo conta a partir do momento que iniciou a sequência, assim uma espera anterior que se alongou não atrasa este passo.",
+        "phaseLabel": "Etapa",
+        "pickPhase": "Escolha uma etapa",
+        "alertText": "O que diz o aviso",
+        "alertHint": "Vai para quem cuida do negócio; se ninguém cuida, para quem o agente encaminha ou para os administradores. Fica nos avisos do sistema.",
+        "taskTitle": "O que precisa ser feito",
+        "taskDays": "Em quantos dias",
+        "taskHint": "Fica na ficha da pessoa e em Atendimento. 0 é hoje."
       },
       "preview": {
         "noText": "sem texto ainda",
@@ -2836,7 +2900,18 @@
         "email": "Assinatura e cada e-mail",
         "call": "Recebem uma ligação",
         "team": "A equipe escreve para eles",
-        "automation": "Uma automação escreve para eles"
+        "automation": "Uma automação escreve para eles",
+        "referral": "Link que seus clientes encaminham para outra pessoa",
+        "event": "Link para o QR do estande",
+        "offline": "Link para o QR do anúncio, da placa ou do folheto"
+      },
+      "meta": {
+        "title": "Contar à Meta quais anúncios vendem",
+        "help": "Quem se qualificou, quem comprou e por quanto, para que ela busque mais assim. Sem nomes, telefones nem conversas.",
+        "connect": "Conecte o WhatsApp para ativar.",
+        "stuck": "A Meta não está recebendo os avisos. O acesso precisa da permissão whatsapp_business_manage_events.",
+        "told": "{count, plural, one {# aviso em 30 dias} other {# avisos em 30 dias}}",
+        "failed": "Não foi possível mudar. Tente de novo."
       }
     }
   },
@@ -3075,6 +3150,7 @@
     "stageNew": "Novo",
     "stageWarm": "Morno",
     "stageDemo": "Demo",
+    "stageQuoted": "Proposta",
     "stageCustomer": "Cliente",
     "stageDiscarded": "Descartado",
     "stageReactivate": "Para reativar",
@@ -3097,10 +3173,12 @@
     "unansweredTitle": "Pergunta sem resposta: alguém precisa responder",
     "windowClosedNote": "⚠️ Janela de 24 h fechada: usar modelo. O agente não respondeu.",
     "windowClosedTitle": "Janela de 24 h fechada: usar modelo",
-    "stageHot": "Quente",
+    "stageBooked": "Agendado",
     "confirmNextStep": "Confirmar {step}: {when}",
     "nextStepTitle": "Pedido de {step}",
-    "demoChatMark": "demo de teste"
+    "demoChatMark": "demo de teste",
+    "callNote": "Ligação",
+    "optOutReason": "Pediu para não ser contatado"
   },
   "Metadata": {
     "description": "Modelo de CRM para WhatsApp que você pode hospedar por conta própria."
@@ -3154,6 +3232,24 @@
       "name": "Lembrete de acompanhamento",
       "description": "Escreve de novo se o contato não respondeu em 3 horas. Para sozinha se ele responder ou se uma pessoa assumir o chat.",
       "text": "Passando para saber — ficou com mais alguma dúvida? Estamos à disposição!"
+    },
+    "quote_follow_up": {
+      "name": "Retomar o orçamento",
+      "description": "Escreve após 2 dias e, após 5, deixa anotado ligar. Para se responder ou comprar.",
+      "text": "Olá {name}, conseguiu ver o orçamento que enviamos? Se algo não encaixar, ajustamos por aqui.",
+      "sample": "Felipe",
+      "task": "Ligar sobre o orçamento"
+    },
+    "qualified_now": {
+      "name": "Qualificou: falar hoje",
+      "description": "Avisa quem cuida do negócio e deixa anotado propor dia e hora.",
+      "alert": "Qualificou: vale falar hoje",
+      "task": "Propor dia e hora"
+    },
+    "bought_care": {
+      "name": "Cuidar da compra",
+      "description": "Deixa anotado perguntar, após 3 dias, se deu tudo certo.",
+      "task": "Perguntar se deu tudo certo"
     }
   },
   "StarterFlows": {
@@ -3258,7 +3354,7 @@
     },
     "engine": {
       "needsContact": "{step} precisa de um contato",
-      "emptyText": "send_message está com o texto vazio",
+      "emptyText": "{step} está com o texto vazio",
       "needsTemplateName": "send_template precisa de template_name",
       "needsContactAndTag": "{step} precisa de contato + tag_id",
       "needsPipelineStage": "create_deal precisa de pipeline + etapa",
@@ -3283,9 +3379,16 @@
         "stage": "sequência interrompida: o negócio está em uma etapa excluída",
         "no_open_question": "sequência interrompida: nenhuma pergunta nossa ficou sem resposta",
         "window_closed": "sequência interrompida: a janela de 24 h já fechou",
-        "demo_chat": "sequência interrompida: é uma conversa de demo de teste"
+        "demo_chat": "sequência interrompida: é uma conversa de demo de teste",
+        "moved_on": "sequência interrompida: o negócio já não está nessa etapa",
+        "opted_out": "sequência interrompida: pediu para não ser contatado"
       },
       "demoAccount": "send_webhook: uma conta demo não envia nada"
+    },
+    "broadcastLeft": {
+      "noPhone": "O contato não tem um telefone válido",
+      "excluded": "Não enviado: o contato agora tem uma tag excluída",
+      "movedOn": "Não enviado: o contato já não está na etapa escolhida"
     }
   },
   "Validation": {
@@ -3378,7 +3481,9 @@
       "rulesInvalid": "as regras da sequência não são válidas",
       "rulesHoursInvalid": "o horário de envio precisa de um início e um fim, como 09:00 a 20:30",
       "rulesTimezoneInvalid": "o horário de envio precisa de um fuso horário válido",
-      "rulesListInvalid": "uma regra pode listar até {max} etiquetas ou etapas"
+      "rulesListInvalid": "uma regra pode listar até {max} etiquetas ou etapas",
+      "templateVariablesRequired": "o modelo tem um dado sem preencher",
+      "templateNotApproved": "O WhatsApp ainda não aprovou o modelo «{name}»"
     },
     "templates": {
       "nameRequired": "O nome do modelo é obrigatório.",
@@ -3749,6 +3854,10 @@
       "callsNeedVoice": "Primeiro deixe prontas as ligações em Configurações, Voz: chave, agente, número e aviso de término.",
       "callsFailed": "Não foi possível preparar a voz das visitas. Tente de novo.",
       "agentName": "Resultado das visitas"
+    },
+    "conversions": {
+      "notConnected": "Conecte o WhatsApp primeiro.",
+      "refused": "A Meta não permitiu. O acesso precisa da permissão whatsapp_business_manage_events. ({reason})"
     }
   },
   "Brand": {
@@ -4025,7 +4134,8 @@
         "stopped": "Parado",
         "lost": "Não comprou"
       },
-      "unsaid": "Não disse por quê."
+      "unsaid": "Não disse por quê.",
+      "moved": "{who, select, me {Você moveu} team {Sua equipe moveu} other {Moveu-se sozinho}}"
     }
   },
   "Care": {
@@ -4384,11 +4494,14 @@
     "automation": "Automático",
     "star": "Destacar {medium}",
     "unstar": "Deixar de destacar {medium}",
-    "hello": "{medium, select, web {Olá, vi vocês no seu site} email {Olá, recebi seu e-mail} other {Olá, vi vocês no {name}}}",
+    "hello": "{medium, select, web {Olá, vi vocês no seu site} email {Olá, recebi seu e-mail} referral {Olá, me recomendaram vocês} event {Olá, conheci vocês na feira} offline {Olá, vi o anúncio impresso de vocês} other {Olá, vi vocês no {name}}}",
     "cameFrom": "Chegou por",
     "auto": "Pelo que está registrado",
     "open": "Ver o anúncio",
-    "notSaved": "Não foi possível salvar o canal."
+    "notSaved": "Não foi possível salvar o canal.",
+    "referral": "Indicação",
+    "event": "Feira",
+    "offline": "Publicidade tradicional"
   },
   "Visits": {
     "one": "Visita",

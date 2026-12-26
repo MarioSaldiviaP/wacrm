@@ -10,6 +10,7 @@ import {
 } from "@/components/automations/automation-builder"
 import { AUTOMATION_TEMPLATES, type TemplateSlug } from "@/lib/automations/templates"
 import { browserTimeZone, withConditionTimezone } from "@/lib/automations/time-of-day"
+import { phaseOf } from "@/lib/automations/trigger-meta"
 import type { AutomationStepType, AutomationTriggerType } from "@/types"
 
 // `useSearchParams` requires a Suspense boundary or the production build
@@ -25,7 +26,11 @@ export default function NewAutomationPage() {
 
 function NewAutomationPageInner() {
   const params = useSearchParams()
-  const template = params.get("template") as TemplateSlug | null
+  // Asked for by stage, it starts from the one made for it or, without one, from the stage alone.
+  const phase = phaseOf({ phase: params.get("phase") })
+  const template = (params.get("template") ??
+    (phase && Object.values(AUTOMATION_TEMPLATES).find((one) => phaseOf(one.trigger_config) === phase)?.slug) ??
+    null) as TemplateSlug | null
 
   const initial: BuilderInitial = useMemo(() => {
     if (template && AUTOMATION_TEMPLATES[template]) {
@@ -42,11 +47,12 @@ function NewAutomationPageInner() {
           parent_index: seed.parent_index ?? null,
         })),
       )
+      const config = t.trigger_config as Record<string, unknown> & { rules?: Record<string, unknown> }
       return {
         name: t.name,
         description: t.description,
         trigger_type: t.trigger_type,
-        trigger_config: t.trigger_config as Record<string, unknown>,
+        trigger_config: config.rules?.hours ? { ...config, rules: { ...config.rules, timezone: browserTimeZone() } } : config,
         is_active: false,
         steps,
       }
@@ -54,12 +60,12 @@ function NewAutomationPageInner() {
     return {
       name: "",
       description: "",
-      trigger_type: "new_message_received" as AutomationTriggerType,
-      trigger_config: {},
+      trigger_type: (phase ? "stage_reached" : "new_message_received") as AutomationTriggerType,
+      trigger_config: phase ? { phase } : {},
       is_active: false,
       steps: [],
     }
-  }, [template])
+  }, [template, phase])
 
   return <AutomationBuilder initial={initial} />
 }

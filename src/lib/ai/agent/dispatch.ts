@@ -21,6 +21,7 @@ import {
 import {
   clearUnansweredFlag,
   createAgentExecutor,
+  fileNewcomer,
   flagUnanswered,
   type AgentExecContext,
 } from './execute'
@@ -41,6 +42,7 @@ import {
   agentToolsFor,
   buildAgentState,
   isAgentToolName,
+  isVisitStep,
   type AgentAction,
   type AgentToolInput,
 } from './tools'
@@ -154,7 +156,12 @@ interface LatestMessage {
   created_at: string
 }
 
-/** The newest message on the thread, whoever sent it. */
+/**
+ * The newest message on the thread that isn't the agent's own reply. One of
+ * those standing after an inbound answers an earlier one and only crossed
+ * with this: each inbound has a single dispatch, and a reply is dated when it
+ * is stored, while Meta's time for the customer comes from before.
+ */
 async function latestMessage(
   db: SupabaseClient,
   conversationId: string,
@@ -163,6 +170,7 @@ async function latestMessage(
     .from('messages')
     .select('sender_type, message_id, content_type, content_text, created_at')
     .eq('conversation_id', conversationId)
+    .eq('ai_generated', false)
     .order('created_at', { ascending: false })
     .limit(1)
   if (error || !data || data.length === 0) return null
@@ -273,6 +281,9 @@ export async function dispatchInboundToSalesAgent(
     profile: config.agentProfile ?? null,
   }
 
+  // Before anything that could stop the answer: they wrote either way.
+  await fileNewcomer(ctx).catch((err) => console.error('[ai agent] could not file who wrote:', err))
+
   // Meta refuses free text once the 24 hours are over ("Re-engagement
   // message"): the reply would be lost and nobody would know. Leave the
   // chat flagged for a person to open it with a template instead.
@@ -304,6 +315,7 @@ export async function dispatchInboundToSalesAgent(
   const messages = await buildAgentMessages(db, conversationId, {
     loadImage: createAgentImageLoader(db, accountId),
     transcribe: createAudioTranscriber(db, accountId),
+    answering: inboundMessageId,
   })
   if (messages.length === 0) return
   if (messages[messages.length - 1].role !== 'user') return
@@ -342,7 +354,7 @@ export async function dispatchInboundToSalesAgent(
   // What the ERP answered this turn: the source of any price in the reply.
   const orderFacts: string[] = []
 
-  const execute = createAgentExecutor(ctx)
+  const execute = createAgentExecutor({ ...ctx, teamConfirms: !!visits && isVisitStep(profile) })
   let toolsRun = 0
   const turn = (transcript: typeof messages) =>
     runAgentTurn({

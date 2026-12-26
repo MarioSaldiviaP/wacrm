@@ -26,6 +26,7 @@ import { Check, X, Trash2, MessageSquare, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { cleanReason } from "@/lib/clients/care";
+import { taking } from "@/lib/pipeline-path";
 import { cn } from "@/lib/utils";
 
 const field =
@@ -199,7 +200,7 @@ export function DealForm({
       currency,
       contact_id: contactId,
       pipeline_id: pipelineId,
-      stage_id: stageId,
+      ...taking(stages, deal ?? {}, stageId),
       assigned_to: assignedTo || null,
       notes: notes.trim() || null,
       expected_close_date: expectedCloseDate || null,

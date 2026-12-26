@@ -22,8 +22,8 @@ describe.each(INDUSTRIES.map((i) => [i.id, i.erp] as const))('%s', (id, erp) => 
 
   it('tells a whole story', () => {
     const stage = new Map(rows.pipeline_stages.map((s) => [s.id, s.name as string]))
-    expect(new Set(rows.deals.map((d) => stage.get(d.stage_id))), 'a deal in every stage').toEqual(new Set(world.stages))
-    expect(world.stages.filter(isAsideStage)).toHaveLength(1)
+    expect(new Set(rows.deals.map((d) => stage.get(d.stage_id))), 'a deal in every stage').toEqual(new Set(world.stages.map(([name]) => name)))
+    expect(rows.pipeline_stages.filter(isAsideStage)).toHaveLength(1)
     expect(new Set(rows.deals.map((d) => d.status))).toEqual(new Set(['open', 'won', 'lost']))
     expect(rows.deals.filter((d) => d.status === 'lost').every((d) => d.lost_reason)).toBe(true)
     expect(rows.deals.some((d) => d.status === 'open' && d.lost_reason), 'the assistant noted a reason').toBe(true)

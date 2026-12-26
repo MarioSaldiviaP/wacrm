@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AUTOMATION_TEMPLATES } from './templates'
+import { extractTemplateVariables, validateTemplatePayload } from '@/lib/whatsapp/template-validators'
+import { AUTOMATION_TEMPLATES, QUOTE_TEMPLATE } from './templates'
 import { readSequenceRules } from './sequence-rules'
 import { validateStepsForActivation, validateTriggerForActivation } from './validate'
 
@@ -8,6 +9,20 @@ describe('starter automations', () => {
     for (const tpl of Object.values(AUTOMATION_TEMPLATES)) {
       expect(validateTriggerForActivation(tpl.trigger_type, tpl.trigger_config), tpl.slug).toEqual([])
     }
+  })
+
+  it('the ones a stage starts can be switched on as they come', () => {
+    const ofStage = Object.values(AUTOMATION_TEMPLATES).filter((tpl) => tpl.trigger_type === 'stage_reached')
+    expect(ofStage.map((tpl) => tpl.slug)).toEqual(['quote_follow_up', 'qualified_now', 'bought_care'])
+    for (const { slug, steps } of ofStage) {
+      expect(validateStepsForActivation(steps.map((s) => ({ step_type: s.step_type, step_config: s.step_config as Record<string, unknown> }))), slug).toEqual([])
+    }
+  })
+
+  it('the quote is chased with a template WhatsApp accepts, and the step fills its only blank', () => {
+    expect(validateTemplatePayload(QUOTE_TEMPLATE).bodyVarCount).toBe(1)
+    const step = AUTOMATION_TEMPLATES.quote_follow_up.steps[1].step_config as { variables: Record<string, string> }
+    expect(Object.keys(step.variables)).toEqual(extractTemplateVariables(QUOTE_TEMPLATE.body_text))
   })
 
   describe('follow-up reminder', () => {

@@ -19,6 +19,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { BroadcastError, type BroadcastPlan } from '@/lib/whatsapp/broadcast-core';
+import { fetchPlaces, isAt, type AudienceConfig } from '@/lib/broadcast-audience';
+import { findOffLimitsTagIds } from '@/lib/contacts/demo-chat';
+import { getT } from '@/lib/i18n/translate';
 import { DELIVERY_LOCK_STALE_MS } from '@/lib/whatsapp/broadcast-delivery-lease';
 import { chunk } from '@/lib/supabase/paged-query';
 import { decrypt } from '@/lib/whatsapp/encryption';
@@ -45,6 +48,12 @@ export const RESUME_SCOPES: readonly ResumeScope[] = [
 export const RESUME_MAX_PER_REQUEST = 1000;
 
 export const RESUME_MAX_SCAN_PAGES = 25;
+
+const t = getT('LibErrors.broadcastLeft');
+/** Recorded on a recipient that is not sent to after all. */
+export const NO_PHONE_REASON = t('noPhone');
+export const EXCLUDED_AT_SEND_REASON = t('excluded');
+export const MOVED_ON_REASON = t('movedOn');
 
 function scopeStatuses(scope: ResumeScope): string[] {
   if (scope === 'pending') return ['pending'];
@@ -111,18 +120,50 @@ export interface ResumePlan {
    * they stop blocking the broadcast's terminal status.
    */
   unsendable: number;
+  /** In-scope rows that must not be sent any more, stamped the same way. */
+  excluded: number;
+}
+
+interface RecipientContact {
+  phone?: string | null;
+  contact_tags?: { tag_id: string }[];
 }
 
 interface RecipientRow {
   id: string;
+  contact_id: string;
   template_params: unknown;
-  contact: { phone?: string | null } | { phone?: string | null }[] | null;
+  contact: RecipientContact | RecipientContact[] | null;
 }
 
 /** Supabase renders an embedded to-one join as an object or a 1-array. */
-function contactPhone(row: RecipientRow): string | null {
-  const c = Array.isArray(row.contact) ? row.contact[0] : row.contact;
-  return c?.phone ?? null;
+const contactOf = (row: RecipientRow) => (Array.isArray(row.contact) ? row.contact[0] : row.contact);
+const contactPhone = (row: RecipientRow): string | null => contactOf(row)?.phone ?? null;
+
+/**
+ * Why a recipient is not written to after all. Things change between
+ * saving a campaign and sending it, or trying it again: they asked not to
+ * be written to, got an excluded tag, or bought what it was about.
+ */
+async function whyNot(
+  db: SupabaseClient,
+  accountId: string,
+  audienceFilter: unknown
+): Promise<(row: RecipientRow) => string | null> {
+  const filter = (audienceFilter ?? {}) as AudienceConfig;
+  const tagIds = new Set([
+    ...(Array.isArray(filter.excludeTagIds) ? filter.excludeTagIds : []),
+    ...(await findOffLimitsTagIds(db, accountId)),
+  ]);
+  const there =
+    filter.type === 'stage'
+      ? new Set((await fetchPlaces(db, accountId)).filter((p) => isAt(p, filter)).map((p) => p.contact_id))
+      : null;
+  return (row) => {
+    if (contactOf(row)?.contact_tags?.some((tag) => tagIds.has(tag.tag_id))) return EXCLUDED_AT_SEND_REASON;
+    if (there && !there.has(row.contact_id)) return MOVED_ON_REASON;
+    return isValidE164(sanitizePhoneForMeta(contactPhone(row) ?? '')) ? null : NO_PHONE_REASON;
+  };
 }
 
 /**
@@ -144,7 +185,7 @@ export async function planBroadcastResume(
 ): Promise<ResumePlan> {
   const { data: broadcast, error: bcError } = await db
     .from('broadcasts')
-    .select('id, template_name, template_language')
+    .select('id, template_name, template_language, audience_filter')
     .eq('id', broadcastId)
     .eq('account_id', accountId)
     .maybeSingle();
@@ -154,8 +195,9 @@ export async function planBroadcastResume(
   }
 
   const statuses = scopeStatuses(scope);
+  const why = await whyNot(db, accountId, broadcast.audience_filter);
   const sendable: RecipientRow[] = [];
-  const unsendable: string[] = [];
+  const left = new Map<string, string[]>();
   let inScopeCount: number | null = null;
   let scanned = 0;
 
@@ -171,7 +213,7 @@ export async function planBroadcastResume(
       error: recError,
     } = await db
       .from('broadcast_recipients')
-      .select('id, template_params, contact:contacts(phone)', { count: 'exact' })
+      .select('id, contact_id, template_params, contact:contacts(phone, contact_tags(tag_id))', { count: 'exact' })
       .eq('broadcast_id', broadcastId)
       .in('status', statuses)
       // Oldest first, so repeated capped passes chew through the backlog
@@ -193,22 +235,25 @@ export async function planBroadcastResume(
     // it failed now: leaving it 'pending' would keep the broadcast in
     // 'sending' forever, which is the very symptom being fixed.
     for (const row of rows) {
-      const sanitized = sanitizePhoneForMeta(contactPhone(row) ?? '');
-      if (isValidE164(sanitized)) sendable.push(row);
-      else unsendable.push(row.id);
+      const reason = why(row);
+      if (!reason) {
+        sendable.push(row);
+        continue;
+      }
+      if (!left.has(reason)) left.set(reason, []);
+      left.get(reason)!.push(row.id);
     }
 
     if (rows.length < RESUME_MAX_PER_REQUEST) break;
   }
 
-  for (const ids of chunk(unsendable)) {
-    await db
-      .from('broadcast_recipients')
-      .update({
-        status: 'failed',
-        error_message: 'No valid phone number on contact',
-      })
-      .in('id', ids);
+  for (const [error_message, all] of left) {
+    for (const ids of chunk(all)) {
+      await db
+        .from('broadcast_recipients')
+        .update({ status: 'failed', error_message })
+        .in('id', ids);
+    }
   }
 
   const slice = sendable.slice(0, RESUME_MAX_PER_REQUEST);
@@ -270,7 +315,9 @@ export async function planBroadcastResume(
     rejected: 0,
   };
 
-  return { plan, remaining, unsendable: unsendable.length };
+  const unsendable = left.get(NO_PHONE_REASON)?.length ?? 0;
+  const excluded = [...left.values()].reduce((sum, ids) => sum + ids.length, 0) - unsendable;
+  return { plan, remaining, unsendable, excluded };
 }
 
 /**

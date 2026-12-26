@@ -11,6 +11,7 @@
 
 import { isBusinessScopedUserId } from './wa-identity'
 import { metaApiBase } from './meta-version'
+import type { News } from '@/lib/pipeline-path'
 import { getT } from '@/lib/i18n/translate'
 import { resolveMetaMediaLink } from '@/lib/storage/media-access'
 import { isMediaHeaderKind } from './media-header-types'
@@ -332,6 +333,55 @@ export async function subscribeWabaToApp(
   if (!response.ok) {
     await throwMetaError(response, `Meta API error: ${response.status}`)
   }
+}
+
+/**
+ * Where Meta keeps what became of the people its ads sent to this
+ * WhatsApp account. The first call makes it, the next ones give the
+ * same one. Needs `whatsapp_business_manage_events`.
+ */
+export async function openDataset(args: { wabaId: string; accessToken: string }): Promise<string> {
+  const response = await fetch(`${META_API_BASE}/${args.wabaId}/dataset`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${args.accessToken}` },
+  })
+  if (!response.ok) await throwMetaError(response, `Meta API error: ${response.status}`)
+  const { id } = (await response.json()) as { id?: string }
+  if (!id) throw new Error('Meta gave no dataset id')
+  return id
+}
+
+export interface ConversionEvent {
+  name: News
+  at: string
+  /** `ctwa_clid`: which click it came from. Meta's own, and all it gets of who it was. */
+  click: string
+  amount?: { value: number; currency: string }
+}
+
+/** One request, taken whole or not at all. Meta doesn't drop repeated events. */
+export async function sendConversions(args: {
+  datasetId: string
+  wabaId: string
+  accessToken: string
+  events: ConversionEvent[]
+}): Promise<void> {
+  const response = await fetch(`${META_API_BASE}/${args.datasetId}/events`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${args.accessToken}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      data: args.events.map(({ name, at, click, amount }) => ({
+        event_name: name,
+        event_time: Math.floor(Date.parse(at) / 1000),
+        action_source: 'business_messaging',
+        messaging_channel: 'whatsapp',
+        user_data: { whatsapp_business_account_id: args.wabaId, ctwa_clid: click },
+        custom_data: amount,
+      })),
+    }),
+  })
+  if (!response.ok) await throwMetaError(response, `Meta API error: ${response.status}`)
 }
 
 export interface ListWabaPhoneNumbersArgs {

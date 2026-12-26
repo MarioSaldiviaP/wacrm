@@ -77,6 +77,7 @@ export default function BroadcastDetailPage() {
   const router = useRouter();
   const t = useTranslations('Broadcasts.detail');
   const tStatus = useTranslations('Broadcasts.status');
+  const tLeft = useTranslations('LibErrors.broadcastLeft');
   const format = useFormatter();
   const broadcastId = params.id as string;
 
@@ -276,8 +277,13 @@ export default function BroadcastDetailPage() {
 
   const status = getBroadcastStatus(broadcast.status);
 
+  // Left out on purpose as it went out: nothing failed, and trying again changes nothing.
+  // ponytail: told by the reason they are stamped with; a status of its own if anything else asks.
+  const isLeftOut = (r: BroadcastRecipient) =>
+    r.status === 'failed' && [tLeft('excluded'), tLeft('movedOn')].includes(r.error_message ?? '');
+
   const pendingCount = recipients.filter((r) => r.status === 'pending').length;
-  const retryableCount = recipients.filter((r) => r.status === 'failed').length;
+  const retryableCount = recipients.filter((r) => r.status === 'failed' && !isLeftOut(r)).length;
   // A campaign whose tab went away sits in 'sending' with recipients
   // still pending and nothing left to move them. Name that state rather
   // than leaving a permanently pulsing "sending" badge.
@@ -551,7 +557,8 @@ export default function BroadcastDetailPage() {
               </TableHeader>
               <TableBody>
                 {filteredRecipients.map((recipient) => {
-                  const rStatus = getRecipientStatus(recipient.status);
+                  const leftOut = isLeftOut(recipient);
+                  const rStatus = getRecipientStatus(leftOut ? 'pending' : recipient.status);
                   return (
                     <TableRow key={recipient.id} className="border-border">
                       <TableCell className="font-medium text-foreground">
@@ -564,7 +571,7 @@ export default function BroadcastDetailPage() {
                         <span
                           className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${rStatus.classes}`}
                         >
-                          {tStatus(rStatus.label)}
+                          {tStatus(leftOut ? 'leftOut' : rStatus.label)}
                         </span>
                       </TableCell>
                       {[recipient.sent_at, recipient.delivered_at, recipient.read_at].map((at, i) => (
@@ -572,7 +579,7 @@ export default function BroadcastDetailPage() {
                           {at && format.dateTime(new Date(at), { dateStyle: 'short', timeStyle: 'short' })}
                         </TableCell>
                       ))}
-                      <TableCell className="max-w-xs truncate text-xs text-red-400">{recipient.error_message}</TableCell>
+                      <TableCell className={`max-w-xs truncate text-xs ${leftOut ? 'text-muted-foreground' : 'text-red-400'}`}>{recipient.error_message}</TableCell>
                     </TableRow>
                   );
                 })}

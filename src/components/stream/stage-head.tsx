@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { cn } from '@/lib/utils'
@@ -12,6 +12,7 @@ export function StageHead({
   mark,
   stopped = 0,
   note,
+  sets,
   share,
   focus = false,
   open = false,
@@ -28,6 +29,8 @@ export function StageHead({
   /** Of those, how many nobody touched in a week. */
   stopped?: number
   note?: string
+  /** What getting here starts. */
+  sets?: string
   /** How many of those who came in got this far, 0 to 1. */
   share?: number
   /** It is the one you are on. */
@@ -73,6 +76,12 @@ export function StageHead({
           </span>
         )}
         {!quiet && held}
+        {sets && (
+          <span title={t('sets', { what: sets })} className="shrink-0 max-sm:hidden">
+            <Zap aria-hidden className="size-3.5 text-primary" />
+            <span className="sr-only">{t('sets', { what: sets })}</span>
+          </span>
+        )}
       </span>
       {quiet ? (
         <span className={cn('mt-2 flex h-4 flex-wrap items-center gap-x-2 overflow-hidden text-xs text-(--ink-2) tabular-nums transition-opacity duration-200 group-focus-visible:opacity-100 max-sm:hidden', !focus && 'opacity-0')}>

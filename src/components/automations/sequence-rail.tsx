@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { CircleHelp, Clock, FileText, ListChecks, MessageCircle, Tag, Zap, type LucideIcon } from 'lucide-react'
+import { BellRing, CircleHelp, Clock, FileText, ListChecks, ListTodo, MessageCircle, Tag, Zap, type LucideIcon } from 'lucide-react'
 
 import { Rail } from '@/components/ui/rail'
 import type { AutomationStep } from '@/types'
@@ -16,6 +16,8 @@ const ICONS: Record<string, LucideIcon> = {
   add_tag: Tag,
   remove_tag: Tag,
   condition: CircleHelp,
+  notify_team: BellRing,
+  create_task: ListTodo,
 }
 
 /** What an automation does and when, as stops on a line. */

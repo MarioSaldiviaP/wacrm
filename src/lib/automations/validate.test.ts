@@ -165,6 +165,16 @@ describe("validateStepsForActivation", () => {
     ]);
   });
 
+  it("asks for what an alert, a task and a template's blanks say", () => {
+    const issues = validateStepsForActivation([
+      { step_type: "notify_team", step_config: { text: " " } },
+      { step_type: "create_task", step_config: { days: 2 } },
+      { step_type: "send_template", step_config: { template_name: "q", variables: { 1: "{{ contact.name }}", 2: "" } } },
+      { step_type: "create_task", step_config: { title: "Llamar" } },
+    ]);
+    expect(issues.map((i) => i.path)).toEqual(["steps[0].text", "steps[1].title", "steps[2].variables"]);
+  });
+
   it("recursively walks condition branches with stable dot-paths", () => {
     const issues = validateStepsForActivation([
       {
@@ -293,6 +303,13 @@ describe("validateTriggerForActivation", () => {
     expect(
       validateTriggerForActivation("time_based", { schedule: "0 9 * * *" }),
     ).toEqual([]);
+  });
+
+  it("requires a stage the path has on stage_reached triggers", () => {
+    expect(validateTriggerForActivation("stage_reached", { phase: "quoted" })).toEqual([]);
+    for (const config of [{}, { phase: "won" }]) {
+      expect(validateTriggerForActivation("stage_reached", config).map((i) => i.path)).toEqual(["trigger.phase"]);
+    }
   });
 
   it("requires tag_id on tag_added triggers", () => {

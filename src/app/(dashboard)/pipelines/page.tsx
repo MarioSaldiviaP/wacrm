@@ -11,14 +11,15 @@ import { DealForm } from "@/components/pipelines/deal-form";
 import { ReasonChips } from "@/components/clients/reason-chips";
 import { countReasons } from "@/lib/clients/care";
 import { PipelineFigures, PipelineFunnel, inView, type DealView } from "@/components/pipelines/pipeline-analytics";
-import { StagePeople } from "@/components/pipelines/stage-people";
+import { StagePeople, type StageStart } from "@/components/pipelines/stage-people";
 import { StreamSummary } from "@/components/stream/stream-legend";
+import { phaseOf } from "@/lib/automations/trigger-meta";
 import { loadFiles, type ClientFile } from "@/lib/clients/file";
 import { formatCurrencyShort } from "@/lib/currency";
 import type { EngineData } from "@/lib/engine/flow";
 import { biggestLeak } from "@/lib/engine/funnel";
 import { loadOrigins, type Origin } from "@/lib/engine/origin";
-import { asideIds, isAsideStage, pathFunnel, stoppedIds } from "@/lib/pipeline-path";
+import { asideIds, isAsideStage, pathFunnel, shownIn, stoppedIds, taking } from "@/lib/pipeline-path";
 import { perLine } from "@/lib/stream";
 import { Skeleton } from "@/components/dashboard/skeleton";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ import { useTranslations } from "next-intl";
 // `Pipelines.page.defaultStages` so the seeded stages come out in the UI
 // language. The database asks for a colour; no screen shows it.
 const STAGE_COLOR = "#00a844";
-const SPEC_DEFAULT_STAGES = ["newLead", "qualified", "proposalSent", "negotiation", "won"] as const;
+const SPEC_DEFAULT_STAGES = [["newLead", "talking"], ["qualified", "qualified"], ["proposalSent", "quoted"], ["negotiation", "quoted"], ["won", "bought"]] as const;
 
 /** The stage with the most of those deals, and how many. */
 const fullest = (stages: PipelineStage[], deals: Deal[]) =>
@@ -101,12 +102,23 @@ function Pipelines() {
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
   const [stages, setStages] = useState<PipelineStage[]>([]);
-  const [deals, setDeals] = useState<Deal[]>([]);
+  const [stored, setDeals] = useState<Deal[]>([]);
+  const deals = useMemo(() => stored.map((d) => ({ ...d, stage_id: shownIn(stages, d) })), [stored, stages]);
   const [loading, setLoading] = useState(true);
   // What is known about each contact: what they said, what was agreed.
   const [files, setFiles] = useState<ReadonlyMap<string, ClientFile>>(new Map());
   const [origins, setOrigins] = useState<ReadonlyMap<string, Origin>>(new Map());
   const [now, setNow] = useState(() => Date.now());
+  const [starts, setStarts] = useState<StageStart[]>([]);
+  useEffect(() => {
+    void createClient()
+      .from("automations")
+      .select("id, name, trigger_config")
+      .eq("trigger_type", "stage_reached")
+      .eq("is_active", true)
+      .order("created_at")
+      .then(({ data }) => setStarts((data ?? []).map((a) => ({ id: a.id, name: a.name, phase: phaseOf(a.trigger_config) }))));
+  }, [accountId]);
 
   // Dialog / sheet state
   const [newPipelineOpen, setNewPipelineOpen] = useState(false);
@@ -149,9 +161,10 @@ function Pipelines() {
     async (pipelineId: string) => {
       const { data } = await supabase
         .from("deals")
-        .select("*, contact:contacts(*, conversations(last_message_at), voice_calls(started_at)), assignee:profiles!deals_assigned_to_fkey(*)")
+        .select("*, contact:contacts(*, conversations(last_message_at), voice_calls(started_at)), assignee:profiles!deals_assigned_to_fkey(*), moves:deal_moves(at, to_stage_id, to_phase)")
         .eq("pipeline_id", pipelineId)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("at", { referencedTable: "moves" });
       return (data ?? []) as Deal[];
     },
     [supabase],
@@ -177,11 +190,12 @@ function Pipelines() {
       return null;
     }
 
-    const stagesPayload = SPEC_DEFAULT_STAGES.map((key, position) => ({
+    const stagesPayload = SPEC_DEFAULT_STAGES.map(([key, phase], position) => ({
       pipeline_id: pipeline.id,
       name: t(`defaultStages.${key}`),
       color: STAGE_COLOR,
       position,
+      phase,
     }));
     await supabase.from("pipeline_stages").insert(stagesPayload);
 
@@ -320,7 +334,7 @@ function Pipelines() {
     } else if (stage) {
       goToStage(stage);
       // Off the path there is no column: its people open below.
-      if (stages.some((s) => s.id === stage && isAsideStage(s.name))) setOpenStageId(stage);
+      if (stages.some((s) => s.id === stage && isAsideStage(s))) setOpenStageId(stage);
     }
   }, [loading, report, stages, deals, goToStage, openLine]);
 
@@ -344,20 +358,21 @@ function Pipelines() {
 
   const handleDealMoved = useCallback(
     async (dealId: string, newStageId: string) => {
+      const change = taking(stages, deals.find((d) => d.id === dealId) ?? {}, newStageId);
       // Optimistic update — board already animated; just persist.
       setDeals((prev) =>
-        prev.map((d) => (d.id === dealId ? { ...d, stage_id: newStageId, updated_at: new Date().toISOString() } : d)),
+        prev.map((d) => (d.id === dealId ? { ...d, ...change, updated_at: new Date().toISOString() } : d)),
       );
       const { error } = await supabase
         .from("deals")
-        .update({ stage_id: newStageId })
+        .update(change)
         .eq("id", dealId);
       if (error) {
         toast.error(t("toastFailedMoveDeal"));
         refreshDeals();
       }
     },
-    [supabase, refreshDeals, t],
+    [supabase, stages, deals, refreshDeals, t],
   );
 
   const handleAddDeal = useCallback(
@@ -403,11 +418,12 @@ function Pipelines() {
       return;
     }
 
-    const stagesPayload = SPEC_DEFAULT_STAGES.map((key, position) => ({
+    const stagesPayload = SPEC_DEFAULT_STAGES.map(([key, phase], position) => ({
       pipeline_id: pipeline.id,
       name: t(`defaultStages.${key}`),
       color: STAGE_COLOR,
       position,
+      phase,
     }));
     await supabase.from("pipeline_stages").insert(stagesPayload);
 
@@ -435,7 +451,7 @@ function Pipelines() {
       if (!d.contact_id || !stage || d.status === "lost") continue;
       const now = at.get(d.contact_id);
       // Parked stages come last on the board, but they aren't further along.
-      if (!now || isAsideStage(now.name) || (!isAsideStage(stage.name) && now.position < stage.position)) at.set(d.contact_id, stage);
+      if (!now || isAsideStage(now) || (!isAsideStage(stage) && now.position < stage.position)) at.set(d.contact_id, stage);
     }
     return at;
   }, [stages, deals]);
@@ -457,6 +473,7 @@ function Pipelines() {
   // Where the needle is: the stage that holds back the most.
   const holding = fullest(stages, deals.filter((d) => stopped.has(d.id)));
 
+  const unsaid = stages.filter((s) => !s.phase);
   const selectedPipeline = pipelines.find((p) => p.id === selectedPipelineId);
   const openDeal = deals.find((d) => d.id === openDealId) ?? null;
   const dealForm = form && (
@@ -562,6 +579,12 @@ function Pipelines() {
               <X aria-hidden className="size-3.5" />
             </button>
           )}
+          {/* Whatever goes by stage waits for this one. */}
+          {canEditSettings && unsaid.length > 0 && (
+            <button type="button" className="pill" onClick={() => setSettingsOpen(true)}>
+              {t("unsaid", { count: unsaid.length, stage: unsaid[0].name })}
+            </button>
+          )}
           {report && (
             <Tabs value={String(days)} onValueChange={(v) => setDays(Number(v))}>
               <TabsList aria-label={t("period")} title={t("period")}>
@@ -620,7 +643,7 @@ function Pipelines() {
           {report && !openDeal ? (
             <>
               {dealForm && <div className="rounded-xl bg-card p-5">{dealForm}</div>}
-              <PipelineFunnel funnel={funnel} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)}>
+              <PipelineFunnel funnel={funnel} stages={stages} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)}>
                 <PipelineFigures
                   stages={stages}
                   deals={counted}
@@ -659,6 +682,7 @@ function Pipelines() {
               agent={agent}
               now={now}
               litStageId={litStageId}
+              starts={starts}
               openStageId={openStageId}
               onStage={(id) => {
                 setView(null);
@@ -679,7 +703,8 @@ function Pipelines() {
           )}
           {openStage && !openDeal && (
             <StagePeople
-              stage={openStage}
+              stage={{ ...openStage, phase: stages.find((s) => s.id === openStage.id)?.phase ?? null }}
+              starts={starts}
               settled={openStageId === startStageId}
               stopped={new Set(deals.flatMap((d) => (d.contact_id && d.stage_id === openStage.id && stopped.has(d.id) ? d.contact_id : [])))}
               stageOf={stageOf}

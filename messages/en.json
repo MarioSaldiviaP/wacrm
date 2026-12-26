@@ -975,14 +975,16 @@
       "live": "Live",
       "report": "Report",
       "period": "Deals created in",
-      "always": "All"
+      "always": "All",
+      "unsaid": "{count, plural, one {Say what “{stage}” means} other {Say what # stages mean}}"
     },
     "board": {
       "addDeal": "Add",
       "aside": "Off the path",
       "stopped": "{count} stopped",
       "more": "and {count} more",
-      "less": "Show less"
+      "less": "Show less",
+      "sets": "On getting here: {what}"
     },
     "card": {
       "noContact": "No contact",
@@ -1059,7 +1061,12 @@
       "toastMoveOrDeleteDeals": "Move or delete deals in this stage first",
       "toastFailedDeleteStage": "Failed to delete stage",
       "toastFailedDeletePipeline": "Failed to delete pipeline",
-      "toastDeleted": "Pipeline deleted"
+      "toastDeleted": "Pipeline deleted",
+      "means": "What it means",
+      "meansOf": "What {stage} means",
+      "unsaid": "Choose",
+      "missing": "Of the whole path, this pipeline doesn't use:",
+      "addPhase": "Add the “{phase}” stage"
     },
     "analytics": {
       "pipelineValue": "At stake",
@@ -1077,7 +1084,8 @@
       "funnel": "Funnel",
       "funnelHint": "How many deals reached each stage. Lost deals are left out.",
       "best": "{way} brings {start}% of the people and {end}% of those who reach “{stage}”.",
-      "funnelEmpty": "No new deals in this period."
+      "funnelEmpty": "No new deals in this period.",
+      "days": "{days, plural, =0 {under a day} one {# day} other {about # days}}"
     },
     "people": {
       "summary": "{reached, plural, =1 {1 person} other {# people}} got this far · {still, plural, =0 {none are} =1 {1 is} other {# are}} still at this stage",
@@ -1085,7 +1093,32 @@
       "close": "Close",
       "failed": "Could not load.",
       "retry": "Retry",
-      "nobody": "Nobody has reached this stage."
+      "nobody": "Nobody has reached this stage.",
+      "sets": "On getting here",
+      "setUp": "Choose what happens on arrival",
+      "write": "Write to them"
+    },
+    "phases": {
+      "listed": "Listed",
+      "talking": "Talking",
+      "qualified": "Qualified",
+      "booked": "Booked",
+      "quoted": "Quoted",
+      "bought": "Bought",
+      "returning": "Returning",
+      "paused": "On hold",
+      "lost": "Out",
+      "what": {
+        "listed": "Loaded, and nobody has talked to them",
+        "talking": "They wrote or answered",
+        "qualified": "What they need is known",
+        "booked": "They have a day and a time",
+        "quoted": "They have the price",
+        "bought": "They bought",
+        "returning": "They bought again",
+        "paused": "Not now: to pick up later",
+        "lost": "Not going on"
+      }
     }
   },
   "Broadcasts": {
@@ -1118,7 +1151,8 @@
       "delivered": "Delivered",
       "read": "Read",
       "replied": "Replied",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "leftOut": "Not sent"
     },
     "detail": {
       "backToBroadcasts": "Back to Broadcasts",
@@ -1146,7 +1180,7 @@
         "sent": "Sent",
         "delivered": "Delivered",
         "read": "Read",
-        "error": "Error"
+        "error": "Reason"
       },
       "stats": {
         "totalRecipients": "Recipients",
@@ -1192,7 +1226,9 @@
       "broadcastFailed": "Broadcast failed",
       "toastSendTakenOver": "Another delivery took over this broadcast, so this tab stopped sending. Open the broadcast to follow its progress.",
       "toastSendInterrupted": "Sending stopped because the connection to the server dropped. Open the broadcast and select Resume sending to reach the remaining recipients. The button appears within 5 minutes.",
-      "toastScheduled": "Broadcast scheduled for {when}."
+      "toastScheduled": "Broadcast scheduled for {when}.",
+      "forStage": "For everyone in “{name}”.",
+      "toastNoStage": "That stage could not be read. Choose who to write to."
     },
     "wizard": {
       "next": "Next",
@@ -1212,7 +1248,8 @@
           "all": "All Contacts",
           "tags": "Filter by Tags",
           "customField": "Custom Field",
-          "csv": "Upload CSV"
+          "csv": "Upload CSV",
+          "stage": "By stage and origin"
         },
         "allDesc": "Send to all {count} contacts in your database.",
         "allDescLoading": "Send to all contacts in your database.",
@@ -1245,7 +1282,14 @@
         "audienceSummary": "Audience Summary",
         "calculating": "Calculating…",
         "estimatedRecipients": "estimated recipients",
-        "selectTypeForEstimate": "Select an audience type to see the estimate."
+        "selectTypeForEstimate": "Select an audience type to see the estimate.",
+        "stageDesc": "Write to people at the same point of the sale, and choose what brought them.",
+        "whereAre": "Which stage are they in?",
+        "whereFrom": "Where did they come from? (Optional)",
+        "onlyStage": "Only “{name}”",
+        "errorLoadStages": "Failed to load the stages",
+        "alwaysOut": "Anyone who asked not to be contacted and test chats are always left out.",
+        "otherStages": "Choose other stages"
       },
       "personalize": {
         "title": "Personalize Variables",
@@ -1422,7 +1466,9 @@
         "wait": "Wait",
         "condition": "Condition (If/Else)",
         "send_webhook": "Send Webhook",
-        "close_conversation": "Close Conversation"
+        "close_conversation": "Close Conversation",
+        "notify_team": "Alert the team",
+        "create_task": "Leave a task"
       },
       "triggers": {
         "new_message_received": {
@@ -1456,6 +1502,11 @@
         "time_based": {
           "label": "Time-Based",
           "hint": "On a recurring schedule"
+        },
+        "stage_reached": {
+          "label": "Gets to a stage",
+          "to": "Gets to “{phase}”",
+          "hint": "When someone gets that far, in any pipeline. If they leave the stage, it stops by itself."
         }
       },
       "trigger": "Trigger",
@@ -1514,7 +1565,13 @@
         "languageLabel": "Language",
         "select": "Select a template…",
         "unknown": "{name} ({lang}) — not in approved list",
-        "unknownLang": "unknown"
+        "unknownLang": "unknown",
+        "variable": "Value {n}",
+        "create": "Create template",
+        "createHint": "This is what they get. WhatsApp reviews it once before it can be used.",
+        "sent": "Template sent to WhatsApp for review",
+        "failed": "The template could not be created",
+        "askAdmin": "An admin has to create it. WhatsApp reviews it once before it can be used."
       },
       "branches": {
         "yes": "Yes",
@@ -1578,7 +1635,14 @@
           "previous": "The previous step",
           "start": "The start of the sequence"
         },
-        "waitFromHint": "The time counts from the moment that started the sequence, so earlier holds do not push this step back."
+        "waitFromHint": "The time counts from the moment that started the sequence, so earlier holds do not push this step back.",
+        "phaseLabel": "Stage",
+        "pickPhase": "Choose a stage",
+        "alertText": "What the alert says",
+        "alertHint": "It goes to whoever has the deal; if nobody does, to whoever the agent hands over to, or to the admins. It stays in the app.",
+        "taskTitle": "What has to be done",
+        "taskDays": "In how many days",
+        "taskHint": "It stays in their file and in Service. 0 is today."
       },
       "preview": {
         "noText": "no text yet",
@@ -2836,7 +2900,18 @@
         "email": "Signature and each email",
         "call": "They get a phone call",
         "team": "The team writes to them",
-        "automation": "An automation writes to them"
+        "automation": "An automation writes to them",
+        "referral": "Link your customers forward to someone else",
+        "event": "Link for the QR code at the stand",
+        "offline": "Link for the QR code on the ad, the sign or the flyer"
+      },
+      "meta": {
+        "title": "Tell Meta which ads sell",
+        "help": "Who qualified, who bought and for how much, so it looks for more like them. No names, phone numbers or chats.",
+        "connect": "Connect WhatsApp to turn it on.",
+        "stuck": "Meta is not getting this. The access token needs the whatsapp_business_manage_events permission.",
+        "told": "{count, plural, one {# event in 30 days} other {# events in 30 days}}",
+        "failed": "It could not be changed. Try again."
       }
     }
   },
@@ -3075,6 +3150,7 @@
     "stageNew": "New",
     "stageWarm": "Warm",
     "stageDemo": "Demo",
+    "stageQuoted": "Quoted",
     "stageCustomer": "Customer",
     "stageDiscarded": "Discarded",
     "stageReactivate": "To reactivate",
@@ -3097,10 +3173,12 @@
     "unansweredTitle": "Unanswered question: someone has to reply",
     "windowClosedNote": "⚠️ 24-hour window closed: use a template. The agent did not reply.",
     "windowClosedTitle": "24-hour window closed: use a template",
-    "stageHot": "Hot",
+    "stageBooked": "Booked",
     "confirmNextStep": "Confirm {step}: {when}",
     "nextStepTitle": "Request: {step}",
-    "demoChatMark": "test demo"
+    "demoChatMark": "test demo",
+    "callNote": "Call",
+    "optOutReason": "Asked not to be contacted"
   },
   "Metadata": {
     "description": "Self-hostable CRM template for WhatsApp."
@@ -3154,6 +3232,24 @@
       "name": "Follow-up Reminder",
       "description": "Writes again if the contact has not replied after 3 hours. Stops by itself if they reply or a person takes the chat.",
       "text": "Just circling back — did you have any other questions for us? Happy to help!"
+    },
+    "quote_follow_up": {
+      "name": "Pick the quote back up",
+      "description": "Writes after 2 days and notes down a call after 5. Stops if they answer or buy.",
+      "text": "Hi {name}, did you get to look at the quote we sent you? If something doesn't fit, we can adjust it here.",
+      "sample": "Felipe",
+      "task": "Call about the quote"
+    },
+    "qualified_now": {
+      "name": "Qualified: talk to them today",
+      "description": "Alerts whoever has the deal and notes down to propose a day and a time.",
+      "alert": "Qualified: a good day to talk to them",
+      "task": "Propose a day and a time"
+    },
+    "bought_care": {
+      "name": "Look after the purchase",
+      "description": "Notes down to ask, after 3 days, whether everything went well.",
+      "task": "Ask whether everything went well"
     }
   },
   "StarterFlows": {
@@ -3258,7 +3354,7 @@
     },
     "engine": {
       "needsContact": "{step} needs a contact",
-      "emptyText": "send_message has empty text",
+      "emptyText": "{step} has empty text",
       "needsTemplateName": "send_template needs template_name",
       "needsContactAndTag": "{step} needs contact + tag_id",
       "needsPipelineStage": "create_deal needs pipeline + stage",
@@ -3283,9 +3379,16 @@
         "stage": "sequence stopped: the deal is in an excluded stage",
         "no_open_question": "sequence stopped: no question of ours was left unanswered",
         "window_closed": "sequence stopped: the 24-hour window has closed",
-        "demo_chat": "sequence stopped: this is a test demo chat"
+        "demo_chat": "sequence stopped: this is a test demo chat",
+        "moved_on": "sequence stopped: the deal is no longer in that stage",
+        "opted_out": "sequence stopped: they asked not to be contacted"
       },
       "demoAccount": "send_webhook: a demo account sends nothing"
+    },
+    "broadcastLeft": {
+      "noPhone": "No valid phone number on contact",
+      "excluded": "Not sent: the contact now has an excluded tag",
+      "movedOn": "Not sent: the contact is no longer in the chosen stage"
     }
   },
   "Validation": {
@@ -3378,7 +3481,9 @@
       "rulesInvalid": "the sequence rules are not valid",
       "rulesHoursInvalid": "the sending hours need a start and an end, like 09:00 to 20:30",
       "rulesTimezoneInvalid": "the sending hours need a valid time zone",
-      "rulesListInvalid": "a rule can list up to {max} tags or stages"
+      "rulesListInvalid": "a rule can list up to {max} tags or stages",
+      "templateVariablesRequired": "the template has a value left blank",
+      "templateNotApproved": "WhatsApp has not approved the “{name}” template yet"
     },
     "templates": {
       "nameRequired": "Template name is required.",
@@ -3749,6 +3854,10 @@
       "callsNeedVoice": "First set up outgoing calls in Settings, Voice: key, agent, number and the notice when a call ends.",
       "callsFailed": "The voice for visits could not be set up. Try again.",
       "agentName": "Visit results"
+    },
+    "conversions": {
+      "notConnected": "Connect WhatsApp first.",
+      "refused": "Meta did not allow it. The access token needs the whatsapp_business_manage_events permission. ({reason})"
     }
   },
   "Brand": {
@@ -4025,7 +4134,8 @@
         "stopped": "Stopped",
         "lost": "Didn't buy"
       },
-      "unsaid": "They didn't say why."
+      "unsaid": "They didn't say why.",
+      "moved": "{who, select, me {You moved it} team {Your team moved it} other {It moved on its own}}"
     }
   },
   "Care": {
@@ -4384,11 +4494,14 @@
     "automation": "Automatic",
     "star": "Feature {medium}",
     "unstar": "Stop featuring {medium}",
-    "hello": "{medium, select, web {Hi, I found you on your website} email {Hi, I got your email} other {Hi, I saw you on {name}}}",
+    "hello": "{medium, select, web {Hi, I found you on your website} email {Hi, I got your email} referral {Hi, you were recommended to me} event {Hi, I met you at the trade show} offline {Hi, I saw your printed ad} other {Hi, I saw you on {name}}}",
     "cameFrom": "Came from",
     "auto": "From what is on record",
     "open": "See the ad",
-    "notSaved": "The medium couldn't be saved."
+    "notSaved": "The medium couldn't be saved.",
+    "referral": "Referral",
+    "event": "Trade show",
+    "offline": "Traditional ads"
   },
   "Visits": {
     "one": "Visit",

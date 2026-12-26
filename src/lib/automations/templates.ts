@@ -4,9 +4,14 @@ import type {
   AutomationTriggerConfig,
   AutomationTriggerType,
 } from '@/types'
+import { AGENT_DEFAULTS } from '@/lib/ai/agent/defaults'
 import { getT } from '@/lib/i18n/translate'
+import { metaLanguage } from '@/lib/visits/templates'
 
 export type TemplateSlug =
+  | 'quote_follow_up'
+  | 'qualified_now'
+  | 'bought_care'
   | 'welcome_message'
   | 'out_of_office'
   | 'lead_qualifier'
@@ -39,7 +44,61 @@ function keywords(key: string): string[] {
     .filter(Boolean)
 }
 
+/**
+ * What `quote_follow_up` sends. Two days later WhatsApp only takes a template,
+ * so the recipe brings its own: the step that sends it registers it with Meta.
+ */
+export const QUOTE_TEMPLATE = {
+  name: 'seguimiento_cotizacion',
+  category: 'Marketing' as const,
+  language: metaLanguage(process.env.NEXT_PUBLIC_APP_LOCALE),
+  body_text: t('quote_follow_up.text', { name: '{{1}}' }),
+  sample_values: { body: [t('quote_follow_up.sample')] },
+}
+
 export const AUTOMATION_TEMPLATES: Record<TemplateSlug, AutomationTemplateDefinition> = {
+  quote_follow_up: {
+    slug: 'quote_follow_up',
+    name: t('quote_follow_up.name'),
+    description: t('quote_follow_up.description'),
+    trigger_type: 'stage_reached',
+    trigger_config: {
+      phase: 'quoted',
+      rules: { stop_on_reply: true, hours: '09:00-20:30', timezone: AGENT_DEFAULTS.timezone },
+    },
+    steps: [
+      { step_type: 'wait', step_config: { amount: 2, unit: 'days', from: 'start' } },
+      {
+        step_type: 'send_template',
+        step_config: {
+          template_name: QUOTE_TEMPLATE.name,
+          language: QUOTE_TEMPLATE.language,
+          variables: { 1: '{{ contact.name }}' },
+        },
+      },
+      { step_type: 'wait', step_config: { amount: 5, unit: 'days', from: 'start' } },
+      { step_type: 'create_task', step_config: { title: t('quote_follow_up.task'), days: 0 } },
+    ],
+  },
+  qualified_now: {
+    slug: 'qualified_now',
+    name: t('qualified_now.name'),
+    description: t('qualified_now.description'),
+    trigger_type: 'stage_reached',
+    trigger_config: { phase: 'qualified' },
+    steps: [
+      { step_type: 'notify_team', step_config: { text: t('qualified_now.alert') } },
+      { step_type: 'create_task', step_config: { title: t('qualified_now.task'), days: 1 } },
+    ],
+  },
+  bought_care: {
+    slug: 'bought_care',
+    name: t('bought_care.name'),
+    description: t('bought_care.description'),
+    trigger_type: 'stage_reached',
+    trigger_config: { phase: 'bought' },
+    steps: [{ step_type: 'create_task', step_config: { title: t('bought_care.task'), days: 3 } }],
+  },
   welcome_message: {
     slug: 'welcome_message',
     name: t('welcome_message.name'),

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { clientState, customerValue, isCustomerDeal, story, type ClientFile, type Stage } from './file'
+import { mergeDealNotes } from '@/lib/ai/agent/notes'
+import en from '../../../messages/en.json'
+import es from '../../../messages/es.json'
+import ko from '../../../messages/ko.json'
+import pt from '../../../messages/pt.json'
+import { clientState, customerValue, isCustomerDeal, nextMove, story, type ClientFile, type Stage } from './file'
 
-const stages: Stage[] = ['Nuevo', 'Demo', 'Cliente', 'Frío'].map((name, position) => ({ id: name, name, position, pipeline_id: 'p' }))
+const stages = ([['Nuevo', 'talking'], ['Demo', 'booked'], ['Cliente', 'bought'], ['Frío', 'paused']] as const).map(([name, phase], position): Stage => ({ id: name, name, phase, position, pipeline_id: 'p' }))
 const NOW = Date.parse('2026-12-23T12:00:00Z')
 const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString()
 const deal = (stage_id: string, status = 'open', value = 10) => ({
@@ -47,6 +52,21 @@ it('follows how they buy when it is known', () => {
 
 it('tells the story newest first', () => {
   expect(story(file({ conversations: [chat(3, 1)], deals: [deal('Cliente')] }), stages).map((m) => m.kind)).toEqual(['message', 'customer', 'first'])
+})
+
+describe('what comes next', () => {
+  const call = { id: 'v', started_at: ago(1), answered: true, summary: null, pain: null, agreement: null, next_step: 'Mandar la ficha', interest: null }
+  const agreed = (phase: 'booked' | 'quoted', notes: string) => nextMove(file({ deals: [{ ...deal('Demo'), notes, stage: { phase } }], voice_calls: [call] }), NOW)
+
+  it('is what the assistant agreed, by chat or by phone, until there is a price', () => {
+    const notes = mergeDealNotes('Paga a 60 días', { summary: 'Score 80/100', next: 'Confirm demo: Thursday 10:00' })
+    expect(agreed('booked', notes)).toEqual({ kind: 'agreed', text: 'Confirm demo: Thursday 10:00' })
+    expect(agreed('quoted', notes)).toEqual({ kind: 'agreed', text: 'Mandar la ficha' })
+    expect(agreed('booked', 'Paga a 60 días')?.text).toBe('Mandar la ficha')
+  })
+  it.each([es, en, pt, ko])('reads it in the language it was written in', ({ AgentEngine }) => {
+    expect(agreed('booked', `🤖 ${AgentEngine.nextAction}: jueves 10:00`)?.text).toBe('jueves 10:00')
+  })
 })
 
 it('has them arrive with the first thing known of them, whenever they were loaded', () => {

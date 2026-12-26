@@ -291,12 +291,36 @@ export function qualifyScore(input: AgentToolInput, profile?: Profile): number {
 
 export type AgentStageKey = 'nuevo' | 'tibio' | 'demo'
 
+/** From here on they are ready for the team, and it is told. */
+export const HOT_SCORE = 70
+
 /** Which pipeline stage a score lands a prospect in. */
 export function stageForScore(score: number): AgentStageKey {
-  if (score >= 70) return 'demo'
+  if (score >= HOT_SCORE) return 'demo'
   if (score >= 40) return 'tibio'
   return 'nuevo'
 }
+
+// What people write for a day, and for an hour. Lower case, no accents.
+// ponytail: the usual ways, in the app's languages. One it doesn't know
+// waits as qualified, with their own words as what comes next.
+const DAY =
+  /\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|hoje|amanha|today|tomorrow|(mon|tues|wednes|thurs|fri|satur|sun)day|(segunda|terca|quarta|quinta|sexta)-feira)\b|(?<!\bla )\bmanana\b|\b(el|dia) \d{1,2}\b|\b\d{1,2}\/\d{1,2}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2} de (ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic|jan|fev|mai|out|dez)|\b(january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}\b|[월화수목금토일]요일|오늘|내일|모레/
+// «After 3» or «between 10 and 11» still has to be settled, and «2 hours» is how long it takes.
+const HOUR =
+  /(?<!\b(despues de|antes de|a partir de|desde|hasta|entre|y|after|before|between|and|until|depois d[ae]s?|antes d[ae]s?|ate) (las? )?)(\b([01]?\d|2[0-3])[:h][0-5]\d\b|\b(0?[7-9]|1\d|2[0-2]) ?(hrs?|h|horas?)\b|\b\d{1,2} ?[ap]\.? ?m\b|\b(a las?|as|at) (\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b|\b(mediodia|meio-dia|noon)\b)|\d{1,2}시(?!간)/
+const MEETING = /reuni|\bjunt(a|e|arse|amos)\b|visit|\bdemo|\bcitas?\b|llam|agend|\bligar|ligacao|meet|\bcall|appointment|encontr|미팅|방문|통화|회의/
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ')
+
+/** Whether it says both a day and an hour: only then is somebody booked. */
+export function saysWhen(text: string | null | undefined): boolean {
+  const said = plain(text ?? '')
+  return DAY.test(said) && HOUR.test(said)
+}
+
+/** The same, about seeing or calling each other: what a call agrees can be anything. */
+export const isMeeting = (text: string | null | undefined): boolean => MEETING.test(plain(text ?? '')) && saysWhen(text)
 
 // ------------------------------------------------------------
 // Action log line + "already done in this chat" state

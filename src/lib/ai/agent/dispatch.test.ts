@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   buildAgentMessages: vi.fn(),
   runAgentTurn: vi.fn(),
   createAgentExecutor: vi.fn(),
+  fileNewcomer: vi.fn(async () => {}),
   flagUnanswered: vi.fn(),
   clearUnansweredFlag: vi.fn(),
   retrieveKnowledge: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('./run', async (importOriginal) => ({
 }))
 vi.mock('./execute', () => ({
   createAgentExecutor: h.createAgentExecutor,
+  fileNewcomer: h.fileNewcomer,
   flagUnanswered: h.flagUnanswered,
   clearUnansweredFlag: h.clearUnansweredFlag,
 }))
@@ -69,6 +71,8 @@ interface Thread {
     content_text: string | null
     created_at: string
   } | null
+  /** A reply of the agent stored after the customer's message. */
+  crossed: boolean
   gate: {
     assigned_agent_id: string | null
     ai_autoreply_disabled: boolean
@@ -89,8 +93,12 @@ function fakeDb(): SupabaseClient {
   return {
     from(table: string) {
       let head = false
+      let hers = true
       const rows = (): unknown[] => {
-        if (table === 'messages') return thread.latest ? [thread.latest] : []
+        if (table === 'messages') {
+          const reply = { ...thread.latest, sender_type: 'bot', message_id: 'wamid.reply' }
+          return [...(thread.crossed && hers ? [reply] : []), ...(thread.latest ? [thread.latest] : [])]
+        }
         if (table === 'ai_agent_actions') return thread.actions
         if (table === 'tags') return [{ id: 'tag-demo', name: 'Demo de prueba' }]
         if (table === 'contact_tags') return thread.demo ? [{ tag_id: 'tag-demo' }] : []
@@ -108,7 +116,10 @@ function fakeDb(): SupabaseClient {
           head = opts?.head === true
           return chain
         },
-        eq: () => chain,
+        eq: (col: string) => {
+          if (col === 'ai_generated') hers = false
+          return chain
+        },
         gte: () => chain,
         order: () => chain,
         limit: () => chain,
@@ -184,6 +195,7 @@ beforeEach(() => {
       content_text: 'hola',
       created_at: new Date().toISOString(),
     },
+    crossed: false,
     gate: {
       assigned_agent_id: null,
       ai_autoreply_disabled: false,
@@ -393,6 +405,13 @@ describe('dispatchInboundToSalesAgent', () => {
     )
     expect(args.system[1].text).toContain('prospecto calificado 1 vez')
     expect(h.createAgentExecutor.mock.calls[0][0].profile).toBe(profile)
+  })
+
+  it('answers a message that crossed with its own reply', async () => {
+    thread.crossed = true
+    await dispatch()
+    expect(h.buildAgentMessages.mock.calls[0][2]).toMatchObject({ answering: 'wamid.1' })
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
   })
 
   describe('stands down before spending a model call when', () => {

@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     const count = (table: string) => db.from(table).select('id', { count: 'exact', head: true }).eq('account_id', accountId)
 
     const [pipelines, idle, calls, service, automations, care] = await Promise.all([
-      db.from('pipelines').select('stages:pipeline_stages(id, name, position)').eq('account_id', accountId),
+      db.from('pipelines').select('stages:pipeline_stages(id, position, phase)').eq('account_id', accountId),
       // Nobody changed them in a week: whether somebody talked to the person is for the pipeline's rule to say.
       // ponytail: reads the first 1,000; the menu says "99+" long before.
       db.from('deals').select('id, status, stage_id, created_at, updated_at, contact:contacts(conversations(last_message_at), voice_calls(started_at))').eq('account_id', accountId).eq('status', 'open').lt('updated_at', new Date(now - STOPPED_MS).toISOString()),

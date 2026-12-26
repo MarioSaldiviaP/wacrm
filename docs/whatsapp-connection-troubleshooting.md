@@ -93,6 +93,20 @@ System User was never assigned to the WABA.
 Code 131005 (access denied) gets a similar message naming the id that
 was refused.
 
+### Telling Meta which ads bring buyers (optional)
+
+Settings → Sources can tell Meta what became of the people its
+click-to-WhatsApp ads brought: `QualifiedLead` when their deal reaches a
+stage that means they qualified, `Purchase` (with its amount) when they
+buy. It is off until an admin turns it on, only covers what happens from
+then on, and sends the click id, never a name, a phone number or a
+message. A deal can go back and forth: each thing is told once. A sale
+closed without an amount waits a day for somebody to write it down.
+
+It needs one more permission in the token,
+`whatsapp_business_manage_events`. In Ads Manager, the campaign has to be
+set to look for that event for it to change who sees the ad.
+
 ### Wrong Phone Number ID or WABA ID (code 100 "Unsupported get request", code 33)
 
 *Cause:* the id is mistyped, or it belongs to a different Business

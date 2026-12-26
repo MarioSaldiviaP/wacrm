@@ -1,16 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { fileCall, type CallLeft } from '@/lib/ai/agent/execute'
+import { normalizeSalesProfile } from '@/lib/ai/agent/profile'
 import { findOrCreateContact, resolveAuditUserId } from '@/lib/api/v1/contacts'
+import { isDemoContact } from '@/lib/contacts/demo-chat'
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events'
 import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation'
 import { SendMessageError } from '@/lib/whatsapp/send-message'
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils'
-import { applyVisitCall } from '@/lib/visits/run'
+import { applyVisitCall, chatOf } from '@/lib/visits/run'
 import type { VoiceConfigRow } from './config'
 import type { DemoRecord } from './demo'
 
 // ============================================================
 // What a finished call leaves in the CRM: the contact, the call with
-// its summary and transcript, and the tag that starts the follow-up.
+// its summary and transcript, the tag that starts the follow-up, and
+// how far the person got in the pipeline.
 // ============================================================
 
 /**
@@ -179,7 +183,8 @@ export async function applyVoiceEvent(
     ...(startedAt ? { started_at: new Date(startedAt * 1000).toISOString() } : {}),
   }
   await saveCall(db, accountId, conversationId, known?.id as string | undefined, row)
-  if (known) await applyVisitCall(db, accountId, { id: known.id, callee: known.callee ?? null }, analysis, row.answered === true)
+  // One about a visit moves that visit, and it is told there.
+  const aboutVisit = !!known && (await applyVisitCall(db, accountId, { id: known.id, callee: known.callee ?? null }, analysis, row.answered === true))
 
   if (
     contactId &&
@@ -206,6 +211,9 @@ export async function applyVoiceEvent(
     })
   }
 
+  // Last, so that a delivery that had to be repeated tells the team once.
+  if (contactId && row.answered && !aboutVisit) await file(db, accountId, contactId, { ...row, ...written, ...collected })
+
   const { error } = await db
     .from('voice_calls')
     .update({ processed_at: new Date().toISOString() })
@@ -213,6 +221,27 @@ export async function applyVoiceEvent(
     .eq('conversation_id', conversationId)
   if (error) throw new Error(`voice_calls: ${error.message}`)
   return 'saved'
+}
+
+/** Where the call leaves the person: the same pipeline and the same rules as the chat. */
+async function file(db: SupabaseClient, accountId: string, contactId: string, call: CallLeft): Promise<void> {
+  const [{ data: ai, error }, ownerUserId, conversationId, demoChat] = await Promise.all([
+    db.from('ai_configs').select('agent_pipeline_id, agent_profile, handoff_agent_id, agent_alert_phone').eq('account_id', accountId).maybeSingle(),
+    resolveAuditUserId(db, accountId),
+    chatOf(db, accountId, contactId),
+    isDemoContact(db, accountId, contactId),
+  ])
+  if (error) throw new Error(`ai_configs: ${error.message}`)
+  await fileCall(
+    {
+      db, accountId, contactId, ownerUserId, conversationId, demoChat,
+      pipelineId: ai?.agent_pipeline_id ?? null,
+      profile: normalizeSalesProfile(ai?.agent_profile),
+      handoffAgentId: ai?.handoff_agent_id ?? null,
+      alertPhone: ai?.agent_alert_phone ?? null,
+    },
+    call,
+  )
 }
 
 async function saveCall(

@@ -16,7 +16,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Plus, X } from "lucide-react";
+import { Plus, Radio, X } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { useThread, type Who } from "@/components/clients/client-thread";
@@ -25,6 +26,7 @@ import { useOwnMedium, useWaysIn, wayOf } from "@/components/stream/origins";
 import { ProcessMap } from "@/components/stream/process-map";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { useCan } from "@/hooks/use-can";
 import type { ClientFile } from "@/lib/clients/file";
 import { formatCurrencyShort } from "@/lib/currency";
 import { sourcesOf, type Origin, type Share, type WayKey } from "@/lib/engine/origin";
@@ -33,6 +35,7 @@ import { OUT, paceOf, type Traveler } from "@/lib/stream";
 import { cn } from "@/lib/utils";
 import type { Deal, PipelineStage } from "@/types";
 import { DealCard, DealFacts, titleOf } from "./deal-card";
+import { startsAt, type StageStart } from "./stage-people";
 
 interface PipelineBoardProps {
   stages: PipelineStage[];
@@ -63,6 +66,8 @@ interface PipelineBoardProps {
   onStage: (stageId: string | null) => void;
   /** The column just asked for, lit for a moment. */
   litStageId?: string | null;
+  /** The automations that getting to a stage starts. */
+  starts: StageStart[];
 }
 
 /** How many of a stage show before asking for the rest. */
@@ -100,6 +105,7 @@ export function PipelineBoard({
   openStageId,
   onStage,
   litStageId,
+  starts,
 }: PipelineBoardProps) {
   const t = useTranslations("Pipelines.board");
   const tStream = useTranslations("Stream");
@@ -111,8 +117,8 @@ export function PipelineBoard({
   const [from, setFrom] = useState<WayKey | null>(null);
 
   const sorted = useMemo(() => [...stages].sort((a, b) => a.position - b.position), [stages]);
-  const path = useMemo(() => sorted.filter((s) => !isAsideStage(s.name)), [sorted]);
-  const aside = useMemo(() => sorted.filter((s) => isAsideStage(s.name)), [sorted]);
+  const path = useMemo(() => sorted.filter((s) => !isAsideStage(s)), [sorted]);
+  const aside = useMemo(() => sorted.filter(isAsideStage), [sorted]);
   const reached = useMemo(() => pathFunnel(sorted, deals), [sorted, deals]);
 
   const byStage = useMemo(() => {
@@ -170,7 +176,7 @@ export function PipelineBoard({
   const who = useMemo<Who | null>(() => {
     const file = openDeal?.contact_id ? files.get(openDeal.contact_id) : undefined;
     if (!openDeal || !file) return null;
-    const away = sorted.some((s) => s.id === openDeal.stage_id && isAsideStage(s.name));
+    const away = sorted.some((s) => s.id === openDeal.stage_id && isAsideStage(s));
     return { file, stages, deal: openDeal, stopped: openDeal.status === "lost" || away || stopped.has(openDeal.id), origin: origins.get(file.id) };
   }, [openDeal, files, origins, sorted, stages, stopped]);
   const inOrder = useMemo(() => sorted.flatMap((s) => (byStage.get(s.id) ?? []).filter((d) => d.contact_id)), [sorted, byStage]);
@@ -268,9 +274,10 @@ export function PipelineBoard({
                   money > 0 && formatCurrencyShort(money, defaultCurrency),
                 ].filter(Boolean).join(" · ");
               },
+              sets: startsAt(starts, stage).map((a) => a.name).join(" · ") || undefined,
               open: stage.id === openStageId,
-              // The last one is where people are customers: they have their own page.
-              href: i === path.length - 1 && path.length > 1 ? "/customers" : undefined,
+              // Whoever already bought has their own page.
+              href: reached[i].customers ? "/customers" : undefined,
               onSelect: () => {
                 leave();
                 onStage(stage.id);
@@ -320,7 +327,7 @@ export function PipelineBoard({
 
       {thread?.below}
       {!who && open && (
-        <SomePeople key={open.id} name={open.name} onClose={() => onStage(null)}>
+        <SomePeople key={open.id} name={open.name} stageId={open.id} onClose={() => onStage(null)}>
           {(byStage.get(open.id) ?? []).map(card)}
         </SomePeople>
       )}
@@ -415,8 +422,9 @@ function AsideStage({
 }
 
 /** The people of something that was touched: a stage off the path, from where they can be dragged back to it, or a way in. */
-function SomePeople({ name, onClose, children }: { name: string; onClose: () => void; children: ReactNode[] }) {
+function SomePeople({ name, stageId, onClose, children }: { name: string; stageId?: string; onClose: () => void; children: ReactNode[] }) {
   const t = useTranslations("Pipelines.people");
+  const canSend = useCan("send-messages");
   const ref = useRef<HTMLElement>(null);
   useEffect(() => void ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), []);
   return (
@@ -424,7 +432,13 @@ function SomePeople({ name, onClose, children }: { name: string; onClose: () => 
       <div className="mb-2 flex items-center gap-2 px-3">
         <h2 className="text-base font-medium">{name}</h2>
         <span className="text-sm text-(--ink-2) tabular-nums">{children.length}</span>
-        <Button variant="ghost" size="icon-sm" className="ml-auto" onClick={onClose} aria-label={t("close")} title={t("close")}>
+        {canSend && stageId && (
+          <Link href={`/broadcasts/new?stage=${stageId}`} className="pill ml-auto">
+            <Radio aria-hidden className="size-3.5" />
+            {t("write")}
+          </Link>
+        )}
+        <Button variant="ghost" size="icon-sm" className={cn(!(canSend && stageId) && "ml-auto")} onClick={onClose} aria-label={t("close")} title={t("close")}>
           <X />
         </Button>
       </div>

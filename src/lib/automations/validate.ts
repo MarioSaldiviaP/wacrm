@@ -1,6 +1,7 @@
 import type { AutomationTriggerType } from '@/types'
 import { validateInteractivePayload } from '@/lib/whatsapp/interactive'
 import { getT } from '@/lib/i18n/translate'
+import { isPhase } from '@/lib/pipeline-path'
 import { isValidTimeZone } from './time-of-day'
 import { SEQUENCE_RULE_LIMITS, isValidHours } from './sequence-rules'
 
@@ -77,6 +78,10 @@ function validateOne(step: StepLike, path: string, issues: ValidationIssue[]): v
     case 'send_template':
       if (!nonEmpty(c.template_name)) {
         issues.push({ path: `${path}.template_name`, message: t('templateNameRequired') })
+      }
+      // Meta refuses a template with a blank left in it.
+      if (Object.values((c.variables as Record<string, unknown> | undefined) ?? {}).some((v) => !nonEmpty(v))) {
+        issues.push({ path: `${path}.variables`, message: t('templateVariablesRequired') })
       }
       break
     case 'add_tag':
@@ -163,6 +168,12 @@ function validateOne(step: StepLike, path: string, issues: ValidationIssue[]): v
     case 'close_conversation':
       // No config required.
       break
+    case 'notify_team':
+      if (!nonEmpty(c.text)) issues.push({ path: `${path}.text`, message: t('messageTextRequired') })
+      break
+    case 'create_task':
+      if (!nonEmpty(c.title)) issues.push({ path: `${path}.title`, message: t('titleRequired') })
+      break
     default:
       issues.push({ path, message: t('unknownStepType', { type: step.step_type }) })
   }
@@ -202,6 +213,10 @@ export function validateTriggerForActivation(
   } else if (triggerType === 'time_based') {
     if (!nonEmpty(cfg.schedule)) {
       issues.push({ path: 'trigger.schedule', message: t('scheduleRequired') })
+    }
+  } else if (triggerType === 'stage_reached') {
+    if (!isPhase(cfg.phase)) {
+      issues.push({ path: 'trigger.phase', message: t('stageRequired') })
     }
   } else if (triggerType === 'tag_added') {
     if (!nonEmpty(cfg.tag_id)) {

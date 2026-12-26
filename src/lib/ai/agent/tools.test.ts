@@ -11,8 +11,30 @@ import {
   qualifyScore,
   stageForScore,
   toolResultsFor,
+  isMeeting,
+  saysWhen,
 } from './tools'
 import type { AgentSalesProfile } from './profile'
+
+describe('a day and an hour', () => {
+  it.each([
+    'jueves 10:00', 'El jueves a las 10', 'mañana a las 4 de la tarde', 'martes 29 de diciembre, 15:30 hrs', 'lunes 15 hrs', 'el 15 a las diez',
+    'viernes al mediodía', '15/01 a las 9', '2026-12-31 11:00', 'hoy 5 pm', 'miércoles a las 9 a.m.', 'Thursday at 3', 'January 15, 10 am', 'quinta-feira às 15h',
+    'amanhã 14h30', '목요일 오후 3시', 'mañana en la mañana, a las 11', 'pasado mañana a la una',
+  ])('has both: %s', (text) => expect(saysWhen(text)).toBe(true))
+
+  it.each([
+    'por definir', '', null, 'jueves', 'jueves en la tarde', 'a las 10', 'en la mañana, a las 10', 'el lunes después de las 15:00', 'el lunes entre las 10 y las 11',
+    'jueves a partir de las 9', 'esta semana', 'en 24 horas', 'el lunes en 2 horas de reunión', 'tomorrow morning', 'Monday after 3', '300 pedidos al mes', 'segunda a las 10',
+  ])('lacks one: %s', (text) => expect(saysWhen(text)).toBe(false))
+
+  it('is a meeting only when they will see or call each other', () => {
+    expect(isMeeting('Reunión el jueves a las 10:00 en su oficina')).toBe(true)
+    expect(isMeeting('Que lo llamen el lunes a las 9:30')).toBe(true)
+    expect(isMeeting('Enviar la cotización el lunes a las 10')).toBe(false)
+    expect(isMeeting('Reunión la próxima semana')).toBe(false)
+  })
+})
 
 describe('agent tool definitions', () => {
   it('defines exactly the tools the names list promises', () => {

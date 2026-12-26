@@ -5,6 +5,7 @@ import { isMedium } from '@/lib/contacts/media'
 import { parseOverviewRange } from '@/lib/dashboard/overview'
 import { clientFunnel, type FunnelDeal, type FunnelMessage, type FunnelPerson } from '@/lib/engine/funnel'
 import { loadOrigins, sourcesOf } from '@/lib/engine/origin'
+import type { Phase } from '@/lib/pipeline-path'
 import { busiestPipelineId } from '@/lib/pipelines/busiest'
 import { MAX_LINES } from '@/lib/stream'
 
@@ -67,7 +68,7 @@ export async function GET(request: Request) {
     const [rows, demos, pipelines, deals, account, calls] = await Promise.all([
       readMessages(),
       readDemos(),
-      db.from('pipelines').select('id, stages:pipeline_stages(id, name, position)').eq('account_id', accountId).order('created_at'),
+      db.from('pipelines').select('id, stages:pipeline_stages(id, name, position, phase)').eq('account_id', accountId).order('created_at'),
       db.from('deals').select('contact_id, stage_id, status, pipeline_id, updated_at').eq('account_id', accountId),
       db.from('accounts').select('own_medium').eq('id', accountId).single(),
       db.from('voice_calls').select('contact_id, started_at').eq('account_id', accountId).gte('started_at', since).order('started_at', { ascending: false }),
@@ -84,7 +85,7 @@ export async function GET(request: Request) {
     // Talking on the phone is also being taken care of.
     for (const c of calls.data ?? []) if (c.contact_id) messages.push({ contactId: c.contact_id, conversationId: '', name: '', fromClient: false, at: c.started_at })
 
-    const boards = pipelines.data as unknown as { id: string; stages: { id: string; name: string; position: number }[] }[]
+    const boards = pipelines.data as unknown as { id: string; stages: { id: string; name: string; position: number; phase: Phase | null }[] }[]
     const allDeals = deals.data ?? []
     const open = allDeals.filter((d) => d.status === 'open')
     const board = boards.find((p) => p.id === busiestPipelineId(boards, open))

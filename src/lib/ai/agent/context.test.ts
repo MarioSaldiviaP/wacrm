@@ -287,6 +287,17 @@ describe('buildAgentMessages', () => {
     }
   }
 
+  it('reads the message being answered last, even if a reply crossed with it', async () => {
+    const { db } = dbWith([
+      row({ sender_type: 'bot', content_text: 'Hola, ¿qué vendes?', message_id: 'r1' }),
+      row({ content_text: 'Vendo repuestos', message_id: 'm2' }),
+      row({ content_text: 'Hola', message_id: 'm1' }),
+    ])
+    const out = await buildAgentMessages(db, 'conv-1', { answering: 'm2' })
+    expect(out.map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
+    expect(out.at(-1)!.content).toEqual([{ type: 'text', text: 'Vendo repuestos' }])
+  })
+
   it('reads the media columns and attaches what the loader returns', async () => {
     const fresh = photo({ content_text: 'mira' })
     const { db, select } = dbWith([

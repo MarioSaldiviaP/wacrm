@@ -1,9 +1,12 @@
+import type { Phase } from "@/lib/pipeline-path";
+
 export interface StageLike {
   id: string;
   pipeline_id: string;
   name: string;
   color: string;
   position: number;
+  phase: Phase | null;
 }
 
 export function sortByPosition<T extends StageLike>(stages: readonly T[]): T[] {
@@ -33,5 +36,6 @@ export function buildStageUpdateRows(
       name: s.name,
       color: s.color,
       position: i,
+      phase: s.phase,
     }));
 }

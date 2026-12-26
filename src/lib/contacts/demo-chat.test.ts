@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import en from '../../../messages/en.json'
+import es from '../../../messages/es.json'
+import ko from '../../../messages/ko.json'
+import pt from '../../../messages/pt.json'
 import { createMemoryDb, type MemoryTables } from '@/lib/automations/memory-db.test-helper'
 import {
   DEMO_TAG_COLOR,
@@ -7,9 +11,13 @@ import {
   demoTagNameFor,
   ensureDemoTag,
   findDemoTagIds,
+  findOffLimitsTagIds,
   hasDemoTag,
+  hasOptedOut,
   isDemoContact,
   isDemoTagName,
+  isOffLimitsTagName,
+  OPT_OUT_TAG_NAMES,
 } from './demo-chat'
 
 const A = 'acct-1'
@@ -47,6 +55,23 @@ describe('isDemoTagName', () => {
     for (const name of ['Demo', 'Demo realizada', 'Demos', 'Prueba', 'No contactar', '', null, undefined]) {
       expect(isDemoTagName(name)).toBe(false)
     }
+  })
+})
+
+describe('whoever asked not to be written to', () => {
+  it('is known by the tag the agent puts on, in every language of the app', () => {
+    for (const messages of [en, es, ko, pt]) expect(OPT_OUT_TAG_NAMES).toContain(messages.AgentEngine.optOutTag)
+  })
+  it('is off limits, like a demo chat, and nobody else is', async () => {
+    expect(['NO contactar', 'nao contatar', 'Demo de prueba'].every(isOffLimitsTagName)).toBe(true)
+    expect(['Contactar', 'Demo realizada', '', null, undefined].some(isOffLimitsTagName)).toBe(false)
+    expect(await findOffLimitsTagIds(dbOf(tables()), A)).toEqual(['t-demo', 't-baja'])
+  })
+  it('is looked up for one contact of this account', async () => {
+    const t = tables({ contact_tags: [{ id: 'ct1', contact_id: 'c-out', tag_id: 't-baja' }, { id: 'ct2', contact_id: 'c-demo', tag_id: 't-demo' }] })
+    expect(await hasOptedOut(dbOf(t), A, 'c-out')).toBe(true)
+    expect(await hasOptedOut(dbOf(t), A, 'c-demo')).toBe(false)
+    await expect(hasOptedOut(dbOf(t, ['contact_tags']), A, 'c-out')).rejects.toThrow()
   })
 })
 

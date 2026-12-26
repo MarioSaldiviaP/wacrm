@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { biggestLeak, clientFunnel, stepHref, type FunnelMessage } from './funnel'
 
-const stages = ['Nuevo', 'Por reactivar', 'Tibio', 'Demo', 'Cliente', 'Frío'].map((name) => ({ id: name, name }))
+const stages = ([['Nuevo', 'talking'], ['Por reactivar', 'paused'], ['Tibio', 'qualified'], ['Demo', 'booked'], ['Cliente', 'bought'], ['Frío', 'paused']] as const).map(([name, phase]) => ({ id: name, name, phase }))
 let minute = 0
 const says = (contactId: string, ...who: ('client' | 'us')[]): FunnelMessage[] =>
   who.map((w) => ({ contactId, conversationId: `c-${contactId}`, name: contactId, fromClient: w === 'client', at: new Date(2026, 0, 1, 0, minute++).toISOString() }))
@@ -32,10 +32,10 @@ describe('the client funnel', () => {
     expect(steps.reduce((sum, s) => sum + s.here.length + s.out.length, 0)).toBe(steps[0].count)
     expect(biggestLeak(steps)).toEqual({ step: 0, lost: 3 })
     expect(steps.every((s) => s.reached.length === s.count)).toBe(true)
-    expect(stepHref(steps, 0, 7)).toBe('/dashboard/people?step=talking&range=7')
-    expect(stepHref(steps, 3, 7)).toBe('/customers')
+    expect(stepHref(steps[0], 7)).toBe('/dashboard/people?step=talking&range=7')
+    expect(stepHref(steps[3], 7)).toBe('/customers')
     // Without a pipeline, talking is all there is, and it makes nobody a customer.
-    expect(stepHref(clientFunnel([], [], []), 0, 7)).toBe('/dashboard/people?step=talking&range=7')
+    expect(stepHref(clientFunnel([], [], [])[0], 7)).toBe('/dashboard/people?step=talking&range=7')
   })
 
   it('works without a pipeline and without clients', () => {
@@ -72,7 +72,15 @@ describe('the client funnel', () => {
     expect([at('Tibio'), at('Frío'), at('Cliente', true)]).toEqual([[true], [false], [false]])
   })
 
-  it('takes a won deal to the end', () => {
-    expect(clientFunnel(says('a', 'client'), [{ contactId: 'a', stageId: 'Nuevo', won: true }], stages).map((s) => s.count)).toEqual([1, 1, 1, 1])
+  it('takes a won deal to where people buy, and no further', () => {
+    const won = [{ contactId: 'a', stageId: 'Nuevo', won: true }]
+    expect(clientFunnel(says('a', 'client'), won, stages).map((s) => s.count)).toEqual([1, 1, 1, 1])
+    expect(clientFunnel(says('a', 'client'), won, [...stages, { id: 'Vuelve', name: 'Vuelve', phase: 'returning' }]).map((s) => s.count)).toEqual([1, 1, 1, 1, 0])
+  })
+
+  it('counts being on a list and talking as the conversation, one step', () => {
+    const outbound = [{ id: 'Lista', name: 'Lista', phase: 'listed' as const }, ...stages]
+    const steps = clientFunnel([...says('a', 'client'), ...says('b', 'client')], [{ contactId: 'a', stageId: 'Nuevo', won: false }, { contactId: 'b', stageId: 'Tibio', won: false }], outbound)
+    expect(steps.map((s) => [s.key, s.count])).toEqual([['talking', 2], ['Tibio', 1], ['Demo', 0], ['Cliente', 0]])
   })
 })

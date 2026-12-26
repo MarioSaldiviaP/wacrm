@@ -1,4 +1,4 @@
-import { asideIds, isAsideStage } from '@/lib/pipeline-path'
+import { asideIds, customerIds, isAsideStage, reachOf, type Phase } from '@/lib/pipeline-path'
 import type { Origin } from './origin'
 
 // The whole business as one funnel: the conversation first, then the
@@ -38,6 +38,8 @@ export interface FunnelStep {
   key: string
   /** The stage's own name; the conversation has none. */
   name?: string
+  /** Whoever is here already bought. */
+  customers?: boolean
   count: number
   /** Who got this far and no further, newest first… */
   here: FunnelPerson[]
@@ -47,22 +49,24 @@ export interface FunnelStep {
   reached: string[]
 }
 
-/** The last stage of the pipeline is where people are customers; the conversation never is. */
-export const isCustomerStep = (steps: { name?: string }[], i: number) => i === steps.length - 1 && !!steps[i].name
-
 /** Where a step leads: its people, or the customers' own page. */
-export const stepHref = (steps: { key: string; name?: string }[], i: number, range: number) =>
-  isCustomerStep(steps, i) ? '/customers' : `/dashboard/people?step=${steps[i].key}&range=${range}`
+export const stepHref = (step: Pick<FunnelStep, 'key' | 'customers'>, range: number) =>
+  step.customers ? '/customers' : `/dashboard/people?step=${step.key}&range=${range}`
 
 /** `stages`: the pipeline's, in order. Its first one is where everybody enters: here, the conversation. */
 export function clientFunnel(
   messages: FunnelMessage[],
   deals: FunnelDeal[],
-  stages: { id: string; name: string }[],
+  stages: { id: string; name: string; phase?: Phase | null }[],
 ): FunnelStep[] {
-  const path = stages.filter((s) => !isAsideStage(s.name))
+  const path = stages.filter((s) => !isAsideStage(s))
   const aside = asideIds(stages)
-  const steps = [{ key: 'talking', name: undefined as string | undefined }, ...path.slice(1).map((s) => ({ key: s.id, name: s.name }))]
+  const customers = customerIds(path)
+  // To be on a list, or to talk, is the conversation itself, whatever they call it.
+  const steps: Pick<FunnelStep, 'key' | 'name' | 'customers'>[] = [
+    { key: 'talking' },
+    ...path.filter((s, i) => i > 0 && s.phase !== 'listed' && s.phase !== 'talking').map((s) => ({ key: s.id, name: s.name, customers: customers.has(s.id) })),
+  ]
 
   const people = new Map<string, { person: FunnelPerson; step: number; last: string }>()
   for (const m of [...messages].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
@@ -87,8 +91,8 @@ export function clientFunnel(
       if (aside.has(d.stageId)) parked.add(p.person.id)
       else p.person.deal = true
     }
-    const at = d.won ? path.length - 1 : path.findIndex((s) => s.id === d.stageId)
-    p.step = Math.max(p.step, at)
+    const got = path[reachOf(path, { stage_id: d.stageId, status: d.won ? 'won' : 'open' })]
+    p.step = Math.max(p.step, steps.findIndex((s) => s.key === got?.id))
   }
 
   const all = [...people.values()].sort((a, b) => Date.parse(b.last) - Date.parse(a.last))

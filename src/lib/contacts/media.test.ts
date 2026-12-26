@@ -18,6 +18,16 @@ describe('the media people come from', () => {
     expect(mediumSaid('Buenas! los encontré por Google Maps, tienen stock?')).toBe('google')
     expect(mediumSaid('Hola, llegué por un video de You Tube')).toBe('youtube')
     expect(mediumSaid('Vengo desde Linked In')).toBe('linkedin')
+    expect(mediumSaid('Buenas, me los recomendó un colega')).toBe('referral')
+    expect(mediumSaid('Hola, vengo recomendado por Juan')).toBe('referral')
+    expect(mediumSaid('los conocimos en Expomin y quedamos en hablar')).toBe('event')
+    expect(mediumSaid('Hola! los escuché en la radio')).toBe('offline')
+    // The network comes before the ad, wherever it was seen.
+    expect(mediumSaid('Hola, vi su aviso de la feria en Instagram')).toBe('instagram')
+    expect(mediumSaid('¿Qué modelo me recomiendan? ¿me recomendarías el azul?')).toBeNull()
+    expect(mediumSaid('Hola, vi una radio en su página web')).toBe('web')
+    expect(mediumSaid('¿Exportan? vi que son exportadores')).toBeNull()
+    expect(mediumSaid('¿Tienen el volante del Yaris? ¿ya les llegó el letrero?')).toBeNull()
     expect(mediumSaid('Hola, quiero publicar un aviso en Instagram')).toBeNull()
     expect(mediumSaid('¿Me mandan la cotización al correo?')).toBeNull()
     expect(mediumSaid('Hola! precio?')).toBeNull()
@@ -27,6 +37,9 @@ describe('the media people come from', () => {
   it('knows one by the name a list gives it', () => {
     expect(['LinkedIn', ' Google Ads', 'Correo', 'Página web', 'call', 'Meta Ads', 'toString', '', 7].map(mediumNamed)).toEqual([
       'linkedin', 'google', 'email', 'web', 'call', 'ad', null, null, null,
+    ])
+    expect(['Referido', 'recomendación', 'Feria Expomin', 'Evento', 'Aviso en radio', 'Publicidad tradicional', 'Exportadora'].map(mediumNamed)).toEqual([
+      'referral', 'referral', 'event', 'event', 'offline', 'offline', null,
     ])
   })
 

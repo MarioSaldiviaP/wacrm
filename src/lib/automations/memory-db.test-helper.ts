@@ -105,7 +105,14 @@ export function createMemoryDb(tables: MemoryTables, options: MemoryDbOptions = 
       },
       in: (k: string, vs: unknown[]) => (checks.push((r) => vs.includes(r[k] ?? null)), b),
       eq: (k: string, v: unknown) => (checks.push((r) => (r[k] ?? null) === v), b),
+      neq: (k: string, v: unknown) => (checks.push((r) => (r[k] ?? null) !== v), b),
+      match: (row: Row) => (checks.push((r) => Object.entries(row).every(([k, v]) => (r[k] ?? null) === v)), b),
       is: (k: string, v: unknown) => (checks.push((r) => (r[k] ?? null) === v), b),
+      not: (k: string, op: 'is' | 'in', v: string | null) => {
+        const listed = op === 'in' ? v!.slice(1, -1).split(',') : null
+        checks.push((r) => (listed ? !listed.includes(String(r[k])) : (r[k] ?? null) !== v))
+        return b
+      },
       gt: (k: string, v: unknown) => (checks.push((r) => cmp(r[k], v) > 0), b),
       gte: (k: string, v: unknown) => (checks.push((r) => cmp(r[k], v) >= 0), b),
       lt: (k: string, v: unknown) => (checks.push((r) => r[k] != null && cmp(r[k], v) < 0), b),

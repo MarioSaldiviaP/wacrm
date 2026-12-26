@@ -14,6 +14,8 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
+  // Gone with its deal, and deals are checked.
+  "deal_moves",
 ]);
 
 function accountScopedTables(): Set<string> {

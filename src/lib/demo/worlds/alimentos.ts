@@ -4,7 +4,7 @@ import type { DemoWorld } from '../world'
 export const alimentos: DemoWorld = {
   company: 'Alimentos Pehual',
   pipeline: 'Almacenes nuevos',
-  stages: ['Escribió', 'Pidió lista', 'Primer pedido', 'Repitió', 'Compra seguido', 'Por reactivar'],
+  stages: [['Escribió', 'talking'], ['Pidió lista', 'qualified'], ['Primer pedido', 'bought'], ['Repitió', 'returning'], ['Compra seguido', 'returning'], ['Por reactivar', 'paused']],
   people: [
     {
       name: 'Rosa Cárcamo', company: 'Almacén Doña Rosa', tag: 'Almacén', zone: 'Talca', seller: 'Paola Ríos',

@@ -5,7 +5,6 @@ import { createMemoryDb, type MemoryTables } from '@/lib/automations/memory-db.t
 import { BroadcastError, type BroadcastPlan } from './broadcast-core';
 import {
   cancelScheduledBroadcast,
-  EXCLUDED_AT_SEND_REASON,
   SCHEDULED_PER_TICK,
   startDueScheduledBroadcasts,
 } from './broadcast-schedule';
@@ -82,6 +81,7 @@ function deps(overrides: Partial<Record<'claim' | 'release' | 'plan' | 'finalize
       plan: plan(id),
       remaining: 0,
       unsendable: 0,
+      excluded: 0,
     })),
     finalize: vi.fn(async () => {}),
     ...overrides,
@@ -112,24 +112,10 @@ describe('startDueScheduledBroadcasts', () => {
     expect(second.started).toHaveLength(0);
   });
 
-  it('skips recipients tagged after scheduling: own exclusions and demo chats', async () => {
-    const t = tables({
-      contact_tags: [
-        { contact_id: 'c1', tag_id: 'tag-nocontact' },
-        { contact_id: 'c2', tag_id: 'tag-demo' },
-        // A demo tag of ANOTHER account must not count here.
-        { contact_id: 'c3', tag_id: 'tag-other-acct-demo' },
-      ],
-    });
-    const res = await startDueScheduledBroadcasts(asDb(t), NOW, deps());
+  it('says how many the plan left out for what changed since it was scheduled', async () => {
+    const d = deps({ plan: vi.fn(async () => ({ plan: plan('bc-due'), remaining: 0, unsendable: 0, excluded: 2 })) });
+    const res = await startDueScheduledBroadcasts(asDb(tables()), NOW, d);
     expect(res.excluded).toBe(2);
-    const byId = Object.fromEntries(t.broadcast_recipients.map((r) => [r.id, r]));
-    expect(byId.r1.status).toBe('failed');
-    expect(byId.r1.error_message).toBe(EXCLUDED_AT_SEND_REASON);
-    expect(byId.r2.status).toBe('failed');
-    expect(byId.r3.status).toBe('pending');
-    // Another broadcast's row for the same contact is untouched.
-    expect(byId.r9.status).toBe('pending');
   });
 
   it('leaves it alone when another pass holds the delivery lock', async () => {

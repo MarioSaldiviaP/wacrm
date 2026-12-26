@@ -15,6 +15,10 @@ export const MEDIA = {
   ad: 'inbound',
   social: 'inbound',
   web: 'inbound',
+  // Somebody who knows us sent them, they met us at a fair, or saw us on paper, on the street, on the radio.
+  referral: 'inbound',
+  event: 'inbound',
+  offline: 'inbound',
   direct: 'inbound',
   broadcast: 'outbound',
   email: 'outbound',
@@ -26,7 +30,7 @@ export type Medium = keyof typeof MEDIA
 export const isMedium = (value: unknown): value is Medium => typeof value === 'string' && Object.hasOwn(MEDIA, value)
 
 /** WhatsApp doesn't say it when somebody comes from one of these: their link does. */
-export const LINKED = ['instagram', 'facebook', 'linkedin', 'youtube', 'google', 'web', 'email'] as const satisfies Medium[]
+export const LINKED = ['instagram', 'facebook', 'linkedin', 'youtube', 'google', 'web', 'referral', 'event', 'offline', 'email'] as const satisfies Medium[]
 
 const SITES: [site: RegExp, Medium][] = [
   [/(^|\.)(instagram\.com|ig\.me)$/, 'instagram'],
@@ -52,6 +56,9 @@ const WORDS: [word: RegExp, Medium][] = [
   [/google/, 'google'],
   [/mail|correo|이메일/, 'email'],
   [/web|site|웹/, 'web'],
+  [/referid|referr|recomend|indica[cç]|boca|word of mouth|추천|소개/, 'referral'],
+  [/\bferias?\b|\bfeira|\bexpo(?!rt)|\bevent|trade ?show|\bfair|박람회|행사/, 'event'],
+  [/tradicional|offline|impres|print|diario|peri[oó]dico|jornal|newspaper|revista|magazine|radio|r[aá]dio|\btv\b|televis|letrero|cartel|afiche|volante|folleto|flyer|billboard|outdoor|인쇄|신문|잡지|라디오|전단/, 'offline'],
   [/meta|anuncio|\bads?\b/, 'ad'],
 ]
 
@@ -68,11 +75,19 @@ const SAID = [
   // «YouTube에서 보고»
   /(instagram|facebook|linkedin|youtube|google|웹사이트|이메일)\s?(?:에서|을|를)/i,
 ]
+/** Who says it without naming a medium: only what already happened («me recomendaron», never «¿qué me recomiendas?»). */
+const TOLD: [way: RegExp, Medium][] = [
+  [/(?:^|\P{L})(?:recomendaron|recomend[oó]|recomendou|recomendaram|indicaram|indicou|(?:recomendad|referid|indicad)[oa]s? por|(?:was|were|been) (?:recommended|referred)|recommended you)(?!\p{L})|추천받|소개받/iu, 'referral'],
+  // «los conocí en la feria», «los vi en Expomin»
+  [/(?:conoc|conhec|encontr|(?:^|\P{L})(?:vi|vim|vimos|met|saw|found)(?!\p{L}))[^.!?\n]{0,30}?(?:^|\P{L})(?:ferias?|feiras?|expo(?!rt|n[ie])\p{L}*|eventos?|trade show|fair)(?!\p{L})|(?:박람회|행사)에서/iu, 'event'],
+  // «vi su aviso impreso», «los escuché en la radio»
+  [/(?:^|\P{L})(?:impress?[oa]|printed ad|(?:vi|vimos|escuch\p{L}+|encontr\p{L}+|saw|heard|ouvi)(?!\p{L})[^.!?\n]{0,30}? (?:en|em|na|no|in|on) (?:la |el |un |una |the |a )?(?:diario|peri[oó]dico|jornal|newspaper|revista|magazine|radio|r[aá]dio|tele|tv|televisi[oó]n|televisão|letrero|afiche|cartel|billboard|outdoor))(?!\p{L})|인쇄 광고/iu, 'offline'],
+]
 
 /** The medium a first message names, as the link of each medium writes it or in their own words. */
 export function mediumSaid(text: string | null | undefined): Medium | null {
   const said = SAID.map((way) => way.exec(text ?? '')?.[1]).find(Boolean)?.toLowerCase()
-  return said ? WORDS.find(([word]) => word.test(said))![1] : null
+  return said ? WORDS.find(([word]) => word.test(said))![1] : (TOLD.find(([way]) => way.test(text ?? ''))?.[1] ?? null)
 }
 
 /** A link that opens the chat with that first message already written. */

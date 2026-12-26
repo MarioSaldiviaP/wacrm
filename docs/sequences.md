@@ -19,6 +19,22 @@ needs no secret copied by hand**.
 
 Nothing changes for an automation without rules: the tests pin that a
 plain wait still goes on whatever happened meanwhile, exactly as before.
+With or without rules, a run ends as soon as its contact asks not to be
+contacted.
+
+## Starting at a stage
+
+The trigger **Gets to a stage** starts an automation when a deal gets to
+Listed, Talking, Qualified, Booked, Quoted, Bought, Returning, On hold
+or Out, whatever that stage is called in the pipeline. The scheduler picks
+the moves up once they have stood for two minutes, so a card dropped on
+the wrong stage starts nothing. Neither does stepping back along the path,
+or opening again a sale that had been closed. Somebody with two deals that
+get there together starts it once, and a deal the automation itself opens
+starts nothing by where it lands. When the deal leaves that stage, the
+runs it started there end.
+
+Two steps go with it: **Alert the team** and **Leave a task**.
 
 ## Rules
 

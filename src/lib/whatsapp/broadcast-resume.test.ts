@@ -4,6 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { BroadcastError } from './broadcast-core';
 import {
   claimBroadcastDelivery,
+  EXCLUDED_AT_SEND_REASON,
+  MOVED_ON_REASON,
+  NO_PHONE_REASON,
   planBroadcastResume,
   releaseBroadcastDelivery,
   RESUME_MAX_PER_REQUEST,
@@ -131,6 +134,8 @@ interface PlanFixture {
   recipientCount?: number;
   config?: Record<string, unknown> | null;
   templates?: Record<string, unknown>[];
+  tags?: { id: string; name: string }[];
+  places?: { contact_id: string; phase: string; stage_id: string | null }[];
 }
 
 interface PlanWrites {
@@ -138,11 +143,20 @@ interface PlanWrites {
   failedIds?: unknown;
   failedIdBatches?: unknown[];
   failedUpdate?: Record<string, unknown>;
+  /** Who was left out, by reason. */
+  left?: Record<string, unknown>;
   ranges?: [number, number][];
 }
 
 function planDb(fx: PlanFixture, writes: PlanWrites = {}): SupabaseClient {
   return {
+    rpc: (_name: string, args: { p_account_id: string }) => {
+      const b: Record<string, unknown> = {
+        order: () => b,
+        range: async (from: number) => ({ data: from || args.p_account_id !== 'acct-1' ? [] : (fx.places ?? []), error: null }),
+      };
+      return b;
+    },
     from(table: string) {
       let range: [number, number] | null = null;
       const b: Record<string, unknown> = {
@@ -158,6 +172,7 @@ function planDb(fx: PlanFixture, writes: PlanWrites = {}): SupabaseClient {
           if (col === 'status') writes.statusFilter = vals;
           if (col === 'id') {
             writes.failedIds = vals;
+            writes.left = { ...writes.left, [String(writes.failedUpdate?.error_message)]: vals };
             writes.failedIdBatches = [...(writes.failedIdBatches ?? []), vals];
           }
           return b;
@@ -188,6 +203,7 @@ function planDb(fx: PlanFixture, writes: PlanWrites = {}): SupabaseClient {
           if (table === 'message_templates') {
             return resolve({ data: fx.templates ?? [], error: null });
           }
+          if (table === 'tags') return resolve({ data: fx.tags ?? [], error: null });
           return resolve({ data: [], error: null });
         },
       };
@@ -208,11 +224,13 @@ function recipient(
   id: string,
   phone: string | null,
   params: unknown = ['A123'],
+  tags: string[] = [],
 ) {
   return {
     id,
+    contact_id: `contact-${id}`,
     template_params: params,
-    contact: phone ? { phone } : null,
+    contact: phone ? { phone, contact_tags: tags.map((tag_id) => ({ tag_id })) } : null,
   };
 }
 
@@ -335,6 +353,64 @@ describe('planBroadcastResume', () => {
     expect(writes.failedIds).toEqual(['r2', 'r3']);
     expect(writes.failedUpdate?.status).toBe('failed');
     expect(plan.planned).toHaveLength(1);
+  });
+
+  it('leaves out whoever must not get it any more, and says why', async () => {
+    const writes: PlanWrites = {};
+    const { plan, unsendable, excluded } = await planBroadcastResume(
+      planDb(
+        {
+          broadcast: { ...BROADCAST, audience_filter: { type: 'tags', excludeTagIds: ['tag-mine'] } },
+          config: CONFIG,
+          tags: [
+            { id: 'tag-out', name: 'No contactar' },
+            { id: 'tag-demo', name: 'Demo de prueba' },
+            { id: 'tag-lead', name: 'Lead' },
+          ],
+          recipients: [
+            recipient('goes', '+15550000001', [], ['tag-lead']),
+            recipient('opted-out', '+15550000002', [], ['tag-lead', 'tag-out']),
+            recipient('demo', '+15550000003', [], ['tag-demo']),
+            recipient('excluded', '+15550000004', [], ['tag-mine']),
+            recipient('no-phone', null),
+          ],
+        },
+        writes,
+      ),
+      'acct-1',
+      'bc-1',
+      'failed',
+    );
+    expect(plan.planned.map((p) => p.recipientRowId)).toEqual(['goes']);
+    expect(writes.left).toEqual({
+      [EXCLUDED_AT_SEND_REASON]: ['opted-out', 'demo', 'excluded'],
+      [NO_PHONE_REASON]: ['no-phone'],
+    });
+    expect({ unsendable, excluded }).toEqual({ unsendable: 1, excluded: 3 });
+  });
+
+  it('goes only to who is still where the campaign was for', async () => {
+    const writes: PlanWrites = {};
+    const { plan, excluded } = await planBroadcastResume(
+      planDb(
+        {
+          broadcast: { ...BROADCAST, audience_filter: { type: 'stage', phases: ['quoted'] } },
+          config: CONFIG,
+          recipients: [recipient('still', '+15550000001'), recipient('bought', '+15550000002')],
+          places: [
+            { contact_id: 'contact-still', phase: 'quoted', stage_id: 's1' },
+            { contact_id: 'contact-bought', phase: 'bought', stage_id: null },
+          ],
+        },
+        writes,
+      ),
+      'acct-1',
+      'bc-1',
+      'pending',
+    );
+    expect(plan.planned.map((p) => p.recipientRowId)).toEqual(['still']);
+    expect(writes.left).toEqual({ [MOVED_ON_REASON]: ['bought'] });
+    expect(excluded).toBe(1);
   });
 
   it('caps one pass and reports the leftover', async () => {

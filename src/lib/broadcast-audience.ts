@@ -7,7 +7,11 @@ import {
 } from '@/lib/contacts/phone-country';
 import { fetchAllInChunks, fetchAllPages } from '@/lib/supabase/paged-query';
 import type { Contact } from '@/types';
-import { findDemoTagIds } from '@/lib/contacts/demo-chat';
+import { normalizeKey } from '@/lib/contacts/dedupe';
+import { findOffLimitsTagIds } from '@/lib/contacts/demo-chat';
+import type { Medium } from '@/lib/contacts/media';
+import { loadOrigins } from '@/lib/engine/origin';
+import type { Phase } from '@/lib/pipeline-path';
 
 export type CustomFieldOperator = 'is' | 'is_not' | 'contains';
 
@@ -17,15 +21,27 @@ export interface CustomFieldFilter {
   value: string;
 }
 
-export type AudienceType = 'all' | 'tags' | 'custom_field' | 'csv';
+export type AudienceType = 'all' | 'stage' | 'tags' | 'custom_field' | 'csv';
 
 export interface CsvAudienceRow {
   phone: string;
   name?: string;
 }
 
+/** A stage of a pipeline, as it was called when chosen. */
+export interface AskedStage {
+  id: string;
+  name: string;
+}
+
 export interface AudienceConfig {
   type: AudienceType;
+  /** Whoever is in one of these steps, whatever their stage is called… */
+  phases?: Phase[];
+  /** …or in one of these stages and no other of the same step… */
+  stages?: AskedStage[];
+  /** …and came through one of these media. None: whatever brought them. */
+  media?: Medium[];
   tagIds?: string[];
   customField?: CustomFieldFilter;
   csvContacts?: CsvAudienceRow[];
@@ -79,6 +95,42 @@ export function fetchCustomFieldContactIds(
     });
     return new Set(rows.map((row) => row.contact_id));
   });
+}
+
+/** Where a contact is now, in the steps every sale takes (migration 092). */
+export interface Place {
+  contact_id: string;
+  phase: Phase;
+  stage_id: string | null;
+}
+
+/** Where everybody is. `accountId`: for the server, which sees every account. */
+export function fetchPlaces(db: SupabaseClient, accountId?: string): Promise<Place[]> {
+  return withContext('stages', () =>
+    fetchAllPages<Place>((from, to) =>
+      db
+        .rpc('contact_phases', accountId ? { p_account_id: accountId } : {})
+        .order('contact_id')
+        .range(from, to),
+    ),
+  );
+}
+
+type Steps = Pick<AudienceConfig, 'phases' | 'stages'>;
+export const isAt = (place: Place, { phases, stages }: Steps): boolean =>
+  Boolean(phases?.includes(place.phase) || stages?.some((s) => s.id === place.stage_id));
+export const hasSteps = ({ phases, stages }: Steps): boolean =>
+  Boolean(phases?.length || stages?.length);
+
+async function fetchStageContactIds(
+  db: SupabaseClient,
+  audience: AudienceConfig,
+): Promise<Set<string>> {
+  const { media } = audience;
+  const ids = (await fetchPlaces(db)).filter((p) => isAt(p, audience)).map((p) => p.contact_id);
+  if (!media?.length) return new Set(ids);
+  const origins = await loadOrigins(db, ids);
+  return new Set(ids.filter((id) => media.includes(origins.get(id)!.key)));
 }
 
 export function fetchContactsByIds(
@@ -137,22 +189,36 @@ function csvRowsInCountry(audience: AudienceConfig): CsvAudienceRow[] {
 
 async function fetchCountryFilter(
   db: SupabaseClient,
-  audience: AudienceConfig,
+  audience: Pick<AudienceConfig, 'countryCode'>,
 ): Promise<Set<string> | null> {
   const pattern = phoneCountryLikePattern(audience.countryCode);
   return pattern ? fetchCountryContactIds(db, pattern) : null;
 }
 
-async function fetchExcludedIds(
+export async function fetchExcludedIds(
   db: SupabaseClient,
-  audience: AudienceConfig,
+  audience: Pick<AudienceConfig, 'excludeTagIds'>,
 ): Promise<Set<string>> {
-  // Demo chats (the team trying the system) are never an audience,
-  // whatever tags the broadcast asks for or leaves out.
-  const demoTagIds = await withContext('demo tag', () => findDemoTagIds(db));
-  const tagIds = [...new Set([...(audience.excludeTagIds ?? []), ...demoTagIds])];
+  // Demo chats (the team trying the system) and whoever asked not to be
+  // written to are never an audience, whatever tags the broadcast asks
+  // for or leaves out.
+  const offLimits = await withContext('off-limits tags', () => findOffLimitsTagIds(db));
+  const tagIds = [...new Set([...(audience.excludeTagIds ?? []), ...offLimits])];
   if (tagIds.length === 0) return new Set();
   return fetchTaggedContactIds(db, tagIds);
+}
+
+/** Where those who would get it are: nobody left out, nor from another country. */
+export async function fetchReachable(
+  db: SupabaseClient,
+  audience: Pick<AudienceConfig, 'excludeTagIds' | 'countryCode'>,
+): Promise<Place[]> {
+  const [places, excluded, inCountry] = await Promise.all([
+    fetchPlaces(db),
+    fetchExcludedIds(db, audience),
+    fetchCountryFilter(db, audience),
+  ]);
+  return places.filter((p) => !excluded.has(p.contact_id) && (!inCountry || inCountry.has(p.contact_id)));
 }
 
 function hasCustomFieldFilter(
@@ -165,6 +231,9 @@ async function fetchAudienceContactIds(
   db: SupabaseClient,
   audience: AudienceConfig,
 ): Promise<Set<string> | null> {
+  if (audience.type === 'stage' && hasSteps(audience)) {
+    return fetchStageContactIds(db, audience);
+  }
   if (audience.type === 'tags' && audience.tagIds && audience.tagIds.length > 0) {
     return fetchTaggedContactIds(db, audience.tagIds);
   }
@@ -214,9 +283,12 @@ export async function countAudience(
   if (hasUnknownCountry(audience)) return 0;
 
   if (audience.type === 'csv') {
-    return audience.csvContacts && audience.csvContacts.length > 0
-      ? csvRowsInCountry(audience).length
-      : null;
+    if (!audience.csvContacts?.length) return null;
+    const rows = csvRowsInCountry(audience);
+    const excluded = await fetchExcludedIds(db, audience);
+    if (excluded.size === 0) return rows.length;
+    const out = new Set((await fetchContactsByIds(db, [...excluded])).map((c) => normalizeKey(c.phone)));
+    return rows.filter((row) => !out.has(normalizeKey(row.phone))).length;
   }
 
   if (audience.type === 'all' && phoneCountryLikePattern(audience.countryCode)) {

@@ -45,6 +45,7 @@ interface ContactSidebarProps {
 
 export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
+  const tPhases = useTranslations("Pipelines.phases");
   const dateLocale = getDateLocale(useLocale());
 
   const { accountId, accountRole } = useAuth();
@@ -283,7 +284,8 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
               ) : (
                 deals.map((deal) => (
                   <div key={deal.id} title={deal.title} className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="truncate">{deal.stage?.name ?? deal.title}</span>
+                    {/* A closed one says how it ended: the column it was left in no longer does. */}
+                    <span className="truncate">{deal.status === "won" ? tPhases("bought") : deal.status === "lost" ? tPhases("lost") : (deal.stage?.name ?? deal.title)}</span>
                     <span className="shrink-0 text-(--ink-2) tabular-nums">{formatCurrency(deal.value, deal.currency)}</span>
                   </div>
                 ))

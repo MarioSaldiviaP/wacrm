@@ -9,7 +9,7 @@ import { FlowFunnel } from "@/components/ui/flow-funnel";
 import { useAuth } from "@/hooks/use-auth";
 import { formatCurrency, formatCurrencyShort } from "@/lib/currency";
 import { bestWay, sourcesOf, type Origin, type Share } from "@/lib/engine/origin";
-import { isAsideStage, type pathFunnel } from "@/lib/pipeline-path";
+import { customerIds, daysIn, isAsideStage, type pathFunnel } from "@/lib/pipeline-path";
 import { cn } from "@/lib/utils";
 import type { Deal, PipelineStage } from "@/types";
 
@@ -31,23 +31,19 @@ export function inView(view: DealView, d: Deal, stopped: ReadonlySet<string>) {
 
 /**
  * Weighted pipeline value: value × per-stage probability.
- * First stage ≈ 10%, stages interpolate up to 90% before the final stage,
- * final stage (Won) = 100%. Lost deals excluded; stages outside the path
- * (cold, discarded, to reactivate) weigh nothing.
+ * First stage ≈ 10%, stages interpolate up to 90% before the ones where
+ * people have bought, which are 100%. Lost deals excluded; stages outside
+ * the path (cold, discarded, to reactivate) weigh nothing.
  */
 function computeStageProbability(
   stage: PipelineStage,
   sortedStages: PipelineStage[],
 ): number {
-  const n = sortedStages.length;
-  if (n <= 1) return 1;
-  const index = sortedStages.findIndex((s) => s.id === stage.id);
-  if (index < 0) return 0;
-  if (index === n - 1) return 1;
-  const slots = n - 1;
-  if (slots <= 1) return 0.1;
-  const t = index / (slots - 1);
-  return 0.1 + t * (0.9 - 0.1);
+  const customers = customerIds(sortedStages);
+  if (customers.has(stage.id) || sortedStages.length <= 1) return 1;
+  const going = sortedStages.filter((s) => !customers.has(s.id));
+  const index = going.findIndex((s) => s.id === stage.id);
+  return index < 0 ? 0 : 0.1 + (index / Math.max(1, going.length - 1)) * 0.8;
 }
 
 /** The figures of a pipeline as one line of text. Picking one brings its deals forward. */
@@ -72,7 +68,7 @@ export function PipelineFigures({
   const stats = useMemo(() => {
     const active = deals.filter((d) => d.status !== "lost");
     const totalValue = active.reduce((sum, d) => sum + Number(d.value || 0), 0);
-    const path = [...stages].sort((a, b) => a.position - b.position).filter((s) => !isAsideStage(s.name));
+    const path = [...stages].sort((a, b) => a.position - b.position).filter((s) => !isAsideStage(s));
     const stageById = new Map(path.map((s) => [s.id, s]));
     const weightedValue = active.reduce((sum, d) => {
       const stage = stageById.get(d.stage_id);
@@ -122,6 +118,7 @@ export function PipelineFigures({
 /** How many deals made it to each stage, what they are worth and what brought them in. */
 export function PipelineFunnel({
   funnel,
+  stages,
   deals,
   origins,
   stageId,
@@ -129,6 +126,8 @@ export function PipelineFunnel({
   children,
 }: {
   funnel: ReturnType<typeof pathFunnel>;
+  /** The pipeline's, in order. */
+  stages: PipelineStage[];
   /** The ones it counts. */
   deals: Deal[];
   /** What brought each contact in, by id. */
@@ -142,18 +141,19 @@ export function PipelineFunnel({
   const t = useTranslations("Pipelines.analytics");
   const { defaultCurrency } = useAuth();
   const [own] = useOwnMedium();
-  const { sources, worth } = useMemo(() => {
+  const { sources, worth, days } = useMemo(() => {
     const byId = new Map(deals.map((d) => [d.id, d]));
     const from = (id: string) => origins.get(byId.get(id)?.contact_id ?? "");
     return {
       sources: sourcesOf(funnel.map((s) => ({ reached: s.ids, here: [] })), from, own),
+      days: daysIn(stages.filter((s) => !isAsideStage(s)), deals.map((d) => d.moves ?? [])),
       worth: (ids: string[], way?: Share) =>
         ids.reduce((sum, id) => {
           const medium = from(id)?.key;
           return way && !(medium && way.media.includes(medium)) ? sum : sum + Number(byId.get(id)?.value || 0);
         }, 0),
     };
-  }, [funnel, deals, origins, own]);
+  }, [funnel, stages, deals, origins, own]);
   const ways = useWaysIn(sources);
   const best = bestWay(funnel.map((s) => s.count), sources);
   if (!funnel[0]?.count) {
@@ -175,10 +175,11 @@ export function PipelineFunnel({
         value: s.count,
         note: (way) => {
           const money = worth(s.ids, way);
-          return money > 0 ? formatCurrencyShort(money, defaultCurrency) : "";
+          const stay = days[i];
+          return [money > 0 && formatCurrencyShort(money, defaultCurrency), stay !== null && t("days", { days: Math.round(stay) })].filter(Boolean).join(" · ");
         },
-        // The last one is where people are customers: they have their own page.
-        ...(i === funnel.length - 1 ? { href: "/customers" } : { onSelect: () => onStage(s.id), selected: s.id === stageId }),
+        // Whoever already bought has their own page.
+        ...(s.customers ? { href: "/customers" } : { onSelect: () => onStage(s.id), selected: s.id === stageId }),
       }))}
     >
       {children}

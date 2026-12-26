@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import {
   loadStepsTree,
   replaceSteps,
+  templatesNotReady,
   type BuilderStepInput,
 } from '@/lib/automations/steps-tree'
 import {
@@ -116,12 +117,11 @@ export async function PATCH(
   if (willBeActive) {
     const mergedTriggerType = (update.trigger_type ?? existing.trigger_type) as string
     const mergedTriggerConfig = update.trigger_config ?? existing.trigger_config
-    const mergedSteps = Array.isArray(body.steps)
-      ? (body.steps as { step_type: string; step_config: Record<string, unknown> }[])
-      : await loadStepsTree(id)
+    const mergedSteps = Array.isArray(body.steps) ? (body.steps as BuilderStepInput[]) : await loadStepsTree(id)
     const issues = [
       ...validateTriggerForActivation(mergedTriggerType, mergedTriggerConfig),
       ...validateStepsForActivation(mergedSteps),
+      ...(await templatesNotReady(accountId, mergedSteps)),
     ]
     if (issues.length > 0) {
       return NextResponse.json(

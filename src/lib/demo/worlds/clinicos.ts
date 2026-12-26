@@ -4,7 +4,7 @@ import type { DemoWorld } from '../world'
 export const clinicos: DemoWorld = {
   company: 'Insumos Amancay',
   pipeline: 'Clientes nuevos',
-  stages: ['Consulta', 'Cotizado', 'Probando muestra', 'Primer pedido', 'Cliente', 'Por reactivar'],
+  stages: [['Consulta', 'talking'], ['Cotizado', 'quoted'], ['Probando muestra', 'quoted'], ['Primer pedido', 'bought'], ['Cliente', 'returning'], ['Por reactivar', 'paused']],
   people: [
     {
       name: 'Loreto Aguayo', company: 'Clínica Dental Los Aromos', tag: 'Clínica dental', zone: 'Ñuñoa', seller: 'Ignacia Sandoval',

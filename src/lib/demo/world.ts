@@ -1,7 +1,7 @@
 import type { CareKind, CareStatus } from '@/lib/clients/care'
 import type { Medium } from '@/lib/contacts/media'
 import type { ErpOrder } from '@/lib/erp/types'
-import { isAsideStage } from '@/lib/pipeline-path'
+import { dealPhase, isAsideStage, newsOf, type Phase } from '@/lib/pipeline-path'
 import { FRESH, HOLIDAYS, MARK, momentAt, nextStep, type Visit, type VisitOutcome } from '@/lib/visits/plan'
 import { VISIT_MESSAGES, visitParams, visitTemplatePayload, visitText, visitWhen } from '@/lib/visits/templates'
 import type { DemoRecord } from '@/lib/voice/demo'
@@ -92,8 +92,8 @@ type Basket = [code: string, quantity: number][]
 export interface DemoWorld {
   company: string
   pipeline: string
-  /** The last one that isn't set aside is where people are customers. */
-  stages: string[]
+  /** What it calls each one, and what it means. The last one that isn't set aside is where deals are won. */
+  stages: [name: string, phase: Phase][]
   people: DemoPerson[]
   /** The rest of the portfolio: who they are and how they buy. */
   rest: [company: string, name: string, tag: string, zone: string, seller: string, last: number, every: number, monthly: number, noBuy?: string][]
@@ -275,7 +275,7 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
   const rows = {
     tags: [] as Row[], contacts: [] as Row[], contact_tags: [] as Row[], customer_care: [] as Row[],
     pipelines: [] as Row[], pipeline_stages: [] as Row[], conversations: [] as Row[], messages: [] as Row[],
-    deals: [] as Row[], care_items: [] as Row[], voice_calls: [] as Row[], notifications: [] as Row[],
+    deals: [] as Row[], deal_moves: [] as Row[], care_items: [] as Row[], voice_calls: [] as Row[], notifications: [] as Row[],
     ai_knowledge_documents: [] as Row[], quick_replies: [] as Row[], message_templates: [] as Row[],
     broadcasts: [] as Row[], broadcast_recipients: [] as Row[], automations: [] as Row[], automation_steps: [] as Row[], automation_logs: [] as Row[],
   }
@@ -297,12 +297,14 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
     return tags.get(name)!
   }
 
-  const customers = world.stages.filter((s) => !isAsideStage(s)).at(-1)
+  const path = world.stages.filter(([, phase]) => !isAsideStage({ phase })).map(([name]) => name)
+  const customers = path.at(-1)
+  const meaning = new Map(world.stages)
   const pipelineId = id()
   rows.pipelines.push({ id: pipelineId, ...own, name: world.pipeline, created_at: old })
   const stages = new Map(
-    world.stages.map((name, position) => {
-      const stage = { id: id(), pipeline_id: pipelineId, name, color, position }
+    world.stages.map(([name, phase], position) => {
+      const stage = { id: id(), pipeline_id: pipelineId, name, color, position, phase }
       rows.pipeline_stages.push(stage)
       return [name, stage.id]
     }),
@@ -390,10 +392,28 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
       const { title, stage, value, lost, why } = p.deal
       const status = lost ? 'lost' : stage === customers ? 'won' : 'open'
       const moved = iso(Math.max(last?.at ?? moment(24, now), ...visits.map((v) => v.ended ?? 0)))
+      const dealId = id()
+      // Each step up to where they are, spread over the days it took. The first ones move on their own; the price, a person gives.
+      const steps = [...path.slice(0, path.indexOf(stage) + 1 || 2), ...(path.includes(stage) ? [] : [stage])]
+        .map((name) => ({ name, phase: name === stage && !lost ? dealPhase(status, { phase: meaning.get(name) }) : meaning.get(name)! }))
+      if (lost) steps.push({ name: stage, phase: 'lost' })
+      // Whoever already buys has done it at their own pace, before this chat.
+      const orders = steps.filter((step) => step.phase === 'bought' || step.phase === 'returning').length
+      const start = p.buys && orders ? iso(Date.parse(moved) - orders * p.buys[1] * DAY) : came
+      steps.forEach((step, k) => {
+        const when = iso(Date.parse(start) + ((Date.parse(moved) - Date.parse(start)) * k) / Math.max(1, steps.length - 1))
+        rows.deal_moves.push({
+          id: id(), account_id: accountId, deal_id: dealId,
+          from_stage_id: k ? stages.get(steps[k - 1].name) : null, to_stage_id: stages.get(step.name),
+          from_phase: k ? steps[k - 1].phase : null, to_phase: step.phase,
+          moved_by: ['quoted', 'bought', 'lost'].includes(step.phase!) ? userId : null, at: when, acted_at: when,
+          told: p.from?.[1] ? newsOf({ from_phase: k ? steps[k - 1].phase : null, to_phase: step.phase, now: steps.at(-1)!.phase }) : [],
+        })
+      })
       rows.deals.push({
-        id: id(), ...own, pipeline_id: pipelineId, stage_id: stages.get(stage), contact_id: contactId, conversation_id: chatId,
+        id: dealId, ...own, pipeline_id: pipelineId, stage_id: stages.get(stage), contact_id: contactId, conversation_id: chatId,
         title, value, currency: 'CLP', status, lost_reason: lost ?? why ?? null,
-        created_at: came, updated_at: moved, closed_at: status === 'open' ? null : moved,
+        created_at: start, updated_at: moved, closed_at: status === 'open' ? null : moved,
       })
     }
 

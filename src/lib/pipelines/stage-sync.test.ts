@@ -11,6 +11,7 @@ const stage = (id: string, position: number, name = id) => ({
   name,
   color: "#000",
   position,
+  phase: "talking" as const,
 });
 
 describe("sortByPosition", () => {

@@ -50,6 +50,8 @@ export function Step4ScheduleSend({
   progress,
 }: Step4Props) {
   const t = useTranslations('Broadcasts.wizard');
+  const tPhase = useTranslations('Pipelines.phases');
+  const tOrigin = useTranslations('Origins');
   const locale = useLocale();
   const [showConfirm, setShowConfirm] = useState(false);
   const [estimatedReach, setEstimatedReach] = useState<number>(0);
@@ -91,6 +93,11 @@ export function Step4ScheduleSend({
   const audienceLabel =
     audience.type === 'all'
       ? t('scheduleSend.audienceAll')
+      : audience.type === 'stage'
+        ? [
+            [...(audience.phases ?? []).map((p) => tPhase(p)), ...(audience.stages ?? []).map((s) => s.name)],
+            (audience.media ?? []).map((m) => tOrigin(m)),
+          ].flatMap((names) => names.join(', ') || []).join(' · ')
       : audience.type === 'tags'
         ? t('scheduleSend.audienceTags')
         : audience.type === 'csv'

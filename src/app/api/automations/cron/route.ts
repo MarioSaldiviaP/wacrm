@@ -11,7 +11,9 @@ import {
   resumePendingExecution,
 } from '@/lib/automations/engine'
 import type { AutomationContext } from '@/lib/automations/engine'
+import { runStageMoves } from '@/lib/automations/stage-moves'
 import { runVisits } from '@/lib/visits/run'
+import { tellMeta } from '@/lib/whatsapp/conversions'
 
 // Scheduled broadcasts are fanned out in after() below; one pass is up
 // to 1 000 sequential sends.
@@ -89,6 +91,18 @@ export async function GET(request: Request) {
     return 0
   })
 
+  // What a deal starts by getting to a stage.
+  const stages = await runStageMoves(supabaseAdmin()).catch((err) => {
+    console.error('[automations-cron] stages failed:', err instanceof Error ? err.message : err)
+    return 0
+  })
+
+  // What became of those an ad brought.
+  const meta = await tellMeta(supabaseAdmin()).catch((err) => {
+    console.error('[automations-cron] meta failed:', err instanceof Error ? err.message : err)
+    return 0
+  })
+
   const expired = await expireAwaitingReplies()
   const requeued = await requeueStalledExecutions()
 
@@ -102,7 +116,7 @@ export async function GET(request: Request) {
     .limit(50)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued, broadcasts, visits })
+  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued, broadcasts, visits, stages, meta })
 
   let processed = 0
   for (const row of due) {
@@ -126,5 +140,5 @@ export async function GET(request: Request) {
     processed++
   }
 
-  return NextResponse.json({ processed, expired, requeued, broadcasts, visits })
+  return NextResponse.json({ processed, expired, requeued, broadcasts, visits, stages, meta })
 }

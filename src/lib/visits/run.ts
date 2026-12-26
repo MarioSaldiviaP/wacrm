@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AGENT_DEFAULTS } from '@/lib/ai/agent/defaults'
-import { hasOptedOut, notifyTeam, optOut } from '@/lib/ai/agent/execute'
+import { notifyTeam, optOut } from '@/lib/ai/agent/execute'
+import { hasOptedOut } from '@/lib/contacts/demo-chat'
 import { alertParam } from '@/lib/ai/agent/team-alert'
 import { resolveAuditUserId } from '@/lib/api/v1/contacts'
 import { engineSendTemplate, engineSendText } from '@/lib/automations/meta-send'
@@ -95,7 +96,7 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0]
 const sellerOf = (visit: VisitRow) => visit.seller?.trim() || t('someSeller')
 
 /** The chat they already have, if any. */
-async function chatOf(db: SupabaseClient, accountId: string, contactId: string): Promise<string | null> {
+export async function chatOf(db: SupabaseClient, accountId: string, contactId: string): Promise<string | null> {
   const { data } = await db
     .from('conversations')
     .select('id')
@@ -428,14 +429,15 @@ function visitOf(line: HeardVisit, visits: VisitRow[], people: People): VisitRow
 /**
  * What a finished call says about its visits. When a salesperson says
  * nothing the customer is next; when the customer doesn't, it ends there.
+ * Returns whether the call was about a visit at all.
  */
 export async function applyVisitCall(
   db: SupabaseClient, accountId: string, call: { id: string; callee: string | null }, analysis: unknown, answered: boolean,
-) {
-  const { data, error } = await db.from('care_items').select(VISIT_ROW).eq('account_id', accountId).eq('call_id', call.id).is('outcome', null)
+): Promise<boolean> {
+  const { data, error } = await db.from('care_items').select(VISIT_ROW).eq('account_id', accountId).eq('call_id', call.id)
   if (error) throw new Error(`visits: ${error.message}`)
   const visits = (data ?? []) as unknown as VisitRow[]
-  if (visits.length === 0) return
+  if (visits.length === 0) return false
   const office = await officeOf(db, accountId)
   const people = await peopleOf(db, visits)
   const { heard, noContact } = answered ? readVisitCall(analysis) : { heard: [], noContact: false }
@@ -444,7 +446,8 @@ export async function applyVisitCall(
   const said = new Map(heard.map((line) => [visitOf(line, visits, people)?.id, line]))
   for (const visit of visits) {
     const line = said.get(visit.id)
-    if (!line && by === 'seller') continue
+    // Somebody may have written down how it went during the call.
+    if (visit.outcome || (!line && by === 'seller')) continue
     await settle(db, office, visit, people.get(visit.contact_id), line ? { ...line, by } : { outcome: 'no_answer', by: null })
   }
   if (noContact && by === 'customer') {
@@ -453,4 +456,5 @@ export async function applyVisitCall(
       ownerUserId: await resolveAuditUserId(db, accountId),
     })
   }
+  return true
 }

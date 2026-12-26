@@ -11,6 +11,7 @@ import {
   BellRing,
   CalendarClock,
   CheckCheck,
+  Flag,
   Flame,
   Loader2,
   Route,
@@ -31,10 +32,11 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   ai_agent_demo: CalendarClock,
   ai_agent_hot_lead: Flame,
   sheet_opened: Route,
+  stage_reached: Flag,
 };
 
 /** What the team has to look at first: somebody asked for the next step. */
-const URGENCY: Notification["type"][] = ["ai_agent_demo", "ai_agent_handoff", "sheet_opened", "ai_agent_hot_lead", "conversation_assigned"];
+const URGENCY: Notification["type"][] = ["ai_agent_demo", "ai_agent_handoff", "sheet_opened", "ai_agent_hot_lead", "stage_reached", "conversation_assigned"];
 const IN_PANEL = 6;
 
 /** The team's alerts. `panel`: only the unread ones, the most urgent first, inside the dashboard. */

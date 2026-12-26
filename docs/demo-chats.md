@@ -27,7 +27,7 @@ entry with the number of chats in it.
 | Pipeline | Its open deals are removed when it is filed. Won and lost deals stay |
 | Sales agent | Keeps answering, and keeps logging what it does under Activity. Opens and moves no deals. Its alerts to the team still go out, with "· test demo" after the title |
 | Sequences | A run that reaches a wait stops there, with "this is a test demo chat" on its log — whatever the rules of that sequence say |
-| Broadcasts | Never part of an audience: not in "everyone", not by tag, not from a CSV. The recipient count shown before sending already leaves them out |
+| Broadcasts | Never part of an audience: not in "everyone", not by tag, not from a CSV. The recipient count shown before sending already leaves them out. Whoever asked not to be contacted is left out the same way |
 | Inbox | Out of every list (all, unread, waiting, open…) and into "Test demos" |
 | The conversation | Untouched: messages, notes and other tags stay |
 

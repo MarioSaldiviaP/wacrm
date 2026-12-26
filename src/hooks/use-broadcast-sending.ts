@@ -357,13 +357,8 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
           template_name: payload.template.name,
           template_language: payload.template.language ?? 'en_US',
           template_variables: payload.variables,
-          audience_filter: {
-            type: payload.audience.type,
-            tagIds: payload.audience.tagIds,
-            customField: payload.audience.customField,
-            excludeTagIds: payload.audience.excludeTagIds,
-            countryCode: payload.audience.countryCode,
-          },
+          // The rows of an uploaded file are already recipients.
+          audience_filter: { ...payload.audience, csvContacts: undefined },
           status: scheduledAt ? 'scheduled' : 'sending',
           scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
           total_recipients: contacts.length,

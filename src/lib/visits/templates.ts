@@ -84,6 +84,14 @@ export function visitWhen(startsAt: string, zone: string, locale: Locale, withHo
   return withHour ? `${day}${WORDINGS[base].at}${at.toLocaleTimeString('sv-SE', { timeZone: zone, hour: '2-digit', minute: '2-digit' })}` : day
 }
 
+/** How to call somebody by their name. Nobody is called by a number or an emoji. */
+export function firstName(name: string | null | undefined, locale: Locale): string {
+  const first = name?.trim().split(/\s+/)[0]
+  return first && /\p{L}/u.test(first) ? first : wordingFor(locale).nobody
+}
+/** Meta's code for the language the app speaks. */
+export const metaLanguage = (locale: Locale) => wordingFor(locale).language
+
 export interface VisitFacts {
   name: string | null
   startsAt: string
@@ -92,12 +100,10 @@ export interface VisitFacts {
 
 /** What goes in {{1}}, {{2}} and {{3}}. Afterwards nobody needs the hour, nor who received them. */
 export function visitParams(message: VisitMessage, facts: VisitFacts, zone: string, locale: Locale): string[] {
-  const wording = wordingFor(locale)
-  const first = facts.name?.trim().split(/\s+/)[0]
   const params = [
-    first && /\p{L}/u.test(first) ? first : wording.nobody,
+    firstName(facts.name, locale),
     visitWhen(facts.startsAt, zone, locale, message !== 'ask'),
-    facts.seller?.trim() || wording.us,
+    facts.seller?.trim() || wordingFor(locale).us,
   ]
   return message === 'ask' ? params.slice(0, 2) : params
 }

@@ -51,6 +51,9 @@ export type StopReason =
   | 'stage'
   | 'no_open_question'
   | 'window_closed'
+  /** The deal left the stage that started the run (see `runOver`). */
+  | 'moved_on'
+  | 'opted_out'
 
 export type RulesVerdict =
   | { kind: 'go' }

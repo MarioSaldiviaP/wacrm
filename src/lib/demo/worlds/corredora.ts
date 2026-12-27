@@ -95,11 +95,11 @@ export const corredora: DemoWorld = {
         ['c', 'Sí, voy con mi señora', 123],
         ['c', 'Nos gustó a los dos. Ofrecemos 128 millones', 13],
         ['b', 'Recibido, Rodolfo. Tomás se lo presenta hoy al dueño.', 12.98],
-        ['p', 'Rodolfo, el dueño propone 131 y deja los muebles de cocina.', 7.2],
+        ['b', 'Rodolfo, el dueño propone 131 y deja los muebles de cocina.', 7.2],
         ['c', 'Nos sirve, avancemos', 6.4],
-        ['p', 'Excelente. Te mando la promesa {1} para que la revisen.', 6.1],
+        ['b', 'Excelente. Tomás te manda la promesa {1} para que la revisen.', 6.38],
       ],
-      todo: [['task', 'Enviar la promesa de compraventa para revisión', 'doing', 1, 'us', 'team', 6.1]],
+      todo: [['task', 'Enviar la promesa de compraventa para revisión', 'doing', 1, 'us', 'agent', 6.38]],
       visits: [{
         title: 'Departamento 3D remodelado', when: [-2, '18:30'], asked: 123.9, confirmed: 122,
         outcome: { what: 'interested', note: 'Ofrecen 128 millones', by: 'customer', hoursAgo: 13 },
@@ -253,7 +253,7 @@ export const corredora: DemoWorld = {
       deal: { title: 'Departamento 2D vista al mar', stage: 'Cliente', value: 142000000 },
       chat: [
         ['c', 'Ya firmamos, gracias por todo', 82],
-        ['p', 'Felicitaciones, Beatriz. Las llaves ya están listas.', 81.5],
+        ['p', 'Felicitaciones, Beatriz. Las llaves ya están listas.', 81.9],
         ['c', 'Qué emoción. ¿Ustedes me lo pueden arrendar?', 81],
         ['b', 'Sí, lo administramos por ti. Marcela te cuenta cómo cuando pases por las llaves.', 80.95],
       ],

@@ -129,8 +129,8 @@ export const alimentos: DemoWorld = {
       chat: [
         ['c', 'Quiero probar con 8 kilos de jamón pierna y 10 de queso', 9],
         ['b', 'Anotado: 8 kilos de jamón pierna y 10 de queso gauda. ¿Lo llevamos al local de Linares?', 8.98],
-        ['c', 'Sí, en la tarde mejor', 8.2],
-        ['p', 'Marta, soy Nelson. Paso {1} entre 3 y 5 con tu primer pedido.', 7.6],
+        ['c', 'Sí, en la tarde mejor', 8.95],
+        ['p', 'Marta, soy Nelson. Paso {1} entre 3 y 5 con tu primer pedido.', 8.9],
         ['c', 'Perfecto, gracias', 7.4],
         ['b', 'Te aviso cuando vaya en camino.', 7.39],
       ],
@@ -164,7 +164,7 @@ export const alimentos: DemoWorld = {
       deal: { title: 'Segundo pedido', stage: 'Repitió', value: 154000 },
       chat: [
         ['c', '¿Me pueden traer el pedido {1} en vez de {3}?', 11],
-        ['p', 'Hola Ana, sí. Lo cambié para {1} después de almuerzo.', 10.8],
+        ['p', 'Hola Ana, sí. Lo cambié para {1} después de almuerzo.', 10.9],
         ['c', 'Gracias!!', 10.6],
         ['b', 'Te escribo cuando el camión salga.', 10.59],
       ],

@@ -130,6 +130,27 @@ describe.each(INDUSTRIES.map((i) => [i.id, i.erp] as const))('%s', (id, erp) => 
     }
   })
 
+  it('has a team that answers at once, whenever it is opened', () => {
+    for (const now of [NOW, ...['2027-01-04T09:20', '2027-03-15T13:05', '2027-07-09T23:50'].map((d) => Date.parse(`${d}:00-04:00`))]) {
+      const r = demoRows(world, 'acct', 'user', now)
+      // As the dashboard measures it: from the first thing they wrote since a person last did.
+      const waits = r.conversations.flatMap((chat) => {
+        let asked: number | null = null
+        return r.messages.filter((m) => m.conversation_id === chat.id).flatMap((m) => {
+          const at = Date.parse(String(m.created_at))
+          if (m.sender_type === 'customer') asked ??= at
+          if (m.sender_type !== 'agent' || asked === null) return []
+          const minutes = (at - asked) / 60_000
+          asked = null
+          return [minutes]
+        })
+      })
+      expect(waits.length).toBeGreaterThan(0)
+      // Under the five minutes every account starts with as its target.
+      expect(Math.max(...waits)).toBeLessThan(5)
+    }
+  })
+
   it('has an answer ready for whoever goes to a person', () => {
     for (const chat of rows.conversations.filter((c) => c.ai_handoff_summary)) {
       const phone = String(rows.contacts.find((c) => c.id === chat.contact_id)!.phone)

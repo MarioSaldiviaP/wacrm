@@ -119,11 +119,11 @@ export const ferreteria: DemoWorld = {
       chat: [
         ['c', 'Va la orden de compra 4512', 9],
         ['b', 'Recibida, Germán. Reviso que calce con la cotización y te confirmo.', 8.98],
-        ['p', 'Germán, está conforme. Sale {1} en la mañana.', 7.5],
-        ['c', 'Excelente', 7.2],
-        ['b', 'Te aviso cuando vaya en ruta.', 7.19],
+        ['p', 'Germán, está conforme. Sale {1} en la mañana.', 8.9],
+        ['c', 'Excelente', 8.6],
+        ['b', 'Te aviso cuando vaya en ruta.', 8.59],
       ],
-      todo: [['delivery', 'Despacho de la orden 4512', 'doing', 1, 'us', 'team', 7.5]],
+      todo: [['delivery', 'Despacho de la orden 4512', 'doing', 1, 'us', 'team', 8.9]],
     },
     {
       name: 'Ximena Oyarzún', company: 'Ferretería Doña Ximena', tag: 'Ferretería', zone: 'Melipilla', seller: 'Tamara Olea',

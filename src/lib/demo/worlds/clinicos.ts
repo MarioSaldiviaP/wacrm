@@ -123,8 +123,8 @@ export const clinicos: DemoWorld = {
       chat: [
         ['c', 'Partamos con 30 cajas de jeringas de 5 ml y 20 de gasa', 10],
         ['b', 'Anotado: 30 cajas de jeringas de 5 ml y 20 de gasa estéril. ¿A qué hora reciben?', 9.98],
-        ['c', 'De 8 a 13', 9.4],
-        ['p', 'Rubén, soy Cristóbal. Estoy ahí {1} a las 10 con el pedido.', 8.7],
+        ['c', 'De 8 a 13', 9.95],
+        ['p', 'Rubén, soy Cristóbal. Estoy ahí {1} a las 10 con el pedido.', 9.9],
         ['c', 'Buenísimo', 8.5],
         ['b', 'Te aviso cuando vaya en camino.', 8.49],
       ],

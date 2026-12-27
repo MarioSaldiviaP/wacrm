@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Building2, Check, ChevronsUpDown, Clapperboard, Loader2, Lock, LogOut, User } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Clapperboard, Loader2, LogOut, User } from "lucide-react";
 
-import { bottomNavItems, NAV_ROW, NavGroup, navItems, NavLabel, SidebarFrame, type NavItem } from "@/components/layout/nav";
+import { NAV_ROW, NavGroup, navItems, NavLabel, SidebarFrame, type NavItem } from "@/components/layout/nav";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -19,8 +19,8 @@ import { INDUSTRIES } from "@/lib/demo/industries";
 import { cn } from "@/lib/utils";
 import { DemoButton, type SheetDemo } from "./sheet-demo";
 
-/** Keys and settings: a made-up business has none to show. */
-const NOTHING_TO_SHOW = ["/agents", "/settings"];
+/** Keys and settings come with the project: a made-up business has none to show. */
+const ROWS = navItems.filter(({ href }) => href !== "/agents");
 
 /** What isn't running yet: whoever comes near it reads it whole. */
 const WAITING = "text-foreground opacity-45 transition hover:opacity-100 focus-visible:opacity-100";
@@ -28,8 +28,8 @@ const WAITING = "text-foreground opacity-45 transition hover:opacity-100 focus-v
 /**
  * The menu of a client whose project hasn't started: the same one the
  * system has, on every page they open. The dashboard is theirs, with
- * what their call left; the rest opens with an example inside, and its
- * lock says so. On the day it starts nothing moves from its place.
+ * what their call left; the rest opens with an example inside, and the
+ * page says so. Their company heads it from the first day.
  */
 export function SheetMenu({
   open,
@@ -58,9 +58,6 @@ export function SheetMenu({
   const here = usePathname();
   const leave = () => void fetch(`/api${door}/enter`, { method: "DELETE" }).finally(() => window.location.assign(door));
 
-  const lock = (busy: boolean) =>
-    busy ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <Lock aria-hidden className="size-3 opacity-45 rail:hidden" />;
-
   const row = (item: NavItem) => {
     const line = `${t(`lines.${item.labelKey}` as string)}. ${tSheet("locked")}`;
     const active = here.startsWith(item.href);
@@ -72,17 +69,17 @@ export function SheetMenu({
           <NavLabel item={item} />
         </Link>
       );
-    } else if (demo && !NOTHING_TO_SHOW.includes(item.href)) {
+    } else if (demo) {
       link = (
-        <DemoButton demo={demo} to={item.href} title={line} data-nav-item data-active={active} className={cn(NAV_ROW, "w-full text-left", !active && demo.busy !== item.href && WAITING)}>
-          {(busy) => <NavLabel item={item}>{lock(busy)}</NavLabel>}
+        <DemoButton demo={demo} to={item.href} title={line} data-nav-item data-active={active} className={cn(NAV_ROW, "w-full text-left")}>
+          {(busy) => <NavLabel item={item}>{busy && <Loader2 aria-hidden className="size-3.5 animate-spin" />}</NavLabel>}
         </DemoButton>
       );
     } else {
       link = (
         <details name="locked" className="group">
           <summary data-nav-item className={cn(NAV_ROW, WAITING, "cursor-pointer list-none group-open:opacity-100 [&::-webkit-details-marker]:hidden")}>
-            <NavLabel item={item}>{lock(false)}</NavLabel>
+            <NavLabel item={item} />
           </summary>
           <p className="rise pr-3 pb-2 pl-9 text-xs text-muted-foreground rail:hidden">{line}</p>
         </details>
@@ -109,12 +106,6 @@ export function SheetMenu({
   const user = cn(NAV_ROW, "w-full pl-2 text-left");
   /** The example is another business: it opens where businesses are chosen. */
   const away = !!demo && !here.startsWith(door);
-  const place = (
-    <>
-      <Building2 aria-hidden data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
-      <span className="min-w-0 flex-1 truncate rail:sr-only">{company ?? tSheet("demo.name")}</span>
-    </>
-  );
 
   return (
     <SidebarFrame
@@ -122,18 +113,19 @@ export function SheetMenu({
       onClose={onClose}
       active={here}
       home={door}
+      company={company}
       footer={
         <>
-          {demo ? (
+          {away && (
             <DropdownMenu>
-              <DropdownMenuTrigger title={company} data-nav-item data-demo={away || undefined} className={cn(NAV_ROW, "w-full text-left")}>
-                {place}
-                {away && <span data-nav-count className="shrink-0 text-xs font-normal rail:sr-only">{tSheet("demo.name")}</span>}
+              <DropdownMenuTrigger data-nav-item data-demo className={cn(NAV_ROW, "w-full text-left")}>
+                <Clapperboard aria-hidden data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
+                <span className="min-w-0 flex-1 truncate rail:sr-only">{tSheet("demo.name")}</span>
                 <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 opacity-60 rail:hidden" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" side="top" sideOffset={6} className="w-72 max-w-[calc(100vw-2rem)]">
                 <DropdownMenuItem render={<Link href={door} onClick={onClose} />}>
-                  <span className="flex size-4 shrink-0">{!away && <Check />}</span>
+                  <ArrowLeft />
                   <span className="truncate">{company ?? t("lines.dashboard")}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -146,8 +138,6 @@ export function SheetMenu({
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          ) : (
-            company && <p title={company} className={cn(NAV_ROW, "text-(--ink-2)")}>{place}</p>
           )}
           {person ? (
             <DropdownMenu>
@@ -171,8 +161,7 @@ export function SheetMenu({
         </>
       }
     >
-      <ul className="flex flex-col gap-0.5 rail:gap-0">{navItems.map(row)}</ul>
-      <ul className="mt-2.5 rail:mt-0">{bottomNavItems.map(row)}</ul>
+      <ul className="flex flex-col gap-0.5 rail:gap-0">{ROWS.map(row)}</ul>
     </SidebarFrame>
   );
 }

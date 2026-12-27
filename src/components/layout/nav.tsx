@@ -120,6 +120,7 @@ export function SidebarFrame({
   onSearch,
   active,
   home,
+  company,
   footer,
   children,
 }: {
@@ -132,6 +133,8 @@ export function SidebarFrame({
   active: string;
   /** Where the logo leads. */
   home: string;
+  /** Whose place this is: it heads the menu, and our brand signs at its foot. */
+  company?: string;
   footer: ReactNode;
   children: ReactNode;
 }) {
@@ -233,8 +236,19 @@ export function SidebarFrame({
 
         <div className="group/mark relative flex h-14 shrink-0 items-center justify-between gap-2 pr-3 pl-5.5 rail:justify-center rail:px-0">
           <Link href={home} className="flex min-w-0 items-center gap-3">
-            <BrandMark size={22} />
-            <BrandWordmark className="truncate text-[17px] font-medium tracking-[-0.01em] text-foreground rail:hidden" />
+            {company ? (
+              <>
+                <span aria-hidden className="-mr-1 flex size-6 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-semibold text-background">
+                  {company.charAt(0).toUpperCase()}
+                </span>
+                <span title={company} className="truncate text-[17px] font-medium tracking-[-0.01em] text-foreground rail:sr-only">{company}</span>
+              </>
+            ) : (
+              <>
+                <BrandMark size={22} />
+                <BrandWordmark className="truncate text-[17px] font-medium tracking-[-0.01em] text-foreground rail:hidden" />
+              </>
+            )}
           </Link>
           <button
             type="button"
@@ -277,7 +291,15 @@ export function SidebarFrame({
           </div>
         </nav>
 
-        <div className="shrink-0 px-3 pt-2 pb-3">{footer}</div>
+        <div className="shrink-0 px-3 pt-2 pb-3">
+          {footer}
+          {company && (
+            <p className="flex items-center gap-2 px-3 pt-2 text-xs text-muted-foreground rail:justify-center rail:px-0">
+              <BrandMark size={14} />
+              <BrandWordmark className="truncate rail:sr-only" />
+            </p>
+          )}
+        </div>
       </aside>
     </>
   );

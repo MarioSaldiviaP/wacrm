@@ -110,7 +110,7 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
       mark={
         guest &&
         account?.demo_world && (
-          <Link href={`${guest.door}#para-avanzar`} title={tSheet("locked")} className="min-w-0 truncate text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <Link href={guest.door} title={tSheet("locked")} className="min-w-0 truncate text-sm text-muted-foreground transition-colors hover:text-foreground">
             {tSheet("example")} · {account.name}
           </Link>
         )

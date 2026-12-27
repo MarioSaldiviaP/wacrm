@@ -17,6 +17,7 @@ import { isCustomerDeal, loadCustomers, loadFiles, loadService, loadStages } fro
 import { isScreen, loadBriefing, SCREENS, stopsOf, type BriefingFacts, type StopKey } from '@/lib/control/briefing'
 import { canDictate, dictate } from '@/lib/control/dictate'
 import { aboutWhom, asks as isQuestion, dayIn, inTheirFile, laterIn, leansTo, named, orderOf, periodOf, pickOption, placeOf, sellerIn, understood, whereabouts } from '@/lib/control/pick'
+import { holdCursor, justLed } from '@/lib/control/hold'
 import { hush, speak } from '@/lib/control/speech'
 import { formatCurrency } from '@/lib/currency'
 import { browserTimeZone, loadOverview } from '@/lib/dashboard/overview'
@@ -204,6 +205,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   /** Opens a page, and remembers it was the bar who did. */
   const lead = (href: string) => {
     led.current = href.split('?')[0]
+    holdCursor()
     router.push(href)
   }
 
@@ -880,7 +882,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         const page = place.startsWith('/') ? place : { waiting: '/inbox', play: '/pipelines', stopped: '/pipelines', sold: '/pipelines?view=report', lost: '/pipelines?view=report', why: '/pipelines?view=report', sources: '/pipelines', calls: '/calls', visits: '/automations', sequences: '/automations', first: '/service?kind=late', wrote: '/dashboard', canCall: '/calls' }[place] ?? '/customers'
         if (isQuestion(text) && !understood(what, place)) return { text: `${t('unknown')} ${t('maybeThere')}`, options: [seeIt(page), back()], missed: true }
         // Asked, it is answered; only named, it is shown.
-        if (isQuestion(text) && place.startsWith('/service?kind=')) return careOf(place.split('=')[1] as CareKind | 'late', dayIn(what))
+        if ((isQuestion(text) || dayIn(what)) && place.startsWith('/service?kind=')) return careOf(place.split('=')[1] as CareKind | 'late', dayIn(what))
         if (isQuestion(text) && place === '/customers?view=lapsed') return lapsedOnes()
         return told[place]?.() ?? take(seeing(place), place)
       }
@@ -903,7 +905,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       }
     }
     if (found.length === 0) return { text: isQuestion(text) ? `${t('unknown')} ${t('canDo')}` : t('notFound', { text: what }), options: first.options, missed: true }
-    if (beyond && found.length === 1 && !leansTo(text)) {
+    if (beyond && found.length === 1 && !leansTo(text) && !isQuestion(text)) {
       const step = await client({ contactId: found[0].id })
       return { ...step, text: t('beyond', { name: found[0].name || found[0].phone }), missed: true }
     }
@@ -950,7 +952,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       setEnd(step.asks ? 'asks' : step.missed ? 'missed' : 'ready')
       if (step.opened && !more.current && !live.current) {
         away = true
-        input.current?.blur()
+        // What is typed next is still for the bar; on a phone the keyboard gets out of the way.
+        if (window.matchMedia('(pointer: coarse)').matches) input.current?.blur()
         onClose()
       }
     } catch (err) {
@@ -1025,6 +1028,19 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     started.current = true
     greet.current()
   }, [open])
+
+  // Hidden over the chats, it can't keep the cursor: what they go on typing opens it again.
+  useEffect(() => {
+    if (open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || !justLed() || document.activeElement !== document.body) return
+      e.preventDefault()
+      setTyped((before) => before + e.key)
+      onOpen()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onOpen])
 
   useEffect(() => void log.current?.scrollTo({ top: whole ? log.current.scrollHeight : 0 }), [lines, whole, open])
 

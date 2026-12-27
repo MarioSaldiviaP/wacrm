@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/dialog";
 import { useCan } from "@/hooks/use-can";
 import { useDraft } from "@/hooks/use-draft";
+import { barHasCursor } from "@/lib/control/hold";
 import { useVoiceConfig } from "@/hooks/use-voice-config";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -154,7 +155,7 @@ export function MessageComposer({
   // Opening a chat leaves you ready to type. Not on touch screens,
   // where it would raise the keyboard over the conversation.
   useEffect(() => {
-    if (window.matchMedia("(pointer: fine)").matches) textareaRef.current?.focus();
+    if (window.matchMedia("(pointer: fine)").matches && !barHasCursor()) textareaRef.current?.focus();
   }, [conversationId]);
 
   // Enter-to-send only on devices with a mouse/keyboard (fine pointer).

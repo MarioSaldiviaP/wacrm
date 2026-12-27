@@ -17,6 +17,7 @@ import { loadTalks, threadOf, type Knot, type Last, type Talk } from '@/lib/clie
 import { formatCurrency } from '@/lib/currency'
 import { loadOrigins, type Origin } from '@/lib/engine/origin'
 import { arrivals, reachOf, type Move } from '@/lib/pipeline-path'
+import { barHasCursor } from '@/lib/control/hold'
 import { paceOf } from '@/lib/stream'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -158,7 +159,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
     setCall(null)
     setLit(null)
     top.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    top.current?.querySelector('h2')?.focus({ preventScroll: true })
+    if (!barHasCursor()) top.current?.querySelector('h2')?.focus({ preventScroll: true })
   }, [id])
 
   // What to do next is never left under the bar.

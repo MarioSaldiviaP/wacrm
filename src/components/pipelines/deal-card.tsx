@@ -116,16 +116,16 @@ export function DealCard({
         lost && !dim && "text-(--ink-2)",
       )}
     >
-      <span className="flex items-center gap-2">
+      <span className="flex items-start gap-2">
         {Mark ? (
-          <span title={t(lost ? "lost" : "won")} className={cn("-mx-0.75 shrink-0", lost ? "text-(--ink-2)" : "text-primary")}>
+          <span title={t(lost ? "lost" : "won")} className={cn("-mx-0.75 mt-0.75 shrink-0", lost ? "text-(--ink-2)" : "text-primary")}>
             <Mark aria-hidden className="size-3.5" strokeWidth={2.5} />
             <span className="sr-only">{t(lost ? "lost" : "won")}</span>
           </span>
         ) : (
-          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", stopped ? "ring-[1.5px] ring-muted-foreground ring-inset" : "bg-primary")} />
+          <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", stopped ? "ring-[1.5px] ring-muted-foreground ring-inset" : "bg-primary")} />
         )}
-        <span className="min-w-0 flex-1 truncate" title={person}>
+        <span className="line-clamp-2 min-w-0 flex-1 break-words" title={person}>
           <span className="@max-[8.5rem]:hidden">{person}</span>
           <span className="hidden @max-[8.5rem]:inline">{shortName(person)}</span>
         </span>

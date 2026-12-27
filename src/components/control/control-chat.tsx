@@ -1033,7 +1033,10 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   useEffect(() => {
     if (open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || !justLed() || document.activeElement !== document.body) return
+      if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || !justLed()) return
+      // Just hidden, it can still have the cursor for a moment: a letter there would be lost.
+      const at = document.activeElement
+      if (at !== document.body && !(at === input.current && !at?.checkVisibility())) return
       e.preventDefault()
       setTyped((before) => before + e.key)
       onOpen()

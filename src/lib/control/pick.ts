@@ -117,7 +117,7 @@ export function named<T extends { name: string | null }>(text: string, people: T
 // A question half understood is answered wrong and with confidence. So every
 // word of it has to be one of these, or it is told that it isn't known.
 const COMMON = new Set(
-  ('que como quien quienes cual cuales cuanto cuanta cuantos cuantas q de del la el los las un una unos en a al y o me mi mis tu tus se es esta estan este hay tengo tenemos tiene tienen son fue han ha he por para pa con lo le les ahora total llevo llevamos va van todo todos nos ya aqui si favor dime cuentame ' +
+  ('que ke k qe como komo quien kien quienes cual cuales cuanto cuanta cuantos cuantas q de del la el los las un una unos en a al y o me mi mis tu tus se es esta estan este hay tengo tenemos tiene tienen son fue han ha he por para pa con lo le les ahora total llevo llevamos va van todo todos nos ya aqui si favor dime cuentame ' +
   'what which how who many much is are the of in my i we do does have has there for to and now total ' +
   'quantos quantas quanto quanta quem o os as um uma do da dos das em meu meus tenho temos tem sao e ha para com no na').split(' '),
 )
@@ -155,7 +155,7 @@ export const understood = (text: string, place: string) => !(place in KNOWS) || 
 export function inTheirFile(text: string, name: string) {
   const parts = plain(name).split(' ')
   return !/\b(cuant[oa]s?|how (much|many)|quant[oa]s?)\b/.test(plain(text)) &&
-    all(text, /^(espera|esperando|pasa|paso|pasando|sigue|etapa|quiere|necesita|pendiente|proximo|anda|hago|hacer|hacemos|waiting|next|want|wants|need|needs|stage|going|on)$/, (w) => parts.some((p) => p.length > 1 && apart(w, p) <= (p.length < 5 ? 0 : p.length < 8 ? 1 : 2)))
+    all(text, /^(espera|esperando|pasa|paso|pasando|sigue|etapa|quiere|necesita|pendiente|proximo|falta|faltan|anda|hago|hacer|hacemos|waiting|next|want|wants|need|needs|stage|going|on)$/, (w) => parts.some((p) => p.length > 1 && apart(w, p) <= (p.length < 5 ? 0 : p.length < 8 ? 1 : 2)))
 }
 /** The day something is asked for, when it is one of these. */
 export const dayIn = (text: string) => (/\b(manana|tomorrow|amanha)\b/.test(plain(text)) ? 'tomorrow' : /\b(hoy|today|hoje)\b/.test(plain(text)) ? 'today' : null)
@@ -206,7 +206,7 @@ export function periodOf(text: string, now = new Date()): { when: 'today' | 'yes
 }
 
 /** Whether it is asked rather than ordered. */
-export const asks = (text: string) => /\?\s*$/.test(text) || /^((en|de|por|a) )?(que|como|quien|cuant[oa]s?|[ck]u?ando|d?o?nde|dond|cual|q|k|ke|what|how|who|when|where|quem|quanto|quando|onde)\b/.test(plain(text))
+export const asks = (text: string) => /\?\s*$/.test(text) || /^((en|de|por|a) )?(que|como|quien|cuant[oa]s?|[ck]u?ando|d?o?nde|dond|cual|q|k|ke|qe|kien|komo|what|how|who|when|where|quem|quanto|quando|onde)\b/.test(plain(text))
 
 /** Whether it asks where something of somebody stands, not for a figure or a day of it. */
 export const whereabouts = (text: string) => /^(en que |como |que hay |qu?e? (?=(le |les )?deb)|what (?=do (i|we) owe))?([ck]u?ando|(le |les )?deb(o|emos)|do (i|we) owe|when|quando|d?o?nde|dond|esta|va|estado|tiene|where|onde|status)\b/.test(plain(text)) && !/\b(cuant[oa]s?|quant[oa]s?|how (much|many))\b/.test(plain(text))

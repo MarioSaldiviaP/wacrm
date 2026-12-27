@@ -28,6 +28,9 @@ import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import type { Contact } from '@/types'
 
+/** Asked of one person, an order and its delivery are the same thing. */
+const SENT: string[] = ['order', 'delivery']
+
 interface Option {
   label: string
   /** Null when what follows speaks for itself. */
@@ -661,7 +664,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const now = Date.now()
     const next = dayOf(now + 86_400_000)
     const { files } = await loadService(createClient())
-    const ofKind = (i: CareItem) => kind === 'late' || i.kind === kind || (!!whose && kind === 'order' && i.kind === 'delivery')
+    const ofKind = (i: CareItem) => kind === 'late' || i.kind === kind || (!!whose && SENT.includes(kind) && SENT.includes(i.kind))
     const items = files.filter((f) => !whose || f.id === whose).flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && ofKind(i) && (day === 'tomorrow' ? i.due_at === next : (whose || kind !== 'late') && !day ? true : isDue(i, now))).map((i) => ({ f, i })))
     const some = items.slice(0, 6)
     // Of one person, how each stands and for when.
@@ -669,11 +672,13 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       const who = files.find((f) => f.id === whose) ?? (await everybody()).find((p) => p.id === whose)
       // With nothing open, the last one closed is what they ask about.
       const last = files.find((f) => f.id === whose)?.care_items.filter((i) => i.status === 'done' && ofKind(i)).sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''))[0]
-      const told = items.length > 0 ? some.map(({ i }) => i) : last ? [last] : []
+      // Nothing of that kind, and something else of theirs is: it is said too, never «nothing» alone.
+      const other = items.length === 0 && !day ? (files.find((f) => f.id === whose)?.care_items.filter((i) => i.status !== 'done') ?? []) : []
+      const told = items.length > 0 ? some.map(({ i }) => i) : other.length > 0 ? other.slice(0, 3) : last ? [last] : []
       const at = (i: CareItem) => (i.status === 'done' ? i.done_at : i.due_at && `${i.due_at}T12:00:00`)
       return {
         text: [
-          items.length === 0 && t('owed', { what: who?.name || who?.phone || '', count: 0 }),
+          items.length === 0 && t('owed', { what: [who?.name || who?.phone, (other.length > 0 || day) && [kind !== 'late' && tCare(`tiles.${kind}`).toLowerCase(), day && t(day).toLowerCase()].filter(Boolean).join(', ')].filter(Boolean).join(', '), count: 0 }),
           ...told.map((i) => `${i.title}\n${[tCare(`status.${i.status}`), at(i) && format.dateTime(new Date(at(i)!), { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}`),
         ].filter(Boolean).join('\n'),
         options: [...(who ? someone([who]) : []), seeIt(`/service?kind=${told[0]?.kind ?? (kind === 'late' ? 'order' : kind)}`), back()],
@@ -840,6 +845,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         const talk = chat && way(t('openChat'))
         if (talk) await talk.run()
         else lead(`/contacts?id=${who.id}`)
+        // It is on screen already: a line says who it is, and the page is left to be read.
+        if (!call) return { ...step, text: file.text.split('\n')[0], options: step.options.filter((o) => (talk ? o !== talk : o.label !== t('openFile'))) }
       }
       if (!call || closes.current !== since) return step
       // A call goes out at once: one for another moment is never made now instead.

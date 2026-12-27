@@ -287,7 +287,7 @@ export function PipelineBoard({
         {form && <div className="px-1 pb-4">{form}</div>}
         <ProcessMap
           {...(thread?.map ?? {
-            className: "h-64 pointer-coarse:max-sm:h-78 sm:h-[clamp(16rem,38dvh,26rem)]",
+            className: "h-64 pointer-coarse:max-sm:h-78 sm:h-[clamp(16rem,35dvh,26rem)]",
             min: "6.75rem",
             agent,
             ways,

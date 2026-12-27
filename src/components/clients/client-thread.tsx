@@ -215,7 +215,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
       <div key={k.id} className="rise max-w-80 min-w-0 space-y-2 px-3 pt-1 pb-2 text-sm" style={{ animationDelay: `${420 + i * 90}ms` }}>
         {k.kind === 'next' ? (
           <>
-            <p className="line-clamp-4 text-lg leading-snug text-pretty">
+            <p className="line-clamp-6 text-lg leading-snug text-pretty">
               {lost ? why || tThread('unsaid') : k.text ? k.move === 'waiting' ? `«${k.text}»` : k.text : tThread(stopped ? 'still' : ready?.last && ready.last.by !== 'them' ? 'theirs' : 'none')}
             </p>
             {ready?.last && (

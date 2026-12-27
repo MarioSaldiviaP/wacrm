@@ -180,8 +180,8 @@ function ItemCard({ file, item, visit, now, onOpen, onMove }: { file: ClientFile
       </button>
       {onMove && item.status !== 'done' && (
         // Whose turn it is to decide is whoever comes near: the board itself stays quiet.
-        <div className="absolute right-2 bottom-2 z-10 flex justify-end rounded-full bg-card opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:static pointer-coarse:mt-2 pointer-coarse:opacity-100">
-          <Button size="sm" variant="outline" onClick={onMove}>{visit ? tVisits(item.status === 'todo' ? 'confirm' : momentOf(item) > new Date(now).toISOString() ? 'change' : 'result') : t(item.status === 'todo' ? 'start' : 'finish')}<ArrowRight /></Button>
+        <div className="absolute right-1.5 bottom-1.5 z-10 flex justify-end rounded-full bg-card opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:static pointer-coarse:mt-2 pointer-coarse:opacity-100">
+          <Button size="xs" variant="outline" className="rounded-full pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm" onClick={onMove}>{visit ? tVisits(item.status === 'todo' ? 'confirm' : momentOf(item) > new Date(now).toISOString() ? 'change' : 'result') : t(item.status === 'todo' ? 'start' : 'finish')}<ArrowRight /></Button>
         </div>
       )}
     </li>

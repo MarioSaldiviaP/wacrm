@@ -227,7 +227,7 @@ function Calls() {
                     <span className="block truncate text-xs text-muted-foreground">{c.contact.company}</span>
                   )}
                   <span className="mt-1.5 flex items-center justify-between gap-3 text-xs">
-                    <span className="truncate text-foreground/90">
+                    <span className="line-clamp-3 text-foreground/90">
                       {c.status === 'started'
                         ? t('inProgress')
                         : c.answered === false

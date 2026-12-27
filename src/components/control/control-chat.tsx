@@ -12,11 +12,11 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { useCan } from '@/hooks/use-can'
 import { useVoiceConfig } from '@/hooks/use-voice-config'
-import { isDue, type CareKind } from '@/lib/clients/care'
+import { dayOf, isDue, type CareKind } from '@/lib/clients/care'
 import { isCustomerDeal, loadCustomers, loadFiles, loadService, loadStages } from '@/lib/clients/file'
 import { isScreen, loadBriefing, SCREENS, stopsOf, type BriefingFacts, type StopKey } from '@/lib/control/briefing'
 import { canDictate, dictate } from '@/lib/control/dictate'
-import { asks as isQuestion, laterIn, named, orderOf, pickOption, placeOf } from '@/lib/control/pick'
+import { asks as isQuestion, laterIn, leansTo, named, orderOf, periodOf, pickOption, placeOf, sellerIn, wantsMore } from '@/lib/control/pick'
 import { hush, speak } from '@/lib/control/speech'
 import { formatCurrency } from '@/lib/currency'
 import { browserTimeZone, loadOverview } from '@/lib/dashboard/overview'
@@ -111,6 +111,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   const [asked, setAsked] = useState('')
   /** Asked while something was being done: it goes next. */
   const [queue, setQueue] = useState<{ text: string; from: string }[]>([])
+  /** Asked whether to go on with them, and not said yet: they wait quietly until the bar opens again. */
+  const [left, setLeft] = useState<string[]>([])
   /** How the last one ended: done, with a question on screen, or not done. */
   const [end, setEnd] = useState<'ready' | 'asks' | 'missed'>('ready')
   const asks = end === 'asks'
@@ -171,11 +173,11 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   useEffect(() => {
     if (!recalled.current || dictating) return
     try {
-      sessionStorage.setItem(memory, JSON.stringify({ typed, lines: lines.slice(-30), queue: queue.map((q) => q.text), who: about.current }))
+      sessionStorage.setItem(memory, JSON.stringify({ typed, lines: lines.slice(-30), queue: [...left, ...queue.map((q) => q.text)], who: about.current }))
     } catch {
       // Without storage it lives as long as the page.
     }
-  }, [memory, typed, lines, queue, dictating])
+  }, [memory, typed, lines, queue, left, dictating])
 
   // With its space: the greeting reads the same without a name.
   const firstName = profile?.full_name ? ` ${profile.full_name.split(' ')[0]}` : ''
@@ -243,19 +245,29 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   // Closed or gone, it neither speaks nor listens. One that was never open has nothing to stop.
   const wasOpen = useRef(false)
   const pending = useRef(false)
+  /** Something was answered since the page came: it is given time to be read. */
+  const answered = useRef(false)
   useEffect(() => {
     pending.current = options[0]?.label === t('goOn')
   })
   useEffect(() => {
-    if (open) wasOpen.current = true
+    if (open && !wasOpen.current) {
+      wasOpen.current = true
+      if (!pending.current && left.length > 0) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setQueue((all) => [...left.map((text) => ({ text, from: '' })), ...all])
+        setLeft([])
+      }
+    }
     if (open || !wasOpen.current) return
     wasOpen.current = false
     quiet()
     deaf()
     // Being asked about, it waits for its answer; the rest is let go.
     if (!pending.current) setQueue([])
+    answered.current = false
     closes.current++
-  }, [open, quiet, deaf])
+  }, [open, quiet, deaf, left])
   useEffect(
     () => () => {
       quiet()
@@ -621,29 +633,31 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     return { text: t('play', { count: deals.count, value: formatCurrency(deals.value, defaultCurrency) }), options: [go(pageName('pipelines'), '/pipelines'), back()] }
   }
 
-  /** What was sold, or lost, this month, as the report counts it. */
-  async function closed(status: 'won' | 'lost'): Promise<Step> {
-    const now = new Date()
+  /** What was sold, or lost, in the period asked for, as the report counts it. */
+  async function closed(status: 'won' | 'lost', asked: string): Promise<Step> {
+    const { when, from, to } = periodOf(asked)
     const { data, error } = await createClient().from('deals').select('value').eq('status', status)
-      .gte('updated_at', new Date(now.getFullYear(), now.getMonth(), 1).toISOString()).limit(1000)
+      .gte('updated_at', from.toISOString()).lt('updated_at', to.toISOString()).limit(1000)
     if (error) throw error
     const value = (data as { value: number | null }[]).reduce((sum, d) => sum + Number(d.value || 0), 0)
-    return { text: t(status === 'won' ? 'sold' : 'lost', { count: data.length, value: formatCurrency(value, defaultCurrency) }), options: [go(t('seeReport'), '/pipelines?view=report'), back()] }
+    return { text: t(status === 'won' ? 'sold' : 'lost', { when, count: data.length, value: formatCurrency(value, defaultCurrency) }), options: [go(t('seeReport'), '/pipelines?view=report'), back()] }
   }
 
   /** What is owed of one kind, by name. */
-  async function careOf(kind: CareKind | 'late'): Promise<Step> {
+  async function careOf(kind: CareKind | 'late', tomorrow = false): Promise<Step> {
     const now = Date.now()
+    const next = dayOf(now + 86_400_000)
     const { files } = await loadService(createClient())
-    const items = files.flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && (kind === 'late' ? isDue(i, now) : i.kind === kind)).map((i) => ({ f, i })))
+    const items = files.flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && (kind === 'late' ? (tomorrow ? i.due_at === next : isDue(i, now)) : i.kind === kind && (!tomorrow || i.due_at === next))).map((i) => ({ f, i })))
     const some = items.slice(0, 6)
     return {
-      text: [t('owed', { what: tCare(`tiles.${kind}`), count: items.length }), ...some.map(({ f, i }) => `${f.name || f.phone}: ${i.title}`)].join('\n'),
-      options: [...someone(some.map(({ f }) => f)), go(t('takeMe'), `/service?kind=${kind}`), back()],
+      text: t('owed', { what: tomorrow ? (kind === 'late' ? t('tomorrow') : `${tCare(`tiles.${kind}`)}, ${t('tomorrow').toLowerCase()}`) : tCare(`tiles.${kind}`), count: items.length }),
+      options: [...someone(some.map(({ f, i }) => ({ id: f.id, name: f.name, phone: f.phone, note: i.title }))), go(t('takeMe'), `/service?kind=${kind}`), back()],
     }
   }
-  const someone = (people: { id: string; name: string | null; phone: string | null }[]) =>
-    [...new Map(people.map((p) => [p.id, p])).values()].slice(0, 6).map((p) => ({ label: p.name || p.phone || '—', run: () => client({ contactId: p.id }) }))
+  /** People to choose from; `note`: what is told about each, said once and on their own button. */
+  const someone = (people: { id: string; name: string | null; phone: string | null; note?: string }[]) =>
+    [...new Map(people.map((p) => [p.id, p])).values()].slice(0, 6).map((p) => ({ label: [p.name || p.phone || '—', p.note].filter(Boolean).join(' · '), run: () => client({ contactId: p.id }) }))
 
   /** What is due comes first; without it, what the briefing would say. */
   async function firstThing(): Promise<Step> {
@@ -667,6 +681,16 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     return { text: t('monthly', { value: formatCurrency(value, defaultCurrency) }), options: [go(pageName('customers'), '/customers?view=value'), back()] }
   }
 
+  /** Who buys the most in a month. */
+  async function top(): Promise<Step> {
+    const { files } = await loadCustomers(createClient())
+    const best = files.filter((f) => Number(f.customer_care?.monthly_value) > 0).sort((a, b) => Number(b.customer_care!.monthly_value) - Number(a.customer_care!.monthly_value)).slice(0, 5)
+    return {
+      text: t(best.length ? 'top' : 'unknown'),
+      options: [...someone(best.map((f) => ({ id: f.id, name: f.name, phone: f.phone, note: formatCurrency(Number(f.customer_care!.monthly_value), defaultCurrency) }))), go(t('takeMe'), '/customers?view=value'), back()],
+    }
+  }
+
   /** Whoever did not buy, or stopped, and what each one said. */
   async function why(): Promise<Step> {
     const db = createClient()
@@ -681,8 +705,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       ...files.filter((f) => f.customer_care?.no_buy_reason).map((f) => ({ who: f, reason: f.customer_care!.no_buy_reason! })),
     ].filter((s, i, all) => all.findIndex((o) => o.who.id === s.who.id && o.reason === s.reason) === i)
     return {
-      text: [t('whyNot', { count: said.length }), ...said.slice(0, 6).map(({ who, reason }) => `${who.name || who.phone}: ${reason}`)].join('\n'),
-      options: [...someone(said.slice(0, 6).map((s) => s.who)), go(t('seeReport'), '/pipelines?view=report'), back()],
+      text: t('whyNot', { count: said.length }),
+      options: [...someone(said.slice(0, 6).map(({ who, reason }) => ({ id: who.id, name: who.name, phone: who.phone, note: reason }))), go(t('seeReport'), '/pipelines?view=report'), back()],
     }
   }
 
@@ -751,13 +775,22 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const from = window.location.pathname
     const here = () => window.location.pathname === from && !strayed.current
     const take = (label: string, href: string) => (here() ? go(label, href).run() : { text: t('stayed'), options: [go(label, href), back()] })
-    const { call, open: opens, chat, what } = orderOf(text)
+    const order = orderOf(text)
+    const { what } = order
+    let { call, open: opens, chat } = order
     const since = closes.current
     const first = await home()
     // Closed meanwhile: nothing of it is done.
     if (closes.current !== since) return null
     const meet = async (who: { id: string; name: string | null }) => {
-      const step = await client({ contactId: who.id })
+      // Not a known order as it was written: the verb may only be misspelled.
+      const lean = call || opens || isQuestion(what) ? null : leansTo(text)
+      if (lean === 'call') call = true
+      else if (lean) opens = true
+      if (lean === 'chat') chat = true
+      const file = await client({ contactId: who.id })
+      // Asked for something the file doesn't say, it is told so first.
+      const step = isQuestion(what) && wantsMore(what) ? { ...file, text: `${t('unknown')}\n${file.text}` } : file
       const way = (label: string) => step.options.find((o) => o.label === label)
       if (opens && closes.current === since && here()) {
         const talk = chat && way(t('openChat'))
@@ -782,13 +815,13 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         if (closes.current !== since) return null
         const whole = (await people(what)).length > 0
         const step = await meet(spoken[0])
-        return opens || whole || isQuestion(what) ? step : { ...step, text: t('beyond', { name: spoken[0].name || spoken[0].phone }), missed: true }
+        return call || opens || whole || isQuestion(what) ? step : { ...step, text: t('beyond', { name: spoken[0].name || spoken[0].phone }), missed: true }
       }
       const place = placeOf(what)
       if (place) {
-        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio, sequences, visits, sold: () => closed('won'), lost: () => closed('lost'), why, monthly, first: firstThing, sources, calls, canCall: async () => ({ text: t('canCall'), options: [back()], asks: true }) }
+        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio, sequences, visits, sold: () => closed('won', what), lost: () => closed('lost', what), why, monthly, top, first: firstThing, sources, calls, canCall: async () => ({ text: t('canCall'), options: [back()], asks: true }) }
         // Asked, it is answered; only named, it is shown.
-        if (isQuestion(what) && place.startsWith('/service?kind=')) return careOf(place.split('=')[1] as CareKind | 'late')
+        if (isQuestion(what) && place.startsWith('/service?kind=')) return careOf(place.split('=')[1] as CareKind | 'late', laterIn(what) === 'manana')
         if (isQuestion(what) && place === '/customers?view=lapsed') return lapsedOnes()
         return told[place]?.() ?? take(t('takeMe'), place)
       }
@@ -801,8 +834,17 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       beyond = !call && !opens && what.trim().includes(' ')
     }
     if (closes.current !== since) return null
-    if (found.length === 0) return { text: t('notFound', { text: what }), options: first.options, missed: true }
-    if (beyond && found.length === 1) {
+    if (found.length === 0) {
+      const { files } = await loadCustomers(createClient())
+      const seller = sellerIn(what, [...new Set(files.flatMap((f) => f.customer_care?.seller ?? []))])
+      if (closes.current !== since) return null
+      if (seller) {
+        const theirs = files.filter((f) => f.customer_care?.seller === seller)
+        return { text: t('sellers', { name: seller, count: theirs.length }), options: [go(t('takeMe'), `/customers?seller=${encodeURIComponent(seller)}`), back()] }
+      }
+    }
+    if (found.length === 0) return { text: isQuestion(what) ? `${t('unknown')} ${t('canDo')}` : t('notFound', { text: what }), options: first.options, missed: true }
+    if (beyond && found.length === 1 && !leansTo(text)) {
       const step = await client({ contactId: found[0].id })
       return { ...step, text: t('beyond', { name: found[0].name || found[0].phone }), missed: true }
     }
@@ -842,6 +884,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         return
       }
       if (!step) return
+      answered.current = true
       say(false, step.text)
       setOptions(step.options)
       setEnd(step.asks ? 'asks' : step.missed ? 'missed' : 'ready')
@@ -883,19 +926,18 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     // The answer before it stays long enough to be read.
     const turnOf = setTimeout(() => {
       const { text, from } = queue[0]
-      const done = () => setQueue((all) => all.slice(1))
+      const done = () => setLeft((all) => all.filter((one) => one !== text))
+      setQueue((all) => all.slice(1))
       // Whoever went somewhere else meanwhile is not taken out of there.
       if (pathname !== from && pathname !== led.current) {
         say(false, t('elsewhere', { text }))
         setAsked('')
         // It stays pending until they say, however many times the page is left.
+        setLeft((all) => [...all.filter((one) => one !== text), text])
         setOptions([{ label: t('goOn'), run: () => (done(), resume.current(text)) }, { label: t('leaveIt'), run: () => (done(), greeting.current()) }])
         setEnd('asks')
-      } else {
-        done()
-        next.current(text)
-      }
-    }, !queue[0].from ? 0 : Math.min(6000, 1600 + 30 * (lines.at(-1)?.text.length ?? 0)))
+      } else next.current(text)
+    }, !queue[0].from && !answered.current ? 0 : Math.min(6000, 1600 + 30 * (lines.at(-1)?.text.length ?? 0)))
     return () => clearTimeout(turnOf)
   }, [busy, asks, queue, lines, pathname, say, t])
 
@@ -1062,7 +1104,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
                 </ol>
               )}
               {/* The one being asked about is already on screen. */}
-              {queue.slice(options[0]?.label === t('goOn') ? 1 : 0).map(({ text }, i) => <p key={i} className="rise shrink-0 text-sm text-(--ink-3)">{t('queued', { text })}</p>)}
+              {[...(options[0]?.label === t('goOn') ? left.slice(0, -1) : left), ...queue.map((q) => q.text)].map((text, i) => <p key={i} className="rise shrink-0 text-sm text-(--ink-3)">{t('queued', { text })}</p>)}
             </div>
           </div>
         )}
@@ -1080,7 +1122,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
               onOpen()
             }}
             onClick={onOpen}
-            placeholder={!open && queue.length > 0 ? t('elsewhere', { text: queue[0].text }) : t(dictating ? 'dictating' : 'ask')}
+            placeholder={!open && (left[0] ?? queue[0]) ? t('elsewhere', { text: left[0] ?? queue[0].text }) : t(dictating ? 'dictating' : 'ask')}
             aria-label={t('ask')}
             maxLength={200}
             className={cn('h-full min-w-0 flex-1 bg-transparent px-1 text-base text-ellipsis outline-none placeholder:text-(--ink-3)', dictating && 'text-(--ink-2) italic')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { laterIn, named, orderOf, pickOption, placeOf } from './pick'
+import { laterIn, leansTo, named, orderOf, periodOf, sellerIn, wantsMore, pickOption, placeOf } from './pick'
 
 const LABELS = ['Clientes que esperan', 'Buscar un cliente', 'Secuencias', 'Sí, apágala', 'No']
 
@@ -56,4 +56,22 @@ it('finds whoever is named inside an order, even misspelled', () => {
 
 it('knows the questions it can answer', () => {
   for (const [text, place] of [['¿Quién espera respuesta?', 'waiting'], ['¿Cómo va el pipeline?', 'play'], ['¿Cuánto tengo en juego?', 'play'], ['¿Cuánto vendí?', 'sold'], ['cuanto vendi hoy', 'sold'], ['pedidso', '/service?kind=order'], ['¿Cuánto tengo por recuperar?', '/customers?view=lapsed'], ['¿Cuántos clientes tengo?', 'portfolio'], ['¿Están activas las visitas?', 'visits'], ['clientes activos', 'portfolio'], ['¿De dónde llegan mis clientes?', 'sources'], ['¿Por qué no compran?', 'why'], ['por qué no compraron', 'why'], ['¿Quién no contestó?', 'calls'], ['¿Cuántas llamadas se han hecho?', 'calls'], ['qué hago primero', 'first'], ['¿Cuántos perdidos este mes?', 'lost'], ['¿Cuánto compran al mes?', 'monthly'], ['¿Puedes llamar?', 'canCall'], ['¿Cuántos pedidos hay?', '/service?kind=order'], ['q hay pa hoy', '/service?kind=late']]) expect(placeOf(text), text).toBe(place)
+})
+
+it('knows what is wanted of somebody with the verb misspelled', () => {
+  for (const [text, what] of [['llma a carolina', 'call'], ['fcha de ximena', 'file'], ['kiero ver a lorena', 'file'], ['conversasion con hector', 'chat'], ['mandale la cotizacion a omar', null]] as const) expect(leansTo(text), text).toBe(what)
+})
+
+it('knows what a file does not answer, and whose customers are asked for', () => {
+  expect(wantsMore('¿Cuánto debe Carolina?')).toBe(true)
+  expect(wantsMore('¿Qué espera Rodrigo?')).toBe(false)
+  expect(sellerIn('clientes de Mauricio', ['Andrea Figueroa', 'Mauricio Leiva'])).toBe('Mauricio Leiva')
+  expect(placeOf('¿Quién compra más?')).toBe('top')
+})
+
+it('counts the period that was asked for', () => {
+  const now = new Date(2026, 11, 27, 15)
+  expect(periodOf('cuanto vendi ayer', now)).toEqual({ when: 'yesterday', from: new Date(2026, 11, 26), to: new Date(2026, 11, 27) })
+  expect(periodOf('esta semana', now).from).toEqual(new Date(2026, 11, 21))
+  expect(periodOf('cuánto vendí', now).when).toBe('month')
 })

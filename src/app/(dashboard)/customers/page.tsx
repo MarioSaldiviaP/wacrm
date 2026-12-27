@@ -138,7 +138,7 @@ function Customers() {
           {/* What is about all of them goes while one is open. */}
           <StatRow>
             {tiles.map(({ key, ...tile }, i) => (
-              <StatTile key={key} index={i} lead={key === away} title={t(key === 'value' && portfolio ? 'tiles.monthly' : `tiles.${key}`)} pressed={view === key} onSelect={() => morph(() => setView(key === 'all' ? null : key))} {...tile} />
+              <StatTile key={key} index={i} lead={key === (view === 'all' ? away : view)} title={t(key === 'value' && portfolio ? 'tiles.monthly' : `tiles.${key}`)} pressed={key !== 'all' && view === key} onSelect={() => morph(() => setView(key === 'all' ? null : key))} {...tile} />
             ))}
           </StatRow>
           <div className="empty:hidden group-has-data-thread/page:hidden">

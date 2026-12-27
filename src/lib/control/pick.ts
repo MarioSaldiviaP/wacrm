@@ -43,6 +43,7 @@ const PLACES: [RegExp, string][] = [
   [/\b(quien(es)? (me )?(esta(n)? )?espera\w*|esperan? respuesta|sin respon\w+|quem espera|who is waiting)/, 'waiting'],
   [/\b(en juego|em jogo|in play|como va el pipeline|how is the pipeline)/, 'play'],
   [/\b(por ?que|why)\b.*\b(compr|pierd|perd|buy|lost)|\bno compr(an|aron|a|o)\b|\bmotivos?\b/, 'why'],
+  [/\bcompran? mas\b|\bmejor(es)? clientes?\b|\bbuys? (the )?most\b/, 'top'],
   [/\b(perdid[oa]s?|perdi|perdimos|lost)\b/, 'lost'],
   [/\b(compran? al mes|compra mensual|venta mensual)\b/, 'monthly'],
   [/\b(que hago|que hacer|por donde (parto|empiezo)|what (do|should) i do|o que faco)\b/, 'first'],
@@ -110,6 +111,37 @@ export function named<T extends { name: string | null }>(text: string, people: T
     near.push(p)
   }
   return near
+}
+
+/** A figure, a day or a debt of somebody: their file alone does not answer it. */
+export const wantsMore = (text: string) => /\b(cuant[oa]s?|cuando|donde|debe|deuda|how (much|many)|when|where|owes?|quanto|quando|onde|deve)\b/.test(plain(text))
+/** Whose customers are asked for: the name after «clientes de». */
+export const sellerIn = (text: string, sellers: string[]) => {
+  const said = /\b(?:clientes|cartera|customers|carteira) (?:de|del|of|do|da) (.+)$/.exec(plain(text))?.[1]
+  return said ? (sellers.find((s) => plain(s).split(' ').includes(said.split(' ')[0])) ?? null) : null
+}
+
+const CLOSE: [string[], 'call' | 'chat' | 'file'][] = [
+  [['llama', 'llamar', 'llamale', 'call', 'ligar', 'ligue'], 'call'],
+  [['chat', 'conversacion', 'whatsapp', 'conversa'], 'chat'],
+  [['ficha', 'datos', 'perfil', 'abre', 'abrir', 'muestra', 'mostrar', 'muestrame', 'ver', 'busca', 'buscar', 'open', 'show'], 'file'],
+]
+/** With somebody named already, what is wanted of them, even with the verb misspelled. */
+export const leansTo = (text: string) => {
+  const words = plain(text).split(' ')
+  return CLOSE.find(([like]) => words.some((w) => like.some((l) => (w.length < 4 ? w === l : apart(w, l) <= 1))))?.[1] ?? null
+}
+
+/** The period a figure is asked for: this month unless another is said. */
+export function periodOf(text: string, now = new Date()): { when: 'today' | 'yesterday' | 'week' | 'before' | 'year' | 'month'; from: Date; to: Date } {
+  const said = plain(text)
+  const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()]
+  if (/\b(ayer|yesterday|ontem)\b/.test(said)) return { when: 'yesterday', from: new Date(y, m, d - 1), to: new Date(y, m, d) }
+  if (/\b(hoy|today|hoje)\b/.test(said)) return { when: 'today', from: new Date(y, m, d), to: now }
+  if (/\b(semana|week)\b/.test(said) && !/pasad|last/.test(said)) return { when: 'week', from: new Date(y, m, d - ((now.getDay() + 6) % 7)), to: now }
+  if (/\b(mes pasado|last month)\b/.test(said)) return { when: 'before', from: new Date(y, m - 1, 1), to: new Date(y, m, 1) }
+  if (/\b(ano|year)\b/.test(said)) return { when: 'year', from: new Date(y, 0, 1), to: now }
+  return { when: 'month', from: new Date(y, m, 1), to: now }
 }
 
 /** Whether it is asked rather than ordered. */

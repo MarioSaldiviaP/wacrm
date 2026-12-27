@@ -194,7 +194,8 @@
           "waiting": "{count, plural, =0 {Ninguém espera resposta.} =1 {Um chat espera por você.} other {{word} chats esperam por você.}}",
           "setup": "Vamos deixar tudo pronto.",
           "words": "Dois|Três|Quatro|Cinco|Seis|Sete|Oito|Nove|Dez|Onze|Doze"
-        }
+        },
+        "due": "{count, plural, =1 {Para hoje: {title}} other {# para hoje. Primeiro: {title}}}{name, select, other { · {name}}}"
       },
       "health": {
         "title": "Saúde do número do WhatsApp",
@@ -221,7 +222,7 @@
       "kpi": {
         "newConversations": "Novas conversas",
         "newConversationsInfo": "Conversas iniciadas neste período.",
-        "medianReply": "Tempo mediano da primeira resposta",
+        "medianReply": "Primeira resposta da equipe",
         "medianReplyInfo": "Tempo típico entre a primeira mensagem sem resposta de um cliente e a resposta de um colega. Respostas da IA e de automações não contam.",
         "resolved": "Resolvidas",
         "resolvedInfo": "Conversas fechadas neste período.",
@@ -244,7 +245,8 @@
         "worse": "Pior que antes",
         "unchanged": "Sem alteração",
         "target": "Meta {minutes} min",
-        "targetMax": "{minutes} min"
+        "targetMax": "{minutes} min",
+        "over": "{minutes} min acima do objetivo"
       },
       "volume": {
         "title": "Volume de mensagens",
@@ -401,7 +403,8 @@
       "unknown": "Desconhecido",
       "newMessage": "Nova mensagem",
       "filterDemo": "Demos de teste",
-      "filterDemoCount": "Demos de teste ({count})"
+      "filterDemoCount": "Demos de teste ({count})",
+      "draft": "Rascunho:"
     },
     "messageThread": {
       "backToConversations": "Voltar às conversas",
@@ -609,7 +612,8 @@
         "filed": "{deals, plural, =0 {Arquivada como demo de teste.} one {Arquivada como demo de teste. 1 negócio foi removido do pipeline.} other {Arquivada como demo de teste. # negócios foram removidos do pipeline.}}",
         "restored": "Voltou a ser uma conversa normal.",
         "failed": "Não foi possível alterar. Tente de novo."
-      }
+      },
+      "next": "O que vem a seguir"
     },
     "aiBanner": {
       "pausedTitle": "O agente de IA está em pausa aqui",
@@ -621,7 +625,8 @@
       "updateError": "Não foi possível atualizar o assistente de IA.",
       "networkError": "Não foi possível conectar ao servidor.",
       "waitingTitle": "O agente de IA está em pausa aqui até {time}",
-      "waitingDesc": "Alguém da equipe escreveu nesta conversa."
+      "waitingDesc": "Alguém da equipe escreveu nesta conversa.",
+      "withPerson": "A IA não responde aqui: uma pessoa cuida deste chat."
     }
   },
   "PhoneCountrySelect": {
@@ -631,7 +636,7 @@
   "Contacts": {
     "page": {
       "title": "Contatos",
-      "subtitle": "Gerencie sua lista de contatos. {count, plural, =1 {# contato no total.} other {# contatos no total.}}",
+      "subtitle": "{count} contatos",
       "subtitleZero": "Gerencie sua lista de contatos.",
       "customFieldsBtn": "Campos personalizados",
       "selectAllOnPage": "Selecionar todos os contatos desta página",
@@ -874,7 +879,7 @@
       "textPlaceholder": "Ligue para Ricardo, este é o número, esta é a empresa e este é o cenário…",
       "read": "Preencher a ficha",
       "readFailed": "Não foi possível ler o texto. Você pode preencher a ficha à mão.",
-      "missing": "Falta: {fields}. Adicione ao texto ou escreva na ficha.",
+      "missing": "Falta: {fields}.",
       "fields": {
         "nombre": "Com quem fala",
         "phone": "Número com código do país",
@@ -976,7 +981,10 @@
       "report": "Relatório",
       "period": "Negócios criados em",
       "always": "Tudo",
-      "unsaid": "{count, plural, one {Falta dizer o que significa «{stage}»} other {Falta dizer o que significam # etapas}}"
+      "unsaid": "{count, plural, one {Falta dizer o que significa «{stage}»} other {Falta dizer o que significam # etapas}}",
+      "moved": "{name} passou para {stage}",
+      "undo": "Desfazer",
+      "whyNotAll": "Por que não compraram, perdidos e a reativar"
     },
     "board": {
       "addDeal": "Adicionar",
@@ -984,7 +992,15 @@
       "stopped": "{count, plural, =1 {1 parado} other {# parados}}",
       "more": "e mais {count}",
       "less": "Ver menos",
-      "sets": "Ao chegar: {what}"
+      "sets": "Ao chegar: {what}",
+      "said": "Não compraram",
+      "drag": {
+        "how": "Enter abre a pessoa. Espaço a levanta para mudar de etapa, as setas a levam e outro Espaço a solta.",
+        "up": "Você levantou {name}.",
+        "over": "Sobre {stage}.",
+        "down": "{name} ficou em {stage}.",
+        "cancel": "Ficou onde estava."
+      }
     },
     "card": {
       "noContact": "Sem contato",
@@ -1079,9 +1095,9 @@
     "analytics": {
       "pipelineValue": "Em jogo",
       "pipelineValueTooltip": "Soma do valor dos negócios abertos deste pipeline.",
-      "avgDealSize": "Média",
+      "avgDealSize": "Média por negócio",
       "avgDealSizeTooltip": "Valor dos negócios não perdidos dividido por quantos são.",
-      "weightedValue": "Provável",
+      "weightedValue": "Provável pela etapa",
       "weightedValueTooltip": "Receita esperada: o valor de cada negócio aberto × a probabilidade da sua etapa. Primeira etapa ≈ 10%, as etapas avançam até 90%. Ganhos e perdidos não são contados.",
       "wonThisMonth": "Ganhos no mês",
       "wonThisMonthTooltip": "Negócios marcados como ganhos desde o primeiro dia do mês atual.",
@@ -1090,10 +1106,11 @@
       "idle": "Parados",
       "idleTooltip": "Negócios abertos sem mensagem, ligação nem mudança há mais de 7 dias.",
       "funnel": "Funil",
-      "funnelHint": "Quantos negócios chegaram a cada etapa. Os perdidos não contam.",
+      "funnelHint": "Quantas pessoas chegaram a cada etapa. Quem não comprou conta só na entrada.",
       "best": "{way} traz {start}% das pessoas e {end}% das que chegam a «{stage}».",
       "funnelEmpty": "Nenhum negócio novo neste período.",
-      "days": "{days, plural, =0 {menos de 1 dia} one {# dia} other {uns # dias}}"
+      "days": "{days, plural, =0 {menos de 1 dia} one {# dia} other {uns # dias}}",
+      "funnelSince": "Funil do que foi criado em {days} dias"
     },
     "people": {
       "summary": "{reached, plural, =1 {1 pessoa chegou} other {# pessoas chegaram}} até aqui · {still, plural, =0 {nenhuma continua} =1 {1 continua} other {# continuam}} nesta etapa",
@@ -1395,7 +1412,7 @@
   "Automations": {
     "list": {
       "title": "Automações",
-      "subtitle": "Crie fluxos de trabalho que reagem automaticamente a eventos do WhatsApp®.",
+      "subtitle": "O que acontece sozinho quando um cliente escreve ou muda de etapa.",
       "create": "Criar automação",
       "retry": "Tentar novamente",
       "templatesTitle": "Modelos para começar rápido",
@@ -1424,7 +1441,8 @@
         "deleteError": "Falha ao excluir"
       },
       "loadFailed": "Falha ao carregar as automações",
-      "flows": "Fluxos"
+      "flows": "Fluxos",
+      "undo": "Desfazer"
     },
     "edit": {
       "loading": "Carregando...",
@@ -1689,7 +1707,9 @@
         "from": "Das",
         "to": "Até",
         "timezone": "Fuso horário"
-      }
+      },
+      "restored": "Continuamos de onde você parou. Ainda não está salvo.",
+      "startOver": "Começar de novo"
     },
     "rail": {
       "now": "Ao começar",
@@ -2330,7 +2350,9 @@
       "webhookVerifyTokenCopied": "Token copiado. Cole na Meta, em \"Token de verificação\".",
       "webhookVerifyTokenGenerated": "Novo token salvo. Copie para a Meta (Webhook → Token de verificação) com a URL de callback abaixo e clique em \"Verificar e salvar\".",
       "webhookVerifyTokenGeneratedToast": "Novo token salvo.",
-      "webhookVerifyTokenGenerateFailed": "Não foi possível gerar o token."
+      "webhookVerifyTokenGenerateFailed": "Não foi possível gerar o token.",
+      "demoConnected": "Conectado · demonstração",
+      "demoConnectedDesc": "Nesta empresa fictícia o WhatsApp é só uma amostra. Aqui se conecta o número real."
     },
     "sections": {
       "overview": "Visão geral",
@@ -2885,7 +2907,8 @@
         "description": "Fale com o sistema: ele conta como vai o negócio e abre as telas. Só lê e mostra. Enquanto você conversa, a ElevenLabs cobra por minuto.",
         "create": "Ativar controle por voz",
         "on": "Ativado. Abra com o botão «Controle»."
-      }
+      },
+      "demo": "As ligações desta empresa fictícia são amostras. Aqui se conectam as reais."
     },
     "sources": {
       "title": "Fontes",
@@ -3029,7 +3052,11 @@
     "unread": "Não lidas",
     "panelTitle": "Avisos",
     "panelHint": "{count, plural, =1 {1 não lido} other {# não lidos}}. Primeiro quem pediu o próximo passo.",
-    "seeAll": "Ver todos"
+    "seeAll": "Ver todos",
+    "done": "Marcar como pronto: {title}",
+    "doneHint": "Pronto",
+    "doneToast": "Pronto, aviso fechado",
+    "undo": "Desfazer"
   },
   "Agents": {
     "stats": {
@@ -3919,7 +3946,7 @@
     "pause": "Pausar o movimento",
     "play": "Retomar o movimento",
     "talking": "Conver\u00adsando",
-    "leak": "{lost} de {total} não passam de «{step}». Aí está a sua maior oportunidade.",
+    "leak": "{lost} de {total} ainda não passam de «{step}». Aí está sua maior oportunidade.",
     "moves": "{answered} respostas · {followUp} acompanhamentos · {call} chamadas",
     "quiet": "Ninguém escreveu neste período.",
     "events": {
@@ -3937,7 +3964,7 @@
       "whatsapp": "WhatsApp",
       "agent": "Agente de IA",
       "knowledge": "O que ele sabe",
-      "sequences": "Sequências",
+      "sequences": "Automações",
       "templates": "Modelos aprovados",
       "voice": "Chamadas",
       "pipeline": "Pipeline",
@@ -3971,7 +3998,7 @@
     "nobodyWaiting": "Ninguém espera resposta.",
     "pickWaiting": "Eles esperam resposta. Com quem começamos?",
     "pickClient": "Encontrei estas pessoas. Qual é?",
-    "notFound": "Não encontrei «{text}». Isto podemos fazer:",
+    "notFound": "Não encontrei nada com «{text}». Isto eu posso fazer:",
     "clientOf": "{name}, de {company}.",
     "stage": "Etapa: {stage}.",
     "nextStep": "Próximo passo: {step}",
@@ -4006,7 +4033,7 @@
     "turnedOff": "«{name}» está desligada.",
     "setupMissing": "{count, plural, one {Falta uma peça} other {Faltam # peças}} para configurar. Qual abrimos?",
     "setupAll": "Tudo está configurado. O que você quer ajustar?",
-    "weekText": "Nos últimos 7 dias:\nMensagens recebidas: {received}\nRespostas: {answered}\nAcompanhamentos: {followUp}\nChamadas: {call}\nNegócios com movimento: {deal}",
+    "weekText": "Nos últimos 7 dias:\nMensagens recebidas: {received}\nRespostas, da IA e da equipe: {answered}\nAcompanhamentos: {followUp}\nLigações: {call}\nNegócios com movimento: {deal}",
     "openPanel": "Abrir o Painel",
     "failed": "Não foi possível concluir. Tente de novo.",
     "talk": "Falar",
@@ -4047,7 +4074,23 @@
     "dictating": "Ouvindo",
     "end": "Encerrar",
     "queued": "Depois: {text}",
-    "noDictation": "Não consegui ouvir. Verifique a permissão do microfone ou digite."
+    "noDictation": "Não consegui ouvir. Verifique a permissão do microfone ou digite.",
+    "stopped": "{count, plural, =0 {Ninguém está parado.} =1 {Uma pessoa está parada: ninguém a move há uma semana.} other {# pessoas estão paradas: ninguém as move há uma semana.}}",
+    "will": {
+      "call": "Preparar a ligação para {what}",
+      "open": "Abrir {what}",
+      "find": "Buscar «{what}»",
+      "show": "Mostrar {what}"
+    },
+    "enter": "Enter",
+    "elsewhere": "Ficou pendente «{text}». Continuo?",
+    "goOn": "Sim, continue",
+    "leaveIt": "Deixe",
+    "beyond": "Isso eu não faço daqui. Com {name} eu posso:",
+    "play": "{count, plural, =0 {Não há negócios em jogo.} =1 {Um negócio em jogo, por {value}.} other {# negócios em jogo, por {value}.}}",
+    "portfolio": "{count, plural, =0 {Você ainda não tem clientes.} =1 {Você tem um cliente.} other {Você tem # clientes.}}",
+    "takeMe": "Leve-me",
+    "stayed": "Está pronto. Não tirei você de onde estava."
   },
   "CommandMenu": {
     "title": "Buscar ou ir para",
@@ -4160,7 +4203,9 @@
         "lost": "Não comprou"
       },
       "unsaid": "Não disse por quê.",
-      "moved": "{who, select, me {Você moveu} team {Sua equipe moveu} other {Moveu-se sozinho}}"
+      "moved": "{who, select, me {Você moveu} team {Sua equipe moveu} other {Moveu-se sozinho}}",
+      "theirs": "Aguardando a resposta.",
+      "last": "Último a escrever: {who, select, them {{name}} agent {o agente} other {sua equipe}} · {when}"
     }
   },
   "Care": {
@@ -4239,7 +4284,9 @@
       "skipped": "{count, plural, =1 {1 linha fica} other {# linhas ficam}} de fora: o número não tem código do país.",
       "save": "Carregar",
       "done": "{count, plural, =1 {1 cliente carregado} other {# clientes carregados}}."
-    }
+    },
+    "movedTo": "{title}: {status}",
+    "undo": "Desfazer"
   },
   "Sheet": {
     "title": "Roteiro",

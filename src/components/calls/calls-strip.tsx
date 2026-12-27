@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
+import { useSettled } from '@/hooks/use-settled';
+import { MotionToggle } from '@/components/stream/motion-toggle';
 import { ProcessMap } from '@/components/stream/process-map';
 import { StreamLegend } from '@/components/stream/stream-legend';
 import { paceOf, type Traveler } from '@/lib/stream';
@@ -21,7 +23,8 @@ export function CallProcess({
   const t = useTranslations('Calls');
   const tStream = useTranslations('Stream');
   const [now] = useState(() => Date.now());
-  const [lit, setLit] = useState<ReadonlySet<string> | null>(null);
+  const [lit, light] = useState<ReadonlySet<string> | null>(null);
+  const setLit = useSettled(light);
   const s = callStats(calls);
   const people = useMemo<Traveler[]>(
     () =>
@@ -53,6 +56,7 @@ export function CallProcess({
       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-(--ink-2)">
         <StreamLegend moving={t('agreed')} still={t('ended')} />
         <span title={t('minutesFoot', { amount: s.costUsd.toFixed(2) })} className="tabular-nums">{t('minutes', { count: s.minutes })}</span>
+        <MotionToggle className="ml-auto" />
       </div>
     </section>
   );

@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { initialsOf } from '@/components/dashboard/initials';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import { address } from '@/lib/address';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag } from '@/types';
@@ -62,6 +63,7 @@ import { PhoneCountrySelect } from '@/components/contacts/phone-country-select';
 import { phoneCountryLikePattern } from '@/lib/contacts/phone-country';
 import { CallLauncher } from '@/components/contacts/call-launcher';
 import { useCan } from '@/hooks/use-can';
+import { useOpened } from '@/hooks/use-opened';
 import { useVoiceConfig } from '@/hooks/use-voice-config';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useLocale, useTranslations } from 'next-intl';
@@ -90,7 +92,7 @@ export default function ContactsPage() {
 
 function Contacts() {
   // `?id=<contact>` opens straight on that person.
-  const asked = useSearchParams().get('id');
+  const params = useSearchParams();
   const t = useTranslations('Contacts.page');
   const locale = useLocale();
   const tGate = useTranslations('GatedButton');
@@ -104,7 +106,12 @@ function Contacts() {
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [origins, setOrigins] = useState<Map<string, Origin>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(params.get('q') ?? '');
+  useEffect(() => {
+    // Written once they stop typing.
+    const settle = setTimeout(() => address({ q: search.trim() || null }), 300);
+    return () => clearTimeout(settle);
+  }, [search]);
   const [page, setPage] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
@@ -116,8 +123,7 @@ function Contacts() {
   const [editContact, setEditContact] = useState<Contact | null>(null);
   const [editContactTags, setEditContactTags] = useState<ContactTag[]>([]);
   // Whose line is open, in the place of the list.
-  const [openId, setOpenId] = useState<string | null>(asked);
-  const closeLine = useCallback(() => setOpenId(null), []);
+  const { openId, setOpenId, close: closeLine } = useOpened('id');
   const [importOpen, setImportOpen] = useState(false);
   const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -399,7 +405,7 @@ function Contacts() {
         <div>
           <Title>{t('title')}</Title>
           <p className="text-sm text-muted-foreground mt-1">
-            {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
+            {totalCount > 0 && t('subtitle', { count: totalCount })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -676,7 +682,10 @@ function Contacts() {
                       <Avatar className="size-8">
                         <AvatarFallback className="text-xs">{initialsOf(contact.name)}</AvatarFallback>
                       </Avatar>
-                      {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                      {/* The row opens with the pointer; this one, from the keyboard too. */}
+                      <button type="button" data-who={contact.id} className="rounded text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                        {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                      </button>
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell text-sm">

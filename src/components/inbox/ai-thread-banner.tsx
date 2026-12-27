@@ -40,8 +40,7 @@ interface AiThreadBannerProps {
  *   - sales agent waiting out a teammate's reply → until when + [Resume AI]
  *   - sales agent active after alerting the team → the alert, under the
  *     "replying automatically" line
- * Renders nothing when the account has no auto-reply configured, or when
- * the bot is active but a human already owns the thread (nothing to do).
+ * Renders nothing when the account has no auto-reply configured.
  */
 export function AiThreadBanner({
   conversationId,
@@ -149,8 +148,8 @@ export function AiThreadBanner({
     );
   }
 
-  // Active, but a human already owns it → the bot won't fire; no banner.
-  if (assignedAgentId) return null;
+  // A human owns it, so the bot won't fire: said, or nobody knows why it is quiet.
+  if (assignedAgentId) return <Banner tone="muted"><p className="text-muted-foreground">{t("withPerson")}</p></Banner>;
 
   // A teammate wrote here; the sales agent is waiting it out.
   if (waitingUntil) {

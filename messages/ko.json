@@ -194,7 +194,8 @@
           "waiting": "{count, plural, =0 {답장을 기다리는 사람이 없습니다.} other {채팅 {word}개가 기다리고 있습니다.}}",
           "setup": "준비를 마쳐 봅시다.",
           "words": "2|3|4|5|6|7|8|9|10|11|12"
-        }
+        },
+        "due": "{count, plural, =1 {오늘 할 일: {title}} other {오늘 할 일 #건. 첫 번째: {title}}}{name, select, other { · {name}}}"
       },
       "health": {
         "title": "WhatsApp 번호 상태",
@@ -221,7 +222,7 @@
       "kpi": {
         "newConversations": "새 대화",
         "newConversationsInfo": "이 기간에 시작된 대화입니다.",
-        "medianReply": "첫 답장 중앙값",
+        "medianReply": "팀의 첫 응답",
         "medianReplyInfo": "고객의 첫 미답장 메시지부터 팀원의 답장까지 걸린 일반적인 시간입니다. AI와 자동화 답장은 포함하지 않습니다.",
         "resolved": "해결됨",
         "resolvedInfo": "이 기간에 종료된 대화입니다.",
@@ -244,7 +245,8 @@
         "worse": "이전보다 나쁨",
         "unchanged": "변화 없음",
         "target": "목표 {minutes}분",
-        "targetMax": "{minutes}분"
+        "targetMax": "{minutes}분",
+        "over": "목표보다 {minutes}분 초과"
       },
       "volume": {
         "title": "메시지량",
@@ -401,7 +403,8 @@
       "unknown": "알 수 없음",
       "newMessage": "새 메시지",
       "filterDemo": "테스트 데모",
-      "filterDemoCount": "테스트 데모 ({count})"
+      "filterDemoCount": "테스트 데모 ({count})",
+      "draft": "임시 저장:"
     },
     "messageThread": {
       "backToConversations": "대화 목록으로 돌아가기",
@@ -609,7 +612,8 @@
         "filed": "{deals, plural, =0 {테스트 데모로 보관했습니다.} other {테스트 데모로 보관했습니다. 거래 #건을 파이프라인에서 삭제했습니다.}}",
         "restored": "다시 일반 채팅입니다.",
         "failed": "변경하지 못했습니다. 다시 시도하세요."
-      }
+      },
+      "next": "다음 할 일"
     },
     "aiBanner": {
       "pausedTitle": "이 채팅에서 AI 에이전트가 일시 중지됨",
@@ -621,7 +625,8 @@
       "updateError": "AI 어시스턴트를 업데이트하지 못했습니다.",
       "networkError": "서버에 연결할 수 없습니다.",
       "waitingTitle": "AI 에이전트가 {time}까지 이 채팅에서 일시 중지됩니다",
-      "waitingDesc": "팀원이 이 채팅에 글을 썼습니다."
+      "waitingDesc": "팀원이 이 채팅에 글을 썼습니다.",
+      "withPerson": "여기서는 AI가 응답하지 않습니다. 담당자가 이 대화를 맡고 있습니다."
     }
   },
   "PhoneCountrySelect": {
@@ -631,7 +636,7 @@
   "Contacts": {
     "page": {
       "title": "연락처",
-      "subtitle": "연락처 목록을 관리하세요. 전체 연락처 {count}개.",
+      "subtitle": "연락처 {count}개",
       "subtitleZero": "연락처 목록을 관리하세요.",
       "customFieldsBtn": "커스텀 필드",
       "selectAllOnPage": "이 페이지의 모든 연락처 선택",
@@ -874,7 +879,7 @@
       "textPlaceholder": "Ricardo에게 전화해 주세요. 번호, 회사, 상황은 다음과 같습니다…",
       "read": "카드 채우기",
       "readFailed": "텍스트를 읽지 못했습니다. 카드를 직접 작성할 수 있습니다.",
-      "missing": "누락: {fields}. 텍스트에 추가하거나 카드에 입력하세요.",
+      "missing": "누락: {fields}.",
       "fields": {
         "nombre": "통화 상대",
         "phone": "국가 번호 포함 전화번호",
@@ -976,7 +981,10 @@
       "report": "보고서",
       "period": "딜 생성 기간",
       "always": "전체",
-      "unsaid": "{count, plural, =1 {‘{stage}’의 의미를 정해 주세요} other {의미를 정하지 않은 단계 #개}}"
+      "unsaid": "{count, plural, =1 {‘{stage}’의 의미를 정해 주세요} other {의미를 정하지 않은 단계 #개}}",
+      "moved": "{name} 님이 {stage}(으)로 이동했습니다",
+      "undo": "실행 취소",
+      "whyNotAll": "구매하지 않은 이유(실패 및 재활성화 대상)"
     },
     "board": {
       "addDeal": "추가",
@@ -984,7 +992,15 @@
       "stopped": "{count}건 멈춤",
       "more": "{count}건 더 보기",
       "less": "접기",
-      "sets": "도달하면: {what}"
+      "sets": "도달하면: {what}",
+      "said": "구매하지 않음",
+      "drag": {
+        "how": "Enter로 고객을 엽니다. 스페이스로 들어 올리고 화살표로 옮긴 뒤 스페이스로 내려놓습니다.",
+        "up": "{name} 님을 들어 올렸습니다.",
+        "over": "{stage} 위에 있습니다.",
+        "down": "{name} 님이 {stage}(으)로 이동했습니다.",
+        "cancel": "원래 자리에 있습니다."
+      }
     },
     "card": {
       "noContact": "연락처 없음",
@@ -1079,9 +1095,9 @@
     "analytics": {
       "pipelineValue": "전체 금액",
       "pipelineValueTooltip": "이 파이프라인에서 진행 중인 딜 금액의 합계입니다.",
-      "avgDealSize": "평균",
+      "avgDealSize": "딜당 평균",
       "avgDealSizeTooltip": "실패하지 않은 딜 금액의 합계를 딜 수로 나눈 값입니다.",
-      "weightedValue": "예상 금액",
+      "weightedValue": "단계별 예상 금액",
       "weightedValueTooltip": "예상 매출: 진행 중인 각 딜의 금액 × 단계별 성사 확률. 첫 단계는 약 10%, 이후 단계는 최대 90%까지 상승합니다. 성사되거나 실패한 딜은 제외됩니다.",
       "wonThisMonth": "이번 달 성사",
       "wonThisMonthTooltip": "이번 달 1일 이후 성사로 표시된 딜입니다.",
@@ -1090,10 +1106,11 @@
       "idle": "멈춤",
       "idleTooltip": "7일 넘게 메시지, 통화, 변경이 없는 진행 중인 거래입니다.",
       "funnel": "퍼널",
-      "funnelHint": "각 단계에 도달한 딜 수입니다. 실패한 딜은 제외됩니다.",
+      "funnelHint": "각 단계에 도달한 고객 수입니다. 구매하지 않은 고객은 첫 단계에만 포함됩니다.",
       "best": "{way}: 전체 인원의 {start}%, ‘{stage}’ 단계에 도달한 인원의 {end}%.",
       "funnelEmpty": "이 기간에 새 딜이 없습니다.",
-      "days": "{days, plural, =0 {1일 미만} other {약 #일}}"
+      "days": "{days, plural, =0 {1일 미만} other {약 #일}}",
+      "funnelSince": "최근 {days}일 생성된 딜 퍼널"
     },
     "people": {
       "summary": "{reached}명이 여기까지 도달 · {still}명이 아직 이 단계에 있음",
@@ -1395,7 +1412,7 @@
   "Automations": {
     "list": {
       "title": "자동화",
-      "subtitle": "WhatsApp® 이벤트에 자동으로 반응하는 워크플로를 만드세요.",
+      "subtitle": "고객이 메시지를 보내거나 단계를 바꾸면 자동으로 일어나는 일입니다.",
       "create": "자동화 만들기",
       "retry": "다시 시도",
       "templatesTitle": "빠른 시작 템플릿",
@@ -1424,7 +1441,8 @@
         "deleteError": "삭제하지 못했습니다"
       },
       "loadFailed": "자동화를 불러오지 못했습니다",
-      "flows": "플로우"
+      "flows": "플로우",
+      "undo": "실행 취소"
     },
     "edit": {
       "loading": "불러오는 중...",
@@ -1689,7 +1707,9 @@
         "from": "시작",
         "to": "종료",
         "timezone": "시간대"
-      }
+      },
+      "restored": "중단한 곳에서 이어서 진행합니다. 아직 저장되지 않았습니다.",
+      "startOver": "처음부터 다시"
     },
     "rail": {
       "now": "시작 즉시",
@@ -2330,7 +2350,9 @@
       "webhookVerifyTokenCopied": "토큰을 복사했습니다. Meta의 \"인증 토큰\"에 붙여넣으세요.",
       "webhookVerifyTokenGenerated": "새 토큰이 저장되었습니다. 아래 콜백 URL과 함께 Meta(Webhook → 인증 토큰)에 붙여넣고 \"인증 및 저장\"을 누르세요.",
       "webhookVerifyTokenGeneratedToast": "새 토큰이 저장되었습니다.",
-      "webhookVerifyTokenGenerateFailed": "토큰을 생성할 수 없습니다."
+      "webhookVerifyTokenGenerateFailed": "토큰을 생성할 수 없습니다.",
+      "demoConnected": "연결됨 · 데모",
+      "demoConnectedDesc": "이 가상 회사에서는 WhatsApp이 예시로만 동작합니다. 실제 번호는 여기에서 연결합니다."
     },
     "sections": {
       "overview": "개요",
@@ -2885,7 +2907,8 @@
         "description": "시스템과 대화하면 현황을 알려주고 화면을 엽니다. 읽고 보여주기만 합니다. 대화하는 동안 ElevenLabs가 분당 요금을 부과합니다.",
         "create": "음성 컨트롤 켜기",
         "on": "켜져 있습니다. 컨트롤 버튼으로 여세요."
-      }
+      },
+      "demo": "이 가상 회사의 통화는 예시입니다. 실제 통화는 여기에서 연결합니다."
     },
     "sources": {
       "title": "유입 경로",
@@ -3029,7 +3052,11 @@
     "unread": "읽지 않음",
     "panelTitle": "알림",
     "panelHint": "읽지 않음 {count}개. 다음 단계를 요청한 사람이 먼저 표시됩니다.",
-    "seeAll": "모두 보기"
+    "seeAll": "모두 보기",
+    "done": "완료로 표시: {title}",
+    "doneHint": "완료",
+    "doneToast": "완료, 알림을 닫았습니다",
+    "undo": "실행 취소"
   },
   "Agents": {
     "stats": {
@@ -3919,7 +3946,7 @@
     "pause": "움직임 일시정지",
     "play": "움직임 재개",
     "talking": "대화 중",
-    "leak": "{total}명 중 {lost}명이 ‘{step}’ 단계를 넘지 못합니다. 가장 큰 기회입니다.",
+    "leak": "{total}명 중 {lost}명이 아직 «{step}» 단계를 넘지 못했습니다. 가장 큰 기회입니다.",
     "moves": "응답 {answered} · 후속 {followUp} · 통화 {call}",
     "quiet": "이 기간에 메시지를 보낸 고객이 없습니다.",
     "events": {
@@ -3937,7 +3964,7 @@
       "whatsapp": "WhatsApp",
       "agent": "AI 에이전트",
       "knowledge": "지식",
-      "sequences": "시퀀스",
+      "sequences": "자동화",
       "templates": "승인된 템플릿",
       "voice": "통화",
       "pipeline": "파이프라인",
@@ -3971,7 +3998,7 @@
     "nobodyWaiting": "답장을 기다리는 고객이 없습니다.",
     "pickWaiting": "답장을 기다리는 고객입니다. 누구부터 할까요?",
     "pickClient": "다음 고객을 찾았습니다. 누구인가요?",
-    "notFound": "“{text}” 검색 결과가 없습니다. 다음을 할 수 있습니다:",
+    "notFound": "«{text}»에 대한 결과가 없습니다. 다음은 가능합니다.",
     "clientOf": "{name}, {company}.",
     "stage": "단계: {stage}.",
     "nextStep": "다음 단계: {step}",
@@ -4006,7 +4033,7 @@
     "turnedOff": "“{name}” 자동화가 꺼졌습니다.",
     "setupMissing": "설정이 필요한 항목이 {count}개 있습니다. 무엇을 열까요?",
     "setupAll": "모두 설정되었습니다. 무엇을 조정할까요?",
-    "weekText": "최근 7일:\n받은 메시지: {received}\n응답: {answered}\n후속 연락: {followUp}\n통화: {call}\n진행된 거래: {deal}",
+    "weekText": "최근 7일:\n받은 메시지: {received}\nAI와 팀의 답변: {answered}\n후속 메시지: {followUp}\n통화: {call}\n움직인 딜: {deal}",
     "openPanel": "대시보드 열기",
     "failed": "완료하지 못했습니다. 다시 시도하세요.",
     "talk": "대화하기",
@@ -4047,7 +4074,23 @@
     "dictating": "듣는 중",
     "end": "종료",
     "queued": "다음: {text}",
-    "noDictation": "듣지 못했습니다. 마이크 권한을 확인하거나 입력하세요."
+    "noDictation": "듣지 못했습니다. 마이크 권한을 확인하거나 입력하세요.",
+    "stopped": "{count, plural, =0 {멈춘 고객이 없습니다.} other {#명이 멈춰 있습니다. 일주일 동안 진행이 없었습니다.}}",
+    "will": {
+      "call": "{what} 통화 준비",
+      "open": "{what} 열기",
+      "find": "«{what}» 검색",
+      "show": "{what} 보기"
+    },
+    "enter": "Enter",
+    "elsewhere": "«{text}» 작업이 남아 있습니다. 계속할까요?",
+    "goOn": "네, 계속하세요",
+    "leaveIt": "그만두기",
+    "beyond": "여기서는 할 수 없습니다. {name} 님과는 다음이 가능합니다.",
+    "play": "{count, plural, =0 {진행 중인 딜이 없습니다.} other {진행 중인 딜 #건, 총 {value}.}}",
+    "portfolio": "{count, plural, =0 {아직 고객이 없습니다.} other {고객이 #명 있습니다.}}",
+    "takeMe": "이동하기",
+    "stayed": "준비되었습니다. 현재 화면은 그대로 두었습니다."
   },
   "CommandMenu": {
     "title": "검색 또는 이동",
@@ -4160,7 +4203,9 @@
         "lost": "구매 안 함"
       },
       "unsaid": "이유를 말하지 않았습니다.",
-      "moved": "{who, select, me {직접 옮김} team {팀이 옮김} other {자동으로 옮겨짐}}"
+      "moved": "{who, select, me {직접 옮김} team {팀이 옮김} other {자동으로 옮겨짐}}",
+      "theirs": "답장을 기다리는 중입니다.",
+      "last": "마지막 메시지: {who, select, them {{name}} agent {에이전트} other {팀}} · {when}"
     }
   },
   "Care": {
@@ -4239,7 +4284,9 @@
       "skipped": "{count}개 행 제외: 국가 번호가 없습니다.",
       "save": "불러오기",
       "done": "고객 {count}명을 불러왔습니다."
-    }
+    },
+    "movedTo": "{title}: {status}",
+    "undo": "실행 취소"
   },
   "Sheet": {
     "title": "로드맵",

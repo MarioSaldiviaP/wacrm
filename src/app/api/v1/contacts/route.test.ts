@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { looseText } from '@/lib/contacts/search-filter';
 
 const mocks = vi.hoisted(() => ({
   orFilters: [] as string[],
@@ -57,7 +58,7 @@ describe('GET /api/v1/contacts', () => {
     );
     expect(res.status).toBe(200);
     expect(mocks.orFilters).toContain(
-      'name.ilike.*+14155551234*,phone.ilike.*14155551234*'
+      `name.imatch."${looseText('+14155551234')}",phone.ilike.*14155551234*`
     );
   });
 });

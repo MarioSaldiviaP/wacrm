@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
@@ -79,7 +80,7 @@ import {
   type ParentScope,
   type StepPath,
 } from "@/lib/automations/builder-tree"
-import { cn } from "@/lib/utils"
+import { cn, UNDO_MS } from "@/lib/utils"
 import { SequenceRulesCard } from "./sequence-rules-card"
 import {
   Select,
@@ -764,11 +765,41 @@ function TemplatePicker({
 // Main builder component
 // ------------------------------------------------------------
 
+/** What an automation starts from, without the ids it is given on each visit. */
+const shapeOf = (initial: BuilderInitial) => JSON.stringify(initial, (key, value) => (key === "cid" ? undefined : value))
+
 export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
   const router = useRouter()
   const t = useTranslations("Automations.builder")
   const isEditing = !!initial.id
   const [state, setState] = useState<BuilderInitial>(initial)
+  // Half built, it waits in this tab until it is saved.
+  const draftKey = `draft:automation:${initial.id ?? "new"}`
+  const start = useRef(JSON.stringify(initial))
+  const restored = useRef(false)
+  useEffect(() => {
+    if (restored.current) return
+    restored.current = true
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(draftKey) ?? "null") as { from: string; state: BuilderInitial } | null
+      // Of a template, or of a version that has changed since, it is another one.
+      if (!kept || kept.from !== shapeOf(initial)) return
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setState(kept.state)
+      toast(t("restored"), { action: { label: t("startOver"), onClick: () => setState(initial) }, duration: UNDO_MS })
+    } catch {
+      // Nothing that can be read: it starts as it was saved.
+    }
+  }, [draftKey, initial, t])
+  useEffect(() => {
+    if (!restored.current) return
+    try {
+      if (JSON.stringify(state) === start.current) sessionStorage.removeItem(draftKey)
+      else sessionStorage.setItem(draftKey, JSON.stringify({ from: shapeOf(initial), state }))
+    } catch {
+      // Without storage it lives as long as the screen.
+    }
+  }, [draftKey, initial, state])
   const [saving, setSaving] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
@@ -842,6 +873,8 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
         }
         return
       }
+      start.current = JSON.stringify(state)
+      sessionStorage.removeItem(draftKey)
       toast.success(isEditing ? t("toasts.saved") : t("toasts.created"))
       if (!isEditing && body?.automation?.id) {
         router.replace(`/automations/${body.automation.id}/edit`)

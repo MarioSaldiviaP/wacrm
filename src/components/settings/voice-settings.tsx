@@ -33,7 +33,7 @@ const NONE = 'none';
 /** Settings → Voice: the account's own ElevenLabs workspace. */
 export function VoiceSettings() {
   const t = useTranslations('Settings.voice');
-  const { accountId, canEditSettings, profileLoading } = useAuth();
+  const { account, accountId, canEditSettings, profileLoading } = useAuth();
   const { config, reload } = useVoiceConfig();
   const [options, setOptions] = useState<Record<'agents' | 'numbers' | 'voices', Option[]>>({
     agents: [],
@@ -170,6 +170,7 @@ export function VoiceSettings() {
 
   return (
     <section className="max-w-3xl animate-in space-y-5 fade-in-50 duration-200">
+      {account?.demo_world && <p className="text-sm">{t('demo')}</p>}
       <SettingsPanelHead title={t('title')} description={t('description')} />
       {!canEditSettings && !profileLoading && (
         <p className="text-sm text-muted-foreground">{t('adminOnly')}</p>

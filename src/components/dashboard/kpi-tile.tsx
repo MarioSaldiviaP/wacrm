@@ -117,7 +117,7 @@ export function TargetBar({ value, target }: { value: number | null; target: num
       <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground tabular-nums">
         <span>0</span>
         <span>{t('target', { minutes: target })}</span>
-        <span>{t('targetMax', { minutes: max })}</span>
+        <span>{value != null && value > max ? t('over', { minutes: Math.round(value - target) }) : t('targetMax', { minutes: max })}</span>
       </div>
     </div>
   )

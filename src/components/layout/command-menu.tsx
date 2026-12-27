@@ -7,6 +7,7 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Briefcase, MessageSquare, MessageSquareCode, Radio, Search, UserPlus, Zap, type LucideIcon } from 'lucide-react'
 
 import { digitIndex, likeTerm, matches } from '@/lib/command/match'
+import { looseText } from '@/lib/contacts/search-filter'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { bottomNavItems, innerNavItems, navItems } from './nav'
@@ -59,6 +60,11 @@ export function CommandMenu({
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
         e.preventDefault()
         onOpenChange(!open)
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyJ') {
+        // Straight to the bar, from wherever the hand is.
+        e.preventDefault()
+        onOpenChange(false)
+        onOpenControl()
       } else if (e.key === '/' && !open && !typing(e.target)) {
         e.preventDefault()
         onOpenChange(true)
@@ -72,7 +78,7 @@ export function CommandMenu({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onOpenChange, router])
+  }, [open, onOpenChange, onOpenControl, router])
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -129,11 +135,12 @@ function Palette({ close, onOpenControl }: { close: () => void; onOpenControl: (
     if (term.length < 2) return
     let alive = true
     const like = likeTerm(term)
+    const loose = looseText(term)
     const wait = setTimeout(async () => {
       const { data } = await createClient()
         .from('contacts')
         .select('id, name, company, phone, conversations(id)')
-        .or(`name.ilike.${like},company.ilike.${like},phone.ilike.${like}`)
+        .or(`name.imatch."${loose}",company.imatch."${loose}",phone.ilike.${like}`)
         .limit(6)
       if (!alive) return
       type Row = { id: string; name: string | null; company: string | null; phone: string | null; conversations: { id: string }[] | null }

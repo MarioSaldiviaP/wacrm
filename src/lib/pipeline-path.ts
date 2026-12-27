@@ -117,7 +117,7 @@ export function stoppedIds(
 
 /**
  * The stages that lead to a sale, with how many deals reached each one.
- * Deals set aside came in, so they count in the first stage and no further.
+ * Deals set aside, and those who said no, came in: they count in the first stage and no further, without what they were worth.
  * `people`: the contacts behind that count, those still in the stage first; `ids`: the deals.
  */
 export function pathFunnel<S extends { id: string; name: string } & Meant>(
@@ -127,10 +127,9 @@ export function pathFunnel<S extends { id: string; name: string } & Meant>(
   const path = stages.filter((s) => !isAsideStage(s))
   const customers = customerIds(path)
   const reached = deals
-    .filter((d) => d.status !== 'lost')
     .map((d) => ({
-      at: Math.max(0, reachOf(path, d)),
-      value: Number(d.value || 0),
+      at: d.status === 'lost' ? 0 : Math.max(0, reachOf(path, d)),
+      value: d.status === 'lost' ? 0 : Number(d.value || 0),
       contact: d.contact_id,
       id: d.id,
     }))

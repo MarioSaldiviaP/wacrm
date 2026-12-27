@@ -54,7 +54,7 @@ export function StageHead({
   )
   const inside = (
     <>
-      <span className={cn('text-sm', quiet ? 'line-clamp-2 leading-tight text-(--ink-2) max-sm:text-[length:clamp(8.5px,var(--name,10px),10px)] max-sm:tracking-tight max-sm:hyphens-auto max-sm:wrap-anywhere' : 'block truncate font-medium')} title={name}>{name}</span>
+      <span className={cn('text-sm', quiet ? 'line-clamp-2 leading-tight text-(--ink-2) max-sm:text-[11px] max-sm:tracking-tight max-sm:hyphens-auto max-sm:wrap-anywhere' : 'block truncate font-medium')} title={name}>{name}</span>
       {(href || onSelect) && (
         <ArrowUpRight
           aria-hidden
@@ -68,7 +68,7 @@ export function StageHead({
       )}
       <span className={cn('mt-1 flex items-baseline gap-2', quiet && 'h-8 items-end')}>
         {mark ? (
-          <span className="text-2xl leading-none font-light tracking-tight tabular-nums">{mark}</span>
+          <span className={cn('leading-none font-light tracking-tight whitespace-nowrap tabular-nums', String(mark).length > 7 ? 'text-base' : 'text-2xl')}>{mark}</span>
         ) : (
           <span className={cn('text-[32px] leading-none font-light tracking-tight tabular-nums', !here && 'text-(--ink-3)')}>
             <span className="sr-only">{here}</span>

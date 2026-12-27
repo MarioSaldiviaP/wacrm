@@ -14,8 +14,25 @@ function CloseLabel() {
   return <>{t("close")}</>
 }
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+/** The second press of a double click lands on what just covered the button: it doesn't close it. */
+const JUST_OPENED = 500
+
+function Dialog({ onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  const openedAt = React.useRef(0)
+  React.useEffect(() => {
+    if (props.open) openedAt.current = Date.now()
+  }, [props.open])
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      onOpenChange={(open, details) => {
+        if (open) openedAt.current = Date.now()
+        else if (details.reason === "outside-press" && Date.now() - openedAt.current < JUST_OPENED) return details.cancel()
+        onOpenChange?.(open, details)
+      }}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {

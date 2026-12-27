@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, HeartHandshake } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
@@ -13,12 +13,14 @@ import { Skeleton } from '@/components/dashboard/skeleton'
 import { StatRow, StatTile } from '@/components/dashboard/stat-tile'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
+import { useInAddress } from '@/hooks/use-in-address'
+import { useOpened } from '@/hooks/use-opened'
 import { useVisits } from '@/hooks/use-visits'
 import { CARE_STATUS, isDue, momentOf, moveItem, type CareItem, type CareKind } from '@/lib/clients/care'
 import { loadService, type ClientFile } from '@/lib/clients/file'
 import { morph } from '@/lib/morph'
 import { createClient } from '@/lib/supabase/client'
-import { cn } from '@/lib/utils'
+import { cn, UNDO_MS } from '@/lib/utils'
 import { Title } from '@/components/layout/title'
 
 const TILES = ['order', 'visit', 'claim', 'delivery', 'task'] as const
@@ -27,26 +29,23 @@ type View = CareKind | 'late'
 export default function ServicePage() {
   return (
     <Suspense fallback={null}>
-      <AtAddress />
+      <Service />
     </Suspense>
   )
 }
-
-/** Going to another view of this page starts it over. */
-const AtAddress = () => <Service key={useSearchParams().toString()} />
 
 /** What is owed to every customer, and how it is going. */
 function Service() {
   const t = useTranslations('Care')
   const tClients = useTranslations('Clients')
-  const params = useSearchParams()
   const { canSendMessages: canWrite } = useAuth()
   const { visits } = useVisits()
   const [data, setData] = useState<(Awaited<ReturnType<typeof loadService>> & { now: number }) | null>(null)
   const [failed, setFailed] = useState(false)
-  const asked = params.get('kind')
-  const [view, setView] = useState<View | null>(asked === 'late' ? 'late' : (TILES.find((k) => k === asked) ?? null))
-  const [openId, setOpenId] = useState<string | null>(params.get('open'))
+  const [asked, setView] = useInAddress('kind')
+  const view: View | null = asked === 'late' ? 'late' : (TILES.find((k) => k === asked) ?? null)
+  const { openId, setOpenId, close } = useOpened('open')
+  const moving = useRef('')
 
   // The list changes place in sight: a card travels to its next column.
   const load = useCallback(
@@ -67,7 +66,6 @@ function Service() {
     [],
   )
   useEffect(() => void load(), [load])
-  const close = useCallback(() => setOpenId(null), [])
 
   if (!data) {
     return failed ? (
@@ -92,10 +90,15 @@ function Service() {
   const shown = all.filter(({ item }) => (!view ? true : view === 'late' ? isDue(item, now) : item.kind === view))
   const pick = (next: View) => morph(() => setView(view === next ? null : next))
 
-  const move = async (item: CareItem) => {
+  const move = async (item: CareItem, to: CareItem['status'] = item.status === 'todo' ? 'doing' : 'done', undo = true) => {
+    // The second click of a double one is the same change.
+    if (undo && moving.current === item.id) return
+    moving.current = item.id
+    window.setTimeout(() => (moving.current = ''), 700)
     try {
-      await moveItem(createClient(), item.id, item.status === 'todo' ? 'doing' : 'done')
+      await moveItem(createClient(), item.id, to)
       await load(true)
+      if (undo) toast.success(t('movedTo', { title: item.title, status: t(`status.${to}`) }), { action: { label: t('undo'), onClick: () => void move(item, item.status, false) }, duration: UNDO_MS })
     } catch (err) {
       console.error('[service]', err)
       toast.error(t('failed'))
@@ -162,15 +165,15 @@ function ItemCard({ file, item, visit, now, onOpen, onMove }: { file: ClientFile
   return (
     <li
       style={{ viewTransitionName: `care-${item.id}` }}
-      className={cn('group relative rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md', item.status === 'done' && 'opacity-70')}
+      className={cn('group relative rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md', item.status === 'done' && 'bg-transparent')}
     >
-      <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 rounded-md text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
+      <button type="button" data-who={file.id} onClick={onOpen} className="flex w-full items-start gap-3 rounded-md text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
         <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', item.kind === 'claim' && item.status !== 'done' ? 'bg-status-warning/14 text-status-warning' : item.status === 'doing' ? 'bg-primary-soft text-primary' : 'bg-muted text-muted-foreground')} title={t(`kinds.${item.kind}`)}>
           <Icon className="size-4" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-foreground">{item.title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{[file.company ?? file.name, item.seller ?? file.customer_care?.seller].filter(Boolean).join(' · ')}</span>
+          <span className="block truncate text-xs text-muted-foreground">{[file.name ?? file.phone, file.company, item.seller ?? file.customer_care?.seller].filter(Boolean).join(' · ')}</span>
           <DueLine item={item} now={now} />
         </span>
       </button>

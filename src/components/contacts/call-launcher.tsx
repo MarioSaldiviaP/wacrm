@@ -147,7 +147,10 @@ export function CallLauncher({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent
+        // Who and what for are known: the hand goes to what is missing.
+        initialFocus={() => (contact && missing[0] ? document.getElementById(`call-${missing[0]}`) : true)}
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>{t('description')}</DialogDescription>
@@ -176,11 +179,6 @@ export function CallLauncher({
             )}
             {t('read')}
           </Button>
-          {read && missing.length > 0 && (
-            <p role="status" className="text-sm font-medium text-foreground">
-              {t('missing', { fields: missing.map((name) => t(`fields.${name}`)).join(', ') })}
-            </p>
-          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">{BRIEF_FIELDS.map(field)}</div>
@@ -203,7 +201,12 @@ export function CallLauncher({
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="sticky -bottom-4 z-1 items-center bg-popover">
+          {missing.length > 0 && (
+            <p role="status" className="text-sm sm:mr-auto">
+              {t('missing', { fields: missing.map((name) => t(`fields.${name}`)).join(', ') })}
+            </p>
+          )}
           <Button variant="outline" onClick={onClose} disabled={busy !== null}>
             {t('cancel')}
           </Button>

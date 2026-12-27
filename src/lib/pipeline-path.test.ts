@@ -7,8 +7,10 @@ const at = (stage_id: string, status = 'open') => ({ stage_id, status, value: 10
 it('never counts cold or discarded deals as customers', () => {
   const deals = [at('Nuevo'), at('Por reactivar'), at('Tibio'), at('Demo'), at('Frío'), at('Descartado'), at('Demo', 'lost')]
   expect(pathFunnel(stages, deals).map((s) => [s.name, s.count])).toEqual([
-    ['Nuevo', 6], ['Tibio', 2], ['Demo', 1], ['Cliente', 0],
+    ['Nuevo', 7], ['Tibio', 2], ['Demo', 1], ['Cliente', 0],
   ])
+  // Whoever said no came in, and is worth nothing.
+  expect(pathFunnel(stages, [at('Demo', 'lost')])[0]).toMatchObject({ count: 1, value: 0 })
 })
 
 it('counts a won deal in every stage, wherever it sits', () => {

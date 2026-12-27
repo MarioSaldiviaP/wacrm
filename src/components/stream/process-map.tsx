@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import type { Medium } from '@/lib/contacts/media'
 import type { Share, WayKey } from '@/lib/engine/origin'
 import { GATE, HUB, OUT, type Traveler } from '@/lib/stream'
+import { useSettled } from '@/hooks/use-settled'
 import { cn } from '@/lib/utils'
 import { AgentNode, type AgentWork } from './agent-node'
 import { usePicked, WaysIn, type WayIn } from './origins'
@@ -60,7 +61,6 @@ export function ProcessMap({
   onPick,
   tell,
   went,
-  paused,
   min = '10rem',
   told = false,
   className,
@@ -96,7 +96,6 @@ export function ProcessMap({
   tell?: (id: string) => ReactNode
   /** When one of them got to each stage: with them in front, the stages tell their way instead of how many there are. */
   went?: (id: string) => readonly (string | undefined)[]
-  paused?: boolean
   /** The narrowest a stage can be. */
   min?: string
   /** One person's: each stage is to be read, so on a phone it keeps its room and the page follows the line to its end. */
@@ -139,6 +138,7 @@ export function ProcessMap({
   }
   // Looking at a stage asks about everybody in it; at a line or a name, about them.
   const [heads, setHeads] = useState<string | null>(null)
+  const settleHeads = useSettled(setHeads)
   // Only while that stage is still there: a line of somebody else changes them all.
   const one = went && !stages.some((s) => s.key === heads) && lit?.size === 1 ? people.find((p) => lit.has(p.id)) : undefined
   const days = one && went!(one.id)
@@ -152,7 +152,9 @@ export function ProcessMap({
   return (
     <div ref={box} className={cn('@container overflow-x-auto [scrollbar-width:thin]', work && 'goes-on')}>
       <div
-        className={cn('relative grid min-w-fit', work ? '[--lead:4.75rem] sm:[--lead:20rem]' : '[--lead:0px]', work && !told && (columns > 5 ? 'max-sm:[--min:4.25rem]!' : 'max-sm:[--min:0px]! max-sm:[--name:2.4vw] max-sm:[--side:2px]'))}
+        className={cn('relative grid min-w-fit', work ? '[--lead:4.75rem] sm:[--lead:20rem]' : '[--lead:0px]', work && !told && (columns > 5 ? 'max-sm:[--min:4.25rem]!' : 'max-sm:[--min:0px]! max-sm:[--name:2.4vw] max-sm:[--side:2px]'),
+          // Two whole ones at a time: where it ends, nothing is cut.
+          told && 'max-sm:[--min:50cqw]!')}
         style={{ '--min': min, gridTemplateColumns: `${work ? 'var(--lead) ' : ''}repeat(${columns}, minmax(var(--min), 1fr))` } as CSSProperties}
         onPointerMove={(e) => see(e.currentTarget, e.clientX)}
         onPointerLeave={() => setAt(null)}
@@ -189,8 +191,11 @@ export function ProcessMap({
               stopped={told || one ? 0 : inside.filter((p) => !p.moving && (!way || group?.has(p.id))).length}
               note={one ? '' : typeof note === 'function' ? note(way) : note}
               onLit={(on) => {
-                setHeads(on ? key : null)
-                onLit(on && inside.length ? new Set(inside.map((p) => p.id)) : null)
+                const them = on && inside.length ? new Set(inside.map((p) => p.id)) : null
+                // In this order, so its people never pass for one looked at on their own.
+                if (on) settleHeads(key)
+                onLit(them)
+                if (!on) settleHeads(null)
               }}
             />
           )
@@ -202,7 +207,6 @@ export function ProcessMap({
             stages={stages.length}
             leadRef={work ? lead : undefined}
             lit={lit ?? group}
-            paused={paused}
             onPick={onPick}
             onLit={onLit}
             tell={tell}

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState, useRef } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { MessageSquare, Phone, PhoneOff, Search } from 'lucide-react';
 
@@ -26,6 +26,9 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
 import { useVoiceConfig } from '@/hooks/use-voice-config';
+import { useInAddress } from '@/hooks/use-in-address';
+import { address } from '@/lib/address';
+import { matches as says } from '@/lib/command/match';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { needsFollowUp } from '@/lib/voice/stats';
@@ -60,15 +63,18 @@ export default function CallsPage() {
 function Calls() {
   const t = useTranslations('Calls');
   const format = useFormatter();
-  const asked = useSearchParams().get('id');
+  // The call that is open is in the address: a reload finds it.
+  const picked = useSearchParams().get('id');
+  const card = useRef<HTMLDivElement>(null);
   const { account } = useAuth();
   const { config } = useVoiceConfig();
   const isAdmin = useCan('edit-settings');
   const [calls, setCalls] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [asked, setAsked] = useInAddress('show');
+  const filter: Filter = FILTERS.find((f) => f === asked) ?? 'all';
+  const setFilter = (next: Filter) => setAsked(next === 'all' ? null : next);
   const [search, setSearch] = useState('');
-  const [picked, setPicked] = useState<string | null>(asked);
   const [launching, setLaunching] = useState(false);
 
   const load = useCallback(async () => {
@@ -113,13 +119,8 @@ function Calls() {
     );
   }
 
-  const words = search.trim().toLowerCase();
   const shown = calls.filter(
-    (c) =>
-      matches(filter, c) &&
-      `${c.contact?.name ?? ''} ${c.callee ?? ''} ${c.contact?.company ?? ''} ${c.phone ?? ''}`
-        .toLowerCase()
-        .includes(words),
+    (c) => matches(filter, c) && says(search, `${c.contact?.name ?? ''} ${c.callee ?? ''} ${c.contact?.company ?? ''} ${c.phone ?? ''}`),
   );
   const current =
     shown.find((c) => c.id === picked) ?? shown.find(needsFollowUp) ?? shown[0];
@@ -155,7 +156,7 @@ function Calls() {
         onPick={(id) => {
           setFilter('all');
           setSearch('');
-          setPicked(id);
+          address({ id });
         }}
       />
 
@@ -190,7 +191,11 @@ function Calls() {
                   type="button"
                   aria-current={c.id === current?.id}
                   data-here={c.id === current?.id ? '' : undefined}
-                  onClick={() => setPicked(c.id)}
+                  onClick={() => {
+                    address({ id: c.id });
+                    // On a phone it opens under the list: take whoever asked there.
+                    if (window.matchMedia('(width < 64rem)').matches) window.setTimeout(() => card.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+                  }}
                   className={cn(
                     'grid w-full grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-[13px] px-3 py-2.5 text-left transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                     c.id === current?.id && 'bg-(--fill)',
@@ -243,7 +248,7 @@ function Calls() {
         </section>
 
         {current ? (
-          <div className="rise lg:sticky lg:top-0" key={current.id}>
+          <div ref={card} className="rise scroll-mt-4 lg:sticky lg:top-0" key={current.id}>
             <CallCard
               call={current}
               onSaved={load}
@@ -287,7 +292,7 @@ function Calls() {
             setLaunching(false);
             setFilter('all');
             setSearch('');
-            setPicked(null);
+            address({ id: null });
             void load();
           }}
         />

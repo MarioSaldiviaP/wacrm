@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { orderOf, pickOption } from './pick'
+import { named, orderOf, pickOption, placeOf } from './pick'
 
 const LABELS = ['Clientes que esperan', 'Buscar un cliente', 'Secuencias', 'Sí, apágala', 'No']
 
@@ -20,14 +20,32 @@ describe('pickOption', () => {
 
 describe('orderOf', () => {
   it('keeps what is asked for and whether it is a call', () => {
-    expect(orderOf('Llama a Carolina Mella.')).toEqual({ call: true, what: 'Carolina Mella' })
-    for (const text of ['llama a la Ana', 'Llámale a Ana', 'ligue para a Ana', 'call Ana']) expect(orderOf(text), text).toEqual({ call: true, what: 'Ana' })
-    expect(orderOf('muéstrame las llamadas')).toEqual({ call: false, what: 'llamadas' })
-    expect(orderOf('Show me the calls')).toEqual({ call: false, what: 'calls' })
-    expect(orderOf('Abre a Omar')).toEqual({ call: false, what: 'Omar' })
+    expect(orderOf('Llama a Carolina Mella.')).toEqual({ call: true, open: false, what: 'Carolina Mella' })
+    for (const text of ['llama a la Ana', 'Llámale a Ana', 'ligue para a Ana', 'call Ana']) expect(orderOf(text), text).toEqual({ call: true, open: false, what: 'Ana' })
+    expect(orderOf('muéstrame las llamadas')).toEqual({ call: false, open: false, what: 'llamadas' })
+    expect(orderOf('Show me the calls')).toEqual({ call: false, open: false, what: 'calls' })
+    expect(orderOf('Abre a Omar')).toEqual({ call: false, open: true, what: 'Omar' })
   })
 
   it('leaves alone what only looks like an order', () => {
-    for (const text of ['Llamadas', 'Verónica', 'Alma', 'ver', 'Losada']) expect(orderOf(text), text).toEqual({ call: false, what: text })
+    for (const text of ['Llamadas', 'Verónica', 'Alma', 'ver', 'Losada']) expect(orderOf(text), text).toEqual({ call: false, open: false, what: text })
   })
+})
+
+it('knows the words of the pages', () => {
+  expect(placeOf('quién está detenido')).toBe('stopped')
+  expect(placeOf('pedidos')).toBe('/service?kind=order')
+  for (const text of ['facturas vencidas', 'Carolina', 'exporta los pedidos del mes a una planilla']) expect(placeOf(text), text).toBeNull()
+})
+
+it('finds whoever is named inside an order, even misspelled', () => {
+  const people = [{ name: 'Carolina Mella' }, { name: 'Omar Quezada' }, { name: 'Germán Salinas' }]
+  for (const [text, who] of [['carolna', 0], ['mandale la cotizacion a omar', 1], ['q hay con german', 2]] as const) expect(named(text, people), text).toEqual([people[who]])
+  for (const text of ['exporta el inventario', 'amar', 'hola']) expect(named(text, people), text).toEqual([])
+  expect(orderOf('abre el chat de german')).toEqual({ call: false, open: true, what: 'german' })
+  expect(orderOf('ficha de Ximena')).toEqual({ call: false, open: true, what: 'Ximena' })
+})
+
+it('knows the questions it can answer', () => {
+  for (const [text, place] of [['¿Quién espera respuesta?', 'waiting'], ['¿Cómo va el pipeline?', 'play'], ['¿Cuánto tengo en juego?', 'play'], ['¿Cuántos clientes tengo?', 'portfolio'], ['¿Están activas las visitas?', '/automations'], ['q hay pa hoy', '/service?kind=late']]) expect(placeOf(text), text).toBe(place)
 })

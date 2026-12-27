@@ -24,16 +24,17 @@ export function titleOf(deal: Deal) {
  * move), and what they are worth, where they came from and since when.
  * `brief`: the first and the last of those, in one line.
  */
-export function DealFacts({ deal, file, origin, now, brief = false }: { deal: Deal; file?: ClientFile; /** What brought them in. */ origin?: Origin; now: number; brief?: boolean }) {
+export function DealFacts({ deal, file, origin, now, brief = false, away = false }: { deal: Deal; /** Set aside: why comes before what is next. */ away?: boolean; file?: ClientFile; /** What brought them in. */ origin?: Origin; now: number; brief?: boolean }) {
   const t = useTranslations("Pipelines.card");
   const format = useFormatter();
-  const move = deal.status !== "lost" && file ? nextMove(file, now) : null;
+  const out = deal.status === "lost" || away;
+  const move = !(out && (deal.lost_reason || deal.status === "lost")) && file ? nextMove(file, now) : null;
   // Whoever bought is owed something or is on their way to buying again: what was last said is over.
   const next = deal.status === "won" && move?.kind !== "waiting" && move?.kind !== "owed" ? null : move;
   const again = deal.status === "won" && !next ? nextOrder(file?.customer_care) : null;
   const quoted = next?.kind === "waiting" || next?.kind === "said";
   const touched = new Date(lastTouch(deal));
-  const reason = deal.status !== "won" && deal.lost_reason ? `${t(deal.status === "lost" ? "why" : "holdsBack")} ${deal.lost_reason}` : null;
+  const reason = deal.status !== "won" && deal.lost_reason ? (out && brief ? deal.lost_reason : `${t(out ? "why" : "holdsBack")} ${deal.lost_reason}`) : null;
   const label = next ? next.kind : again ? (again < dayOf(now) ? "due" : "again") : null;
   const line = (again && format.dateTime(new Date(`${again}T12:00:00`), { day: "numeric", month: "long" })) || (next && (quoted ? `«${next.text}»` : next.text)) || reason || (deal.contact?.name || deal.contact?.phone ? titleOf(deal) : "");
   const since = <span className="ml-auto shrink-0 tabular-nums" title={format.relativeTime(touched, new Date(now))}>{shortAge(touched, now)}</span>;
@@ -69,6 +70,7 @@ export function DealCard({
   file,
   now,
   stopped,
+  away = false,
   dim = false,
   lit = false,
   full = false,
@@ -79,6 +81,8 @@ export function DealCard({
   file?: ClientFile;
   now: number;
   stopped: boolean;
+  /** Set aside. */
+  away?: boolean;
   dim?: boolean;
   lit?: boolean;
   full?: boolean;
@@ -95,6 +99,7 @@ export function DealCard({
   return (
     <button
       type="button"
+      data-deal={isOverlay ? undefined : deal.id}
       onClick={(e) => {
         // `onClick` still fires after a non-drag tap because the PointerSensor
         // requires 5px movement before it counts as a drag.
@@ -108,7 +113,7 @@ export function DealCard({
         full ? "pr-3" : "pr-1",
         lit && "bg-(--fill-2)",
         dim && "opacity-35",
-        lost && !dim && "opacity-60",
+        lost && !dim && "text-(--ink-2)",
       )}
     >
       <span className="flex items-center gap-2">
@@ -131,8 +136,8 @@ export function DealCard({
         )}
       </span>
       {/* A finger can't point: there it is always said. */}
-      <span className={cn("mt-0.5 ml-4 text-xs text-(--ink-2)", full ? "block" : "hidden pointer-coarse:block")}>
-        <DealFacts brief deal={deal} file={file} now={now} />
+      <span className={cn("mt-0.5 ml-4 text-xs text-(--ink-2)", full || lost ? "block" : "hidden pointer-coarse:block")}>
+        <DealFacts brief deal={deal} file={file} now={now} away={away} />
       </span>
     </button>
   );

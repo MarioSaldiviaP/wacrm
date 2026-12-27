@@ -61,6 +61,8 @@ export interface Knot {
   text?: string | null
   /** How many messages. */
   count?: number
+  /** The stage it is about, by its own name. */
+  stage?: string
   /** Where it is told whole. */
   href?: string
   /** What the next step is: asked, owed or agreed. Null, nobody agreed on anything. */
@@ -85,8 +87,14 @@ export function threadOf(f: ClientFile, stages: Stage[], talks: Talk[], now: num
   ]
 }
 
+/** Who wrote last, and when. */
+export interface Last {
+  by: 'them' | 'agent' | 'team'
+  at: string
+}
+
 /** What was said with somebody, and how much of it the agent answered on its own. */
-export async function loadTalks(db: SupabaseClient, chats: string[]): Promise<{ talks: Talk[]; byAgent: number }> {
+export async function loadTalks(db: SupabaseClient, chats: string[]): Promise<{ talks: Talk[]; byAgent: number; last?: Last }> {
   if (!chats.length) return { talks: [], byAgent: 0 }
   // ponytail: the latest 500 messages; a longer story is read in the chat.
   const { data, error } = await db
@@ -97,5 +105,7 @@ export async function loadTalks(db: SupabaseClient, chats: string[]): Promise<{ 
     .limit(500)
   if (error) throw new Error(`talks: ${error.message}`)
   const rows = (data as Said[]).reverse()
-  return { talks: talksOf(rows), byAgent: rows.filter((m) => m.sender_type === 'bot').length }
+  const end = rows.at(-1)
+  const last: Last | undefined = end && { by: end.sender_type === 'customer' ? 'them' : end.sender_type === 'bot' ? 'agent' : 'team', at: end.created_at }
+  return { last, talks: talksOf(rows), byAgent: rows.filter((m) => m.sender_type === 'bot').length }
 }

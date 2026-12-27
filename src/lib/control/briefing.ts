@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { countReasons, isOverdue } from '@/lib/clients/care'
 import { clientState, loadCustomers, loadService, type ClientFile } from '@/lib/clients/file'
+import { isAsideStage, type Phase } from '@/lib/pipeline-path'
 import { loadOverview } from '@/lib/dashboard/overview'
 
 // What the voice control says and shows: the state of the business as a
@@ -78,10 +79,12 @@ export async function loadBriefing(db: SupabaseClient, timeZone: string, now = D
     loadCustomers(db),
     loadService(db),
     db.from('conversations').select('id', { count: 'exact', head: true }).gte('last_message_at', new Date(now - 86_400_000).toISOString()),
-    db.from('deals').select('value').eq('status', 'open').limit(1000),
+    db.from('deals').select('value, stage:pipeline_stages(phase)').eq('status', 'open').limit(1000),
   ])
   if (talked.error || deals.error) throw new Error((talked.error ?? deals.error)!.message)
   const first = attention.queue[0]
+  // As in the pipeline: whoever was set aside is not in play.
+  const inPlay = (deals.data as unknown as { value: number | null; stage: { phase: Phase | null } | null }[]).filter((d) => !isAsideStage(d.stage ?? {}))
   return {
     ...summarize(customers.files, service.files, now),
     talked: talked.count ?? 0,
@@ -89,7 +92,7 @@ export async function loadBriefing(db: SupabaseClient, timeZone: string, now = D
     oldest: first
       ? { name: first.contactName || first.contactPhone || '—', since: first.waitingSince, chat: first.conversationId }
       : null,
-    deals: { count: deals.data.length, value: deals.data.reduce((sum, d) => sum + (Number(d.value) || 0), 0) },
+    deals: { count: inPlay.length, value: inPlay.reduce((sum, d) => sum + (Number(d.value) || 0), 0) },
   }
 }
 

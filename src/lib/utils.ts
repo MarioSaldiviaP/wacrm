@@ -12,3 +12,6 @@ export function shortAge(at: string | Date, now: number): string {
   const hours = Math.round(minutes / 60)
   return hours < 24 ? `${hours} h` : `${Math.round(hours / 24)} d`
 }
+
+/** How long a change offers to be undone. */
+export const UNDO_MS = 12_000

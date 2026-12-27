@@ -2,6 +2,8 @@
 
 import { initialsOf } from "@/components/dashboard/initials";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { readDraft } from "@/hooks/use-draft";
+import { matches } from "@/lib/command/match";
 import { createClient } from "@/lib/supabase/client";
 import {
   CONVERSATION_SELECT,
@@ -197,13 +199,9 @@ export function ConversationList({
     }
 
     if (search.trim()) {
-      const q = search.toLowerCase();
-      result = result.filter((c) => {
-        const name = c.contact?.name?.toLowerCase() ?? "";
-        const phone = c.contact?.phone?.toLowerCase() ?? "";
-        const lastMsg = c.last_message_text?.toLowerCase() ?? "";
-        return name.includes(q) || phone.includes(q) || lastMsg.includes(q);
-      });
+      result = result.filter((c) =>
+        matches(search, `${c.contact?.name ?? ""} ${c.contact?.company ?? ""} ${c.contact?.phone ?? ""} ${c.last_message_text ?? ""}`),
+      );
     }
 
     return result;
@@ -467,6 +465,8 @@ function ConversationItem({
 }: ConversationItemProps) {
   const format = useFormatter();
   const contact = conversation.contact;
+  // The open one shows what is being written to them in its own box.
+  const draft = isActive ? "" : readDraft(`draft:chat:${conversation.id}`);
   const displayName = contact?.name || contact?.phone || t("unknown");
   const initials = initialsOf(displayName);
 
@@ -512,11 +512,12 @@ function ConversationItem({
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p className="truncate text-xs text-muted-foreground">
-            {conversation.last_message_text || t("noMessagesYet")}
+            {draft && <span className="text-foreground">{t("draft")} </span>}
+            {draft || conversation.last_message_text || t("noMessagesYet")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {conversation.unread_count > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
                 {conversation.unread_count}
               </span>
             )}

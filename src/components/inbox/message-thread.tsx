@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -994,7 +996,7 @@ export function MessageThread({
               type="button"
               onClick={onBack}
               aria-label={t("backToConversations")}
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+              className="flex size-11 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
@@ -1005,8 +1007,13 @@ export function MessageThread({
             {displayName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
+            {/* Their file, with what comes next: on a phone there is no panel beside to say it. */}
             <h2 title={displayName} className="truncate text-sm font-semibold text-foreground">
-              {displayName}
+              {contact ? (
+                <Link href={`/contacts?id=${contact.id}`} className="rounded pointer-coarse:py-3.5 underline decoration-(--ink-3) decoration-dotted underline-offset-4 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                  {displayName}
+                </Link>
+              ) : displayName}
             </h2>
             {/* The panel beside it says it too. */}
             <p className={cn("truncate text-xs text-muted-foreground", contactPanelOpen && "lg:hidden")}>
@@ -1018,7 +1025,7 @@ export function MessageThread({
           <Badge
             variant="outline"
             className={cn(
-              "ml-2 hidden gap-1 border-border text-[10px] @xl:inline-flex",
+              "ml-2 hidden gap-1 border-border text-[11px] @xl:inline-flex",
               sessionInfo.expired ? "text-red-400" : "text-primary"
             )}
           >
@@ -1200,7 +1207,7 @@ export function MessageThread({
               <div key={group.date}>
                 {/* Date separator */}
                 <div className="mb-4 flex items-center justify-center">
-                  <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-medium text-muted-foreground">
+                  <span className="rounded-full bg-muted px-3 py-1 text-[11px] font-medium text-muted-foreground">
                     {formatDateSeparator(group.date, t, locale)}
                   </span>
                 </div>
@@ -1275,7 +1282,9 @@ export function MessageThread({
       />
 
       {/* Composer */}
+      {/* One per chat: what is being written to somebody stays with them. */}
       <MessageComposer
+        key={conversation.id}
         conversationId={conversation.id}
         sessionExpired={sessionInfo.expired}
         onSend={handleSend}

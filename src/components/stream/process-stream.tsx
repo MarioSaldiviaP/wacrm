@@ -5,6 +5,7 @@ import { useCallback, useMemo, useRef, type MouseEvent, type ReactNode, type Ref
 import { ease, hashOf, perLine, processStrands, SAMPLES, type Strand, type Traveler } from '@/lib/stream'
 import { cn } from '@/lib/utils'
 import { lightOf, MotionCanvas, type Frame } from './motion-canvas'
+import { useStill } from './motion-toggle'
 
 interface Line extends Strand {
   /** Where it was before the last change. */
@@ -105,7 +106,6 @@ export function ProcessStream({
   onLit,
   onPick,
   tell,
-  paused,
   className,
 }: {
   /** In the order each stage lists them. */
@@ -121,9 +121,9 @@ export function ProcessStream({
   onPick?: (id: string) => void
   /** What to say about one of them under their name. */
   tell?: (id: string) => ReactNode
-  paused?: boolean
   className?: string
 }) {
+  const paused = useStill()
   const picture = useRef<Picture>({ people: null, stages: 0, w: 0, h: 0, left: 0, since: 0, first: true, lines: [], leaving: [], t: 0, near: 0, open: 0 })
   const hand = useRef({ x: 0, y: 0, on: false })
   const under = useRef<string | null>(null)
@@ -305,7 +305,8 @@ export function ProcessStream({
         const box = e.currentTarget.getBoundingClientRect()
         const [hx, hy] = turn(box, e.clientX - box.left, e.clientY - box.top)
         hand.current = { x: hx, y: hy, on: true }
-        if (!onLit) return
+        // The page changed under a hand that didn't move: nobody pointed at anything.
+        if (!onLit || (!e.movementX && !e.movementY)) return
         const line = find(e)
         e.currentTarget.style.cursor = line && onPick ? 'pointer' : ''
         if ((line?.id ?? null) === under.current) return

@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useCan } from "@/hooks/use-can";
+import { useDraft } from "@/hooks/use-draft";
 import { useVoiceConfig } from "@/hooks/use-voice-config";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -146,7 +147,7 @@ export function MessageComposer({
   const t = useTranslations("Inbox.composer");
   const tGate = useTranslations("GatedButton");
 
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`draft:chat:${conversationId}`);
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);

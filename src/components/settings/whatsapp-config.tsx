@@ -75,7 +75,9 @@ export function WhatsAppConfig() {
     loading: authLoading,
     profileLoading,
     canEditSettings,
+    account,
   } = useAuth();
+  const demo = !!account?.demo_world;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -625,17 +627,19 @@ export function WhatsAppConfig() {
         {/* Connection Status */}
         <Alert className="bg-card border-border">
           <div className="flex items-center gap-2">
-            {connectionStatus === 'connected' ? (
+            {demo || connectionStatus === 'connected' ? (
               <CheckCircle2 className="size-4 text-primary" />
             ) : (
               <XCircle className="size-4 text-red-500" />
             )}
             <AlertTitle className="text-foreground mb-0">
-              {connectionStatus === 'connected' ? t('credentialsValid') : t('notConnected')}
+              {demo ? t('demoConnected') : connectionStatus === 'connected' ? t('credentialsValid') : t('notConnected')}
             </AlertTitle>
           </div>
           <AlertDescription className="text-muted-foreground">
-            {connectionStatus === 'connected'
+            {demo
+              ? t('demoConnectedDesc')
+              : connectionStatus === 'connected'
               ? t('connectedDesc')
               : statusMessage ||
                 t('notConnectedDesc')}
@@ -656,7 +660,7 @@ export function WhatsAppConfig() {
                   : wabaSubscription.error}
             </p>
           )}
-          {connectionStatus !== 'connected' && statusMeta && renderMetaDetails(statusMeta)}
+          {!demo && connectionStatus !== 'connected' && statusMeta && renderMetaDetails(statusMeta)}
         </Alert>
 
         {/* Registration Status — the "is it actually live?" check.

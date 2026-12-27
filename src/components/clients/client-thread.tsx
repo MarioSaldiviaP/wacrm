@@ -13,7 +13,7 @@ import { ProcessMap } from '@/components/stream/process-map'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { arrivedAt, lastContact, loadFiles, loadStages, mainDeal, pathOf, story, type ClientFile, type Stage } from '@/lib/clients/file'
-import { loadTalks, threadOf, type Knot, type Talk } from '@/lib/clients/thread'
+import { loadTalks, threadOf, type Knot, type Last, type Talk } from '@/lib/clients/thread'
 import { formatCurrency } from '@/lib/currency'
 import { loadOrigins, type Origin } from '@/lib/engine/origin'
 import { arrivals, reachOf, type Move } from '@/lib/pipeline-path'
@@ -78,7 +78,7 @@ function Way({ stages, deal, items }: { stages: Stage[]; deal: NonNullable<Who['
   const asked = picked?.id === id ? came.get(picked.at) : undefined
   return (
     <div className="min-w-0 flex-1 max-xl:order-last max-xl:basis-full">
-      <ol className="flex gap-1">
+      <ol className="flex gap-1 max-sm:flex-wrap">
         {path.map((s, i) => {
           const move = i <= far ? came.get(i) : undefined
           return (
@@ -108,7 +108,7 @@ function Way({ stages, deal, items }: { stages: Stage[]; deal: NonNullable<Who['
             </li>
           )
         })}
-        {aside && <li aria-current="step" title={moves.length > 0 ? told(aside, moves.at(-1)!) : undefined} className="shrink-0 pl-3 pt-2 text-xs leading-tight">{aside.name}</li>}
+        {aside && <li aria-current="step" title={moves.length > 0 ? told(aside, moves.at(-1)!) : undefined} className="shrink-0 pl-3 pt-2 text-xs leading-tight max-sm:basis-full max-sm:pt-1 max-sm:pl-0">{aside.name}</li>}
       </ol>
       <p aria-live="polite" className={cn('line-clamp-3 text-xs text-pretty text-(--ink-2)', asked && 'mt-2')}>{asked && told(path[picked!.at], asked)}</p>
     </div>
@@ -131,7 +131,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
   const top = useRef<HTMLDivElement>(null)
   const id = who?.file.id
   const chats = who?.file.conversations.map((c) => c.id).join(',') ?? ''
-  const [told, setTold] = useState<{ id: string; talks: Talk[]; byAgent: number; origin?: Origin } | null>(null)
+  const [told, setTold] = useState<{ id: string; talks: Talk[]; byAgent: number; last?: Last; origin?: Origin } | null>(null)
   const [lit, setLit] = useState<ReadonlySet<string> | null>(null)
   const [call, setCall] = useState<VoiceCall | null>(null)
 
@@ -194,7 +194,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
   const isCall = (k: Knot) => k.kind === 'call' || k.kind === 'missed'
   const lost = deal?.status === 'lost'
   const why = lost || deal?.status !== 'won' ? who.deal?.lost_reason : null
-  const name = (k: Knot) => tThread(`knots.${k.kind !== 'next' ? k.kind : lost ? 'lost' : k.move === 'waiting' || k.move === 'owed' ? k.move : stopped ? 'stopped' : 'next'}`)
+  const name = (k: Knot) => k.stage ?? tThread(`knots.${k.kind !== 'next' ? k.kind : lost ? 'lost' : k.move === 'waiting' || k.move === 'owed' ? k.move : stopped ? 'stopped' : 'next'}`)
   // A date alone has no hour, and it is that day here too.
   const day = (at: string) =>
     at.length > 10 && !at.endsWith('T00:00:00')
@@ -209,8 +209,13 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
         {k.kind === 'next' ? (
           <>
             <p className="line-clamp-4 text-lg leading-snug text-pretty">
-              {lost ? why || tThread('unsaid') : k.text ? k.move === 'waiting' ? `«${k.text}»` : k.text : tThread(stopped ? 'still' : 'none')}
+              {lost ? why || tThread('unsaid') : k.text ? k.move === 'waiting' ? `«${k.text}»` : k.text : tThread(stopped ? 'still' : ready?.last && ready.last.by !== 'them' ? 'theirs' : 'none')}
             </p>
+            {ready?.last && (
+              <p className="text-xs text-(--ink-2) tabular-nums">
+                {tThread('last', { who: ready.last.by, name: file.name?.split(' ')[0] ?? '', when: format.relativeTime(new Date(ready.last.at), new Date(now)) })}
+              </p>
+            )}
             {!lost && why && <p className="text-(--ink-2)">{`${tCard('holdsBack')} ${why}`}</p>}
             {k.href && (
               <Link href={k.href} className={cn(buttonVariants(), 'mt-1')}>
@@ -252,8 +257,8 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
           <ArrowLeft />
         </Button>
         <div className="min-w-0">
-          <h2 tabIndex={-1} className="truncate text-2xl leading-tight font-light tracking-tight outline-none max-sm:text-xl">{file.name || file.phone}</h2>
-          <p className="flex items-center gap-x-3 text-sm text-(--ink-2)">
+          <h2 tabIndex={-1} className="truncate text-2xl leading-tight font-light tracking-tight outline-none max-sm:text-xl max-sm:whitespace-normal">{file.name || file.phone}</h2>
+          <p className="flex items-center gap-x-3 text-sm text-(--ink-2) max-sm:flex-wrap">
             {(file.company || file.name) && <span className="truncate">{file.company || file.phone}</span>}
             {worth > 0 && <span className="shrink-0 tabular-nums">{formatCurrency(worth, deal?.currency ?? defaultCurrency)}</span>}
           </p>

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { looseText } from '@/lib/contacts/search-filter';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Mock the two collaborators `setContactTags` writes through so the
@@ -244,12 +245,12 @@ describe('setContactTags', () => {
 describe('contactSearchFilter', () => {
   it('searches the phone column by digits only so a +E.164 query matches', () => {
     expect(contactSearchFilter('+1 (415) 555-1234')).toBe(
-      'name.ilike.*+1 415 555-1234*,phone.ilike.*14155551234*'
+      `name.imatch."${looseText('+1 415 555-1234')}",phone.ilike.*14155551234*`
     );
   });
 
   it('skips the phone condition when the search has no digits', () => {
-    expect(contactSearchFilter('Jane')).toBe('name.ilike.*Jane*');
+    expect(contactSearchFilter('Jane')).toBe(`name.imatch."${looseText('Jane')}"`);
   });
 
   it('returns null for a search that sanitizes to nothing', () => {
@@ -257,10 +258,10 @@ describe('contactSearchFilter', () => {
   });
 
   it('strips PostgREST delimiters and ilike wildcards from the term', () => {
-    expect(contactSearchFilter('a,b)c(d*e%f')).toBe('name.ilike.*abcdef*');
+    expect(contactSearchFilter('a,b)c(d*e%f')).toBe(`name.imatch."${looseText('abcdef')}"`);
   });
 
   it('escapes the single-character ilike wildcard', () => {
-    expect(contactSearchFilter('jane_doe')).toBe('name.ilike.*jane\\_doe*');
+    expect(contactSearchFilter('jane_doe')).toBe(`name.imatch."${looseText('jane_doe')}"`);
   });
 });

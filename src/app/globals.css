@@ -897,6 +897,18 @@ body:has(:is([data-slot="dropdown-menu-content"], [data-slot="select-content"], 
 :is([data-slot="button"], .group\/button) {
   border-radius: 999px;
 }
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  :is([data-slot="button"], .group\/button, .pill, [data-slot="tabs-trigger"]) { min-height: 2.75rem; }
+  [data-slot="button"]:has(> svg:only-child), .group\/button:has(> svg:only-child) { min-width: 2.75rem; }
+  [data-slot="tabs-list"] { height: auto; }
+  [data-slot="switch"], .reach { position: relative; }
+  [data-slot="switch"]::after, .reach::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 2.75rem) / 2)) min(0px, calc((100% - 2.75rem) / 2));
+  }
+}
 /* What decides is full ink. The light comes to it when you do, or while it
  * is working; between one time and the next it waits where it was. */
 :is([data-slot="button"], .group\/button).bg-primary {
@@ -984,6 +996,8 @@ aside[data-nav]:has([data-nav-item]:active) > [data-nav-light] {
 [data-nav-item]:is(:hover, :focus-visible) [data-nav-icon] { transform: scale(1.14); }
 [data-nav-item]:is(:hover, :focus-visible) [data-nav-text] { transform: translateX(2px); }
 [data-nav-item][data-active="true"] { background-color: var(--fill-2); }
+/* Where the keyboard is never looks like where you are. */
+[data-nav-item]:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
 @media (hover: hover) and (width >= 64rem) and (prefers-contrast: no-preference) {
   aside[data-nav]:not(:hover, :has(:focus-visible, [data-popup-open])) {
     :is([data-nav-group], [data-nav-item]:not([data-active="true"], [data-demo], .opacity-45)) {

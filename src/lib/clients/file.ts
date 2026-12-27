@@ -145,6 +145,8 @@ export interface Moment {
   at: string
   text?: string | null
   href?: string
+  /** The stage it is about, when it has a name of its own. */
+  stage?: string
 }
 
 /** What happened with a person, newest first. */
@@ -160,7 +162,7 @@ export function story(f: ClientFile, stages: Stage[]): Moment[] {
     })),
     ...f.deals
       .filter((d) => isCustomerDeal(d, stages))
-      .map((d): Moment => ({ id: d.id, kind: 'customer', at: d.closed_at ?? d.updated_at ?? d.created_at, text: d.title, href: `/pipelines?deal=${d.id}` })),
+      .map((d): Moment => ({ id: d.id, kind: 'customer', at: d.closed_at ?? d.updated_at ?? d.created_at, text: d.title, href: `/pipelines?deal=${d.id}`, stage: customerIds(pathOf(stages, d.pipeline_id)).has(d.stage_id) ? stages.find((s) => s.id === d.stage_id)?.name : undefined })),
   ]
   if (f.customer_care?.last_order_at) moments.push({ id: 'bought', kind: 'bought', at: `${f.customer_care.last_order_at}T00:00:00` })
   for (const i of f.care_items) {

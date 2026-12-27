@@ -486,6 +486,14 @@ function InboxPageInner() {
     [deepLinkConvId, activeConversation?.id]
   );
 
+  // Back and forward change only the address: the chat follows it.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    handleConversationsLoaded(conversations);
+    // Only when the address changes: the list's own refreshes already call it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLinkConvId]);
+
   const handleSelectConversation = useCallback(
     (conv: Conversation) => {
       // Re-clicking the already-active conversation would clear the
@@ -522,8 +530,8 @@ function InboxPageInner() {
       autoSelectedForDeepLinkRef.current = conv.id;
       // Reflect the selection in the URL so a refresh lands the user
       // back in the same thread, and so copy-paste links work. Use
-      // replace() to avoid polluting browser history with every click.
-      router.replace(`/inbox?c=${conv.id}`, { scroll: false });
+      // From one chat to another there is a step back; the first one takes the list's place.
+      router[activeConversation ? "push" : "replace"](`/inbox?c=${conv.id}`, { scroll: false });
     },
     [activeConversation?.id, router]
   );
@@ -713,6 +721,7 @@ function InboxPageInner() {
         {activeContact && contactPanelOpen && panelFits && (
           <div className="hidden lg:block">
             <ContactSidebar
+              key={activeContact.id}
               contact={activeContact}
               movedAt={activeConversation?.last_message_at}
               onTagsChange={handleContactTagsChange}

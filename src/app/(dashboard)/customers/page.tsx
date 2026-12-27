@@ -19,6 +19,8 @@ import { countReasons } from '@/lib/clients/care'
 import { clientState, customerValue, loadCustomers, type ClientFile } from '@/lib/clients/file'
 import { formatCurrency, formatCurrencyShort } from '@/lib/currency'
 import { morph } from '@/lib/morph'
+import { matches } from '@/lib/command/match'
+import { useInAddress } from '@/hooks/use-in-address'
 import { createClient } from '@/lib/supabase/client'
 import { Title } from '@/components/layout/title'
 
@@ -30,25 +32,22 @@ type View = (typeof VIEWS)[number]
 export default function CustomersPage() {
   return (
     <Suspense fallback={null}>
-      <AtAddress />
+      <Customers />
     </Suspense>
   )
 }
 
-/** Going to another view of this page starts it over. */
-const AtAddress = () => <Customers key={useSearchParams().toString()} />
-
 /** The people who already bought: what each one needs and what comes next. */
 function Customers() {
-  const params = useSearchParams()
   const t = useTranslations('Clients')
   const { defaultCurrency } = useAuth()
   const [data, setData] = useState<(Awaited<ReturnType<typeof loadCustomers>> & { now: number }) | null>(null)
   const [failed, setFailed] = useState(false)
-  const [view, setView] = useState<View>(VIEWS.find((v) => v === params.get('view')) ?? 'all')
+  const [asked, setView] = useInAddress('view')
+  const view: View = VIEWS.find((v) => v === asked) ?? 'all'
   const [search, setSearch] = useState('')
-  const [seller, setSeller] = useState('')
-  const [reason, setReason] = useState<string | null>(null)
+  const [seller, setSeller] = useInAddress('seller')
+  const [reason, setReason] = useInAddress('why')
 
   const load = useCallback(() => {
     loadCustomers(createClient())
@@ -87,11 +86,10 @@ function Customers() {
   const reasons = countReasons(files.map((f) => f.customer_care?.no_buy_reason))
   const valueOf = (f: ClientFile) => customerValue(f, stages)
   const inState = (state: 'waiting' | 'lapsed' | 'quiet') => files.filter((f) => clientState(f, now) === state)
-  const words = search.trim().toLowerCase()
   const picked = view === 'waiting' || view === 'lapsed' || view === 'quiet' ? inState(view)
     : view === 'value' ? [...files].sort((a, b) => valueOf(b) - valueOf(a))
     : [...files].sort((a, b) => NEED[clientState(a, now)] - NEED[clientState(b, now)])
-  const shown = picked.filter((f) => (!reason || f.customer_care?.no_buy_reason === reason) && `${f.name ?? ''} ${f.company ?? ''} ${f.phone ?? ''}`.toLowerCase().includes(words))
+  const shown = picked.filter((f) => (!reason || f.customer_care?.no_buy_reason === reason) && matches(search, `${f.name ?? ''} ${f.company ?? ''} ${f.phone ?? ''}`))
   const worth = files.reduce((sum, f) => sum + valueOf(f), 0)
   const tiles = [
     { key: 'all', value: seller ? files.length : total },
@@ -110,11 +108,11 @@ function Customers() {
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <PortfolioImport onImported={load} />
         {sellers.length > 0 && (
-          <select value={seller} onChange={(e) => {
+          <select value={seller ?? ''} onChange={(e) => {
             // Read now: by the time the motion starts React has put the old value back.
             const next = e.target.value
             morph(() => {
-              setSeller(next)
+              setSeller(next || null)
               setReason(null)
             })
           }} aria-label={t('seller')} className="pill h-9">
@@ -140,7 +138,7 @@ function Customers() {
           {/* What is about all of them goes while one is open. */}
           <StatRow>
             {tiles.map(({ key, ...tile }, i) => (
-              <StatTile key={key} index={i} title={t(key === 'value' && portfolio ? 'tiles.monthly' : `tiles.${key}`)} pressed={view === key} onSelect={() => morph(() => setView(key))} {...tile} />
+              <StatTile key={key} index={i} title={t(key === 'value' && portfolio ? 'tiles.monthly' : `tiles.${key}`)} pressed={view === key} onSelect={() => morph(() => setView(key === 'all' ? null : key))} {...tile} />
             ))}
           </StatRow>
           <div className="empty:hidden group-has-data-thread/page:hidden">
@@ -152,7 +150,6 @@ function Customers() {
               stages={stages}
               now={now}
               onChanged={load}
-              initialOpen={params.get('open')}
               side={(f) => <span className="tabular-nums">{formatCurrency(valueOf(f), defaultCurrency)}</span>}
             />
           ) : (

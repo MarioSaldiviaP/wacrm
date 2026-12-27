@@ -12,6 +12,15 @@ export function phoneSearchDigits(raw: string): string | null {
   return digits.length >= MIN_PHONE_SEARCH_DIGITS ? digits : null;
 }
 
+const VOWELS: Record<string, string> = { a: 'aáàâãä', e: 'eéèêë', i: 'iíìîï', o: 'oóòôõö', u: 'uúùûü', n: 'nñ', c: 'cç' };
+
+/** The text as a Postgres pattern (`imatch`) that finds it with or without its accents. */
+export function looseText(text: string): string {
+  return [...text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase()]
+    .map((ch) => (VOWELS[ch] ? `[${VOWELS[ch]}]` : /[\p{L}\p{M}\p{N} ]/u.test(ch) ? ch : /[\\^\]"]/.test(ch) ? '.' : `[${ch}]`))
+    .join('');
+}
+
 function escapeLikeUnderscore(term: string): string {
   return term.replace(/_/g, '\\_');
 }
@@ -34,7 +43,7 @@ export function contactSearchFilter(
   const search = sanitizeContactSearch(rawSearch);
   if (!search) return null;
   const textPattern = escapeLikeUnderscore(search);
-  const conditions = [`name.ilike.*${textPattern}*`];
+  const conditions = [`name.imatch."${looseText(search)}"`];
   const digits = phoneSearchDigits(rawSearch);
   if (digits) conditions.push(`phone.ilike.*${digits}*`);
   else if (/\d/.test(search)) conditions.push(`phone.ilike.*${textPattern}*`);

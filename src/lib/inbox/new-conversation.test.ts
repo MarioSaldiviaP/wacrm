@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { looseText } from '@/lib/contacts/search-filter';
 import { CONTACT_PICKER_LIMIT } from "@/lib/contacts/contact-picker";
 import {
   findContactConversationId,
@@ -58,7 +59,7 @@ describe("searchNewConversationContacts", () => {
 
     expect(calls).toContainEqual({
       method: "or",
-      args: ["name.ilike.*555*,phone.ilike.*555*"],
+      args: [`name.imatch."${looseText('555')}",phone.ilike.*555*`],
     });
   });
 

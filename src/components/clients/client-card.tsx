@@ -58,6 +58,7 @@ export function ClientCard({
   return (
     <button
       type="button"
+      data-who={file.id}
       onClick={onOpen}
       style={{ viewTransitionName: `client-${file.id}`, animationDelay: `${Math.min(index, 12) * 35}ms` }}
       className={cn(

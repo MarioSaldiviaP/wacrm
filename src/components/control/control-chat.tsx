@@ -15,11 +15,13 @@ import { useVoiceConfig } from '@/hooks/use-voice-config'
 import { isCustomerDeal, loadFiles, loadStages } from '@/lib/clients/file'
 import { isScreen, loadBriefing, SCREENS, stopsOf, type BriefingFacts, type StopKey } from '@/lib/control/briefing'
 import { canDictate, dictate } from '@/lib/control/dictate'
-import { orderOf, pickOption } from '@/lib/control/pick'
+import { named, orderOf, pickOption, placeOf } from '@/lib/control/pick'
 import { hush, speak } from '@/lib/control/speech'
 import { formatCurrency } from '@/lib/currency'
 import { browserTimeZone, loadOverview } from '@/lib/dashboard/overview'
 import type { EngineData } from '@/lib/engine/flow'
+import { asideIds, stoppedIds } from '@/lib/pipeline-path'
+import { looseText } from '@/lib/contacts/search-filter'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import type { Contact } from '@/types'
@@ -89,7 +91,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   const router = useRouter()
   const pathname = usePathname()
   const locale = useLocale()
-  const { profile, defaultCurrency, canEditSettings } = useAuth()
+  const { profile, accountId, defaultCurrency, canEditSettings } = useAuth()
   const canAct = useCan('send-messages')
   const { config: voice } = useVoiceConfig()
   const canTalk = canAct && !!voice?.has_control_agent
@@ -104,7 +106,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   /** The last thing asked, to say what is being done. */
   const [asked, setAsked] = useState('')
   /** Asked while something was being done: it goes next. */
-  const [queue, setQueue] = useState<string[]>([])
+  const [queue, setQueue] = useState<{ text: string; from: string }[]>([])
   /** How the last one ended: done, with a question on screen, or not done. */
   const [end, setEnd] = useState<'ready' | 'asks' | 'missed'>('ready')
   const asks = end === 'asks'
@@ -121,6 +123,13 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   const started = useRef(false)
   const nextId = useRef(0)
   const input = useRef<HTMLInputElement>(null)
+  /** The last page the bar itself opened. */
+  const led = useRef('')
+  /** When what can be chosen last changed. */
+  const shownAt = useRef(0)
+  useEffect(() => {
+    shownAt.current = Date.now()
+  }, [options])
   const log = useRef<HTMLDivElement>(null)
 
   const say = useCallback((mine: boolean, text: string) => {
@@ -128,25 +137,71 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     setLines((all) => [...all.slice(-60), { id, mine, text }])
   }, [])
 
+  // What was said, and what was being written, are still there after a reload of this tab.
+  const memory = `draft:bar:${accountId}`
+  const recalled = useRef(false)
+  /** Who the last answer was about. */
+  const about = useRef('')
+  const again = useRef<(contactId: string) => Promise<Step>>(async () => ({ text: '', options: [] }))
+  useEffect(() => {
+    if (recalled.current) return
+    recalled.current = true
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(memory) ?? 'null') as { typed: string; lines: Line[]; queue?: string[]; who?: string } | null
+      if (!kept) return
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTyped(kept.typed)
+      if (!kept.lines.length) return
+      nextId.current = kept.lines.at(-1)!.id + 1
+      started.current = true
+      setLines(kept.lines)
+      const { who } = kept
+      about.current = who ?? ''
+      setOptions([...(who ? [{ label: t('sameClient'), run: () => again.current(who) }] : []), { label: t('back'), run: () => greeting.current() }])
+      // What waited its turn asks before it goes on: nobody knows how long ago that was.
+      setQueue((kept.queue ?? []).map((text) => ({ text, from: '' })))
+    } catch {
+      // Nothing that can be read: it starts anew.
+    }
+  }, [memory, t])
+  useEffect(() => {
+    if (!recalled.current || dictating) return
+    try {
+      sessionStorage.setItem(memory, JSON.stringify({ typed, lines: lines.slice(-30), queue: queue.map((q) => q.text), who: about.current }))
+    } catch {
+      // Without storage it lives as long as the page.
+    }
+  }, [memory, typed, lines, queue, dictating])
+
   // With its space: the greeting reads the same without a name.
   const firstName = profile?.full_name ? ` ${profile.full_name.split(' ')[0]}` : ''
 
   // ---- Steps -------------------------------------------------
 
   const back = (): Option => ({ label: t('back'), run: home })
+  const greeting = useRef<Option['run']>(() => null)
+  useEffect(() => {
+    greeting.current = home
+    again.current = (contactId) => client({ contactId })
+  })
+  /** Opens a page, and remembers it was the bar who did. */
+  const lead = (href: string) => {
+    led.current = href.split('?')[0]
+    router.push(href)
+  }
 
   /** Shows a page next to the chat. */
   const go = (label: string, href: string): Option => ({
     label,
     run: () => {
-      router.push(href)
+      lead(href)
       return { text: t('shown'), options: [back()] }
     },
   })
 
   /** Opens a screen and lights up what it is being opened for. Resolves once it is in sight. */
   function show(href: string) {
-    router.push(href)
+    lead(href)
     const wanted = turn.current
     return new Promise<void>((resolve) => {
       let tries = 0
@@ -181,9 +236,12 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     ears.current = null
     setDictating(false)
   }, [])
-  // Closed or gone, it neither speaks nor listens.
+  // Closed or gone, it neither speaks nor listens. One that was never open has nothing to stop.
+  const wasOpen = useRef(false)
   useEffect(() => {
-    if (open) return
+    if (open) wasOpen.current = true
+    if (open || !wasOpen.current) return
+    wasOpen.current = false
     quiet()
     deaf()
     setQueue([])
@@ -360,6 +418,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   const engineData = () => call('/api/engine', 'GET') as Promise<EngineData>
 
   async function home(): Promise<Step> {
+    about.current = ''
     const [overview, engine] = await Promise.all([
       loadOverview(createClient(), 7, browserTimeZone()),
       engineData(),
@@ -409,7 +468,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     if (error) throw error
     const chat = found?.[0]
     const contactId: string = chat?.contact_id ?? ('contactId' in by ? by.contactId : '')
-    const [person, calls, deals, engine, care] = await Promise.all([
+    const [person, calls, deals, engine, care, owed] = await Promise.all([
       db.from('contacts').select('*').eq('id', contactId).single(),
       db.from('voice_calls').select('next_step').eq('contact_id', contactId).eq('status', 'done')
         .order('started_at', { ascending: false }).limit(1),
@@ -417,11 +476,14 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         .order('updated_at', { ascending: false }).limit(1),
       engineData(),
       db.from('customer_care').select('contact_id').eq('contact_id', contactId).maybeSingle(),
+      db.from('care_items').select('title').eq('contact_id', contactId).neq('status', 'done').order('due_at').limit(1),
     ])
     if (person.error) throw person.error
     const contact = person.data as Contact
     const name = contact.name || contact.phone
-    const step = calls.data?.[0]?.next_step as string | null | undefined
+    about.current = contactId
+    // What they are owed comes before what was agreed, as in their file.
+    const step = (owed.data?.[0]?.title ?? calls.data?.[0]?.next_step) as string | null | undefined
     const stage = (deals.data?.[0]?.stage as unknown as { name: string } | null)?.name
     const agentOn = engine.pieces.find((p) => p.key === 'agent')?.configured
     const paused =
@@ -523,32 +585,105 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
 
   async function people(text: string) {
     const db = createClient()
-    const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`
+    const like = looseText(text)
     const [byName, byCompany] = await Promise.all(
       ['name', 'company'].map((column) =>
-        db.from('contacts').select('id, name, company, phone').ilike(column, like).limit(6)),
+        db.from('contacts').select('id, name, company, phone').filter(column, 'imatch', like).limit(6)),
     )
     if (byName.error) throw byName.error
     return [...new Map([...(byName.data ?? []), ...(byCompany.data ?? [])].map((c) => [c.id as string, c])).values()].slice(0, 6)
   }
 
+  /** How much is being sold, as the pipeline says it. */
+  async function inPlay(): Promise<Step> {
+    const { deals } = await loadBriefing(createClient(), browserTimeZone())
+    return { text: t('play', { count: deals.count, value: formatCurrency(deals.value, defaultCurrency) }), options: [go(pageName('pipelines'), '/pipelines'), back()] }
+  }
+
+  async function portfolio(): Promise<Step> {
+    const facts = await loadBriefing(createClient(), browserTimeZone())
+    return { text: t('portfolio', { count: facts.portfolio }), options: [go(pageName('customers'), '/customers'), back()] }
+  }
+
+  /** Whom nobody takes forward, by their name. */
+  async function stoppedOnes(): Promise<Step> {
+    const db = createClient()
+    const [stages, deals] = await Promise.all([
+      loadStages(db),
+      db.from('deals').select('id, stage_id, pipeline_id, status, created_at, updated_at, contact:contacts(id, name, phone, conversations(last_message_at), voice_calls(started_at))').eq('status', 'open').limit(1000),
+    ])
+    if (deals.error) throw deals.error
+    const rows = deals.data as unknown as (Parameters<typeof stoppedIds>[0][number] & { pipeline_id: string; contact: { id: string; name: string | null; phone: string } | null })[]
+    const now = Date.now()
+    const still = [...new Set(rows.map((d) => d.pipeline_id))].flatMap((pipeline) => {
+      const path = stages.filter((s) => s.pipeline_id === pipeline)
+      const away = asideIds(path)
+      const ids = stoppedIds(rows, path, now)
+      return rows.filter((d) => ids.has(d.id) && !away.has(d.stage_id) && d.contact)
+    })
+    return {
+      text: t('stopped', { count: still.length }),
+      options: [
+        ...still.slice(0, 6).map(({ contact }) => ({ label: contact!.name || contact!.phone, run: () => client({ contactId: contact!.id }) })),
+        go(pageName('pipelines'), '/pipelines'),
+        back(),
+      ],
+    }
+  }
+
+  /** What Enter would do with what is written, before it is done. */
+  function foretell(text: string): string {
+    const { call, open: opens, what } = orderOf(text)
+    if (call) return t('will.call', { what })
+    const option = pickOption(text, options.map((o) => o.label))
+    if (option !== null) return options[option].label
+    const page = pickOption(what, PAGES.map((p) => pageName(p)))
+    if (page !== null) return t('will.open', { what: pageName(PAGES[page]) })
+    if (placeOf(what)) return t('will.show', { what })
+    return t(opens ? 'will.open' : 'will.find', { what })
+  }
+
   /** An order in words: something this bar does, a page to open, or somebody. */
   async function search(text: string): Promise<Step | null> {
-    const { call, what } = orderOf(text)
+    // Whoever goes somewhere else meanwhile stays there: they get the way, not the trip.
+    strayed.current = false
+    const from = window.location.pathname
+    const here = () => window.location.pathname === from && !strayed.current
+    const take = (label: string, href: string) => (here() ? go(label, href).run() : { text: t('stayed'), options: [go(label, href), back()] })
+    const { call, open: opens, what } = orderOf(text)
     const since = closes.current
     const first = await home()
     // Closed meanwhile: nothing of it is done.
     if (closes.current !== since) return null
     if (!call) {
       const page = pickOption(what, PAGES.map((p) => pageName(p)))
-      if (page !== null && !/^\d/.test(what)) return go(pageName(PAGES[page]), `/${PAGES[page]}`).run()
+      if (page !== null && !/^\d/.test(what)) return take(pageName(PAGES[page]), `/${PAGES[page]}`)
       const can = pickOption(what, first.options.map((o) => o.label))
       if (can !== null && !/^\d/.test(what)) return first.options[can].run()
+      const place = placeOf(what)
+      if (place) {
+        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio }
+        return told[place]?.() ?? take(t('takeMe'), place)
+      }
     }
-    const found = await people(what)
+    let found = await people(what)
+    // Not as it was said: whoever is named in it, even misspelled.
+    let beyond = false
+    if (found.length === 0) {
+      // ponytail: the latest 1000; ask the database for the nearest when a list outgrows that.
+      const { data } = await createClient().from('contacts').select('id, name, company, phone').order('updated_at', { ascending: false }).limit(1000)
+      found = named(what, data ?? []).slice(0, 6)
+      beyond = !call && !opens && what.trim().includes(' ')
+    }
+    if (closes.current !== since) return null
     if (found.length === 0) return { text: t('notFound', { text: what }), options: first.options, missed: true }
+    if (beyond && found.length === 1) {
+      const step = await client({ contactId: found[0].id })
+      return { ...step, text: t('beyond', { name: found[0].name || found[0].phone }), missed: true }
+    }
     const meet = async (contactId: string) => {
       const step = await client({ contactId })
+      if (opens && closes.current === since && here()) lead(`/contacts?id=${contactId}`)
       // The card of the call asks before it calls.
       return (call && closes.current === since && step.options.find((o) => o.label === t('callThem'))?.run()) || step
     }
@@ -607,21 +742,39 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     greet.current = () => void take(home)
   })
   // What was asked meanwhile, in its turn.
+  // A way taken by hand while it works; the page itself can take a moment to come.
+  const strayed = useRef(false)
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('a[href]')) strayed.current = true
+    }
+    window.addEventListener('click', onClick, true)
+    return () => window.removeEventListener('click', onClick, true)
+  }, [])
   const next = useRef<(text: string) => void>(() => {})
+  const resume = useRef<(text: string) => Promise<Step | null>>(async () => null)
   const heard = useRef<(text: string) => void>(() => {})
   useEffect(() => {
     next.current = carryOut
+    resume.current = search
     heard.current = ask
   })
   useEffect(() => {
     if (busy || asks || queue.length === 0) return
     // The answer before it stays long enough to be read.
     const turnOf = setTimeout(() => {
+      const { text, from } = queue[0]
       setQueue((all) => all.slice(1))
-      next.current(queue[0])
-    }, 1600)
+      // Whoever went somewhere else meanwhile is not taken out of there.
+      if (pathname !== from && pathname !== led.current) {
+        say(false, t('elsewhere', { text }))
+        setAsked('')
+        setOptions([{ label: t('goOn'), run: () => resume.current(text) }, { label: t('leaveIt'), run: () => greeting.current() }])
+        setEnd('asks')
+      } else next.current(text)
+    }, !queue[0].from ? 0 : Math.min(6000, 1600 + 30 * (lines.at(-1)?.text.length ?? 0)))
     return () => clearTimeout(turnOf)
-  }, [busy, asks, queue])
+  }, [busy, asks, queue, lines, pathname, say, t])
 
   // Over the page it would stand in the way of whoever goes back to it.
   const engaged = busy || (queue.length > 0 && !asks) || dictating || talking !== 'off'
@@ -658,7 +811,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     if (!text) return
     onOpen()
     started.current = true
-    if (busy || (queue.length > 0 && !asks)) return setQueue((all) => [...all, text])
+    if (busy || (queue.length > 0 && !asks)) return setQueue((all) => [...all, { text, from: pathname }])
     carryOut(text)
   }
 
@@ -709,7 +862,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   const answer = lines.findLast((l) => !l.mine)
   // Something asked for is about to start.
   const waits = queue.length > 0 && !asks
-  const status = dictating ? t('dictating') : talking !== 'off' ? t(`voice.${talking}`) : busy || waits ? t('working') : t(end)
+  const will = open && !busy && !waits && !dictating && talking === 'off' && typed.trim() ? foretell(typed.trim()) : ''
+  const status = will ? t('enter') : dictating ? t('dictating') : talking !== 'off' ? t(`voice.${talking}`) : busy || waits ? t('working') : t(end)
 
   return (
     <>
@@ -737,7 +891,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
                 <Dots on={engaged} />
                 <p role="status" className="flex min-w-0 items-baseline gap-2">
                   <span className={cn('shrink-0', engaged && 'thinking-label')}>{status}</span>
-                  {(asked || busy) && talking === 'off' && !dictating && <span className="truncate text-(--ink-3)">{[asked, busy && t('more')].filter(Boolean).join(' · ')}</span>}
+                  {(will || asked || busy) && talking === 'off' && !dictating && <span className={cn('truncate', will ? 'text-(--ink-2)' : 'text-(--ink-3)')}>{will || [asked, busy && t('more')].filter(Boolean).join(' · ')}</span>}
                 </p>
                 <div className="flex shrink-0 items-center">
                   {talking === 'reading' && (
@@ -762,7 +916,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
                   </div>
                 ) : (
                   answer && !(busy && asked) && (
-                    <p key={answer.id} className="text-lg leading-relaxed text-balance break-words whitespace-pre-line">
+                    <p key={answer.id} className={cn('text-lg leading-relaxed break-words whitespace-pre-line', answer.text.split('\n').length > 2 || answer.text.length > 150 ? 'mx-auto w-fit max-w-xl text-left text-pretty' : 'text-balance')}>
                       <Told text={answer.text} />
                     </p>
                   )
@@ -773,7 +927,10 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
                 <ol className="flex shrink-0 flex-wrap justify-center gap-2">
                   {options.map((o, i) => (
                     <li key={`${i}-${o.label}`} className="rise max-w-full" style={{ animationDelay: `${i * 40}ms` }}>
-                      <button type="button" onClick={() => void take(o.run, o.label)} className="pill max-w-full bg-card!">
+                      <button type="button" onClick={() => {
+                        // A second tap in a row was meant for what stood there before.
+                        if (Date.now() - shownAt.current > 450) void take(o.run, o.label)
+                      }} className="pill max-w-full bg-card!">
                         <b>{i + 1}</b>
                         <span className="truncate">{o.label}</span>
                       </button>
@@ -781,7 +938,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
                   ))}
                 </ol>
               )}
-              {queue.map((text, i) => <p key={i} className="rise shrink-0 text-sm text-(--ink-3)">{t('queued', { text })}</p>)}
+              {queue.map(({ text }, i) => <p key={i} className="rise shrink-0 text-sm text-(--ink-3)">{t('queued', { text })}</p>)}
             </div>
           </div>
         )}
@@ -832,7 +989,12 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       </aside>
 
       {calling && (
-        <CallLauncher {...calling} onClose={() => setCalling(null)} onStarted={() => setCalling(null)} />
+        <CallLauncher {...calling} onClose={() => {
+          const { id } = calling.contact
+          setCalling(null)
+          // Nobody was called: back to what can be done with them.
+          void take(() => client({ contactId: id }))
+        }} onStarted={() => setCalling(null)} />
       )}
     </>
   )

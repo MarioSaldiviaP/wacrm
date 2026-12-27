@@ -9,7 +9,7 @@ import { FlowFunnel } from "@/components/ui/flow-funnel";
 import { useAuth } from "@/hooks/use-auth";
 import { formatCurrency, formatCurrencyShort } from "@/lib/currency";
 import { bestWay, sourcesOf, type Origin, type Share } from "@/lib/engine/origin";
-import { customerIds, daysIn, isAsideStage, type pathFunnel } from "@/lib/pipeline-path";
+import { asideIds, customerIds, daysIn, isAsideStage, type pathFunnel } from "@/lib/pipeline-path";
 import { cn } from "@/lib/utils";
 import type { Deal, PipelineStage } from "@/types";
 
@@ -22,12 +22,12 @@ function changedThisMonth(d: Deal) {
 }
 
 /** Which deals a figure counts. `stopped`: the ones nobody takes forward. */
-export function inView(view: DealView, d: Deal, stopped: ReadonlySet<string>) {
+export function inView(view: DealView, d: Deal, stopped: ReadonlySet<string>, aside: ReadonlySet<string>) {
   if (view === "idle") return stopped.has(d.id);
   if (view === "wonThisMonth") return d.status === "won" && changedThisMonth(d);
   if (view === "lostThisMonth") return d.status === "lost" && changedThisMonth(d);
-  // What is already sold is not in play any more.
-  return view === "avgDealSize" ? d.status !== "lost" : d.status === "open";
+  // What is already sold, or set aside, is not in play any more.
+  return view === "avgDealSize" ? d.status !== "lost" : d.status === "open" && !aside.has(d.stage_id);
 }
 
 /**
@@ -51,12 +51,15 @@ function computeStageProbability(
 export function PipelineFigures({
   stages,
   deals,
+  all,
   stopped,
   view,
   onView,
 }: {
   stages: PipelineStage[];
   deals: Deal[];
+  /** Everybody's: what happened this month doesn't depend on the period. */
+  all: Deal[];
   /** Of those, the ones nobody takes forward. */
   stopped: ReadonlySet<string>;
   /** The figure whose deals are forward, if one was picked. */
@@ -66,11 +69,12 @@ export function PipelineFigures({
   const t = useTranslations("Pipelines.analytics");
   const { defaultCurrency } = useAuth();
 
+  const aside = useMemo(() => asideIds(stages), [stages]);
   const stats = useMemo(() => {
     const active = deals.filter((d) => d.status !== "lost");
     const worth = (list: Deal[]) => list.reduce((sum, d) => sum + Number(d.value || 0), 0);
     const totalValue = worth(active);
-    const inPlay = worth(active.filter((d) => d.status === "open"));
+    const inPlay = worth(active.filter((d) => d.status === "open" && !aside.has(d.stage_id)));
     const path = [...stages].sort((a, b) => a.position - b.position).filter((s) => !isAsideStage(s));
     const stageById = new Map(path.map((s) => [s.id, s]));
     const weightedValue = active.reduce((sum, d) => {
@@ -78,9 +82,9 @@ export function PipelineFigures({
       return !stage || d.status === "won" ? sum : sum + Number(d.value || 0) * computeStageProbability(stage, path);
     }, 0);
     return { count: active.length, totalValue, inPlay, weightedValue };
-  }, [deals, stages]);
+  }, [deals, stages, aside]);
 
-  const count = (key: DealView) => ({ key, text: String(deals.filter((d) => inView(key, d, stopped)).length), full: undefined });
+  const count = (key: DealView) => ({ key, text: String((key === "idle" ? deals : all).filter((d) => inView(key, d, stopped, aside)).length), full: undefined });
   const money = (key: DealView, value: number) => ({ key, text: formatCurrencyShort(value, defaultCurrency), full: formatCurrency(value, defaultCurrency) });
   // The funnel says how many there are.
   const figures = [
@@ -120,6 +124,7 @@ export function PipelineFigures({
 
 /** How many deals made it to each stage, what they are worth and what brought them in. */
 export function PipelineFunnel({
+  days: since,
   funnel,
   stages,
   deals,
@@ -128,6 +133,8 @@ export function PipelineFunnel({
   onStage,
   children,
 }: {
+  /** Only the deals created in these days; 0 = all of them. */
+  days: number;
   funnel: ReturnType<typeof pathFunnel>;
   /** The pipeline's, in order. */
   stages: PipelineStage[];
@@ -153,7 +160,9 @@ export function PipelineFunnel({
       worth: (ids: string[], way?: Share) =>
         ids.reduce((sum, id) => {
           const medium = from(id)?.key;
-          return way && !(medium && way.media.includes(medium)) ? sum : sum + Number(byId.get(id)?.value || 0);
+          // Whoever said no came in, but brings nothing.
+          if (byId.get(id)?.status === "lost" || (way && !(medium && way.media.includes(medium)))) return sum;
+          return sum + Number(byId.get(id)?.value || 0);
         }, 0),
     };
   }, [funnel, stages, deals, origins, own]);
@@ -164,7 +173,7 @@ export function PipelineFunnel({
   }
   return (
     <FlowFunnel
-      title={t("funnel")}
+      title={since ? t("funnelSince", { days: since }) : t("funnel")}
       hint={
         best
           ? t("best", { way: ways.find((w) => w.key === best.key)!.name, start: Math.round(best.start * 100), end: Math.round(best.end * 100), stage: funnel[best.stage].name })

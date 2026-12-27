@@ -3,6 +3,7 @@
 import { Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { UNDO_MS } from "@/lib/utils";
 import type { Pipeline, PipelineStage, Deal } from "@/types";
 import { busiestPipelineId } from "@/lib/pipelines/busiest";
 import { PipelineBoard } from "@/components/pipelines/pipeline-board";
@@ -12,9 +13,11 @@ import { ReasonChips } from "@/components/clients/reason-chips";
 import { countReasons } from "@/lib/clients/care";
 import { PipelineFigures, PipelineFunnel, inView, type DealView } from "@/components/pipelines/pipeline-analytics";
 import { StagePeople, type StageStart } from "@/components/pipelines/stage-people";
+import { MotionToggle } from "@/components/stream/motion-toggle";
 import { StreamSummary } from "@/components/stream/stream-legend";
 import { phaseOf } from "@/lib/automations/trigger-meta";
 import { loadFiles, type ClientFile } from "@/lib/clients/file";
+import { address } from "@/lib/address";
 import { formatCurrencyShort } from "@/lib/currency";
 import type { EngineData } from "@/lib/engine/flow";
 import { biggestLeak } from "@/lib/engine/funnel";
@@ -43,6 +46,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Check, ChevronDown, GitBranch, Plus, Settings, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
+import { useInAddress } from "@/hooks/use-in-address";
 import { useAuth } from "@/hooks/use-auth";
 import { usePolled } from "@/hooks/use-polled";
 import { GatedButton } from "@/components/ui/gated-button";
@@ -82,9 +86,9 @@ function Pipelines() {
   const [view, setView] = useState<DealView | null>(null);
   // The lines say who is where now; the report, how many made it. `days`: back to when, 0 = always.
   const report = params.get("view") === "report";
-  const [days, setDays] = useState(0);
-  const [reason, setReason] = useState<string | null>(null);
-  const [openStageId, setOpenStageId] = useState<string | null>(null);
+  const days = [7, 30, 90].find((d) => String(d) === params.get("days")) ?? 0;
+  const [reason, setReason] = useInAddress("why");
+  const [openStageId, setOpenStageId] = useInAddress("open");
   // The one a phone starts with.
   const [startStageId, setStartStageId] = useState<string | null>(null);
   const [litStageId, setLitStageId] = useState<string | null>(null);
@@ -100,7 +104,7 @@ function Pipelines() {
   const { data: agent } = usePolled<EngineData>(report ? null : "/api/engine?range=30", 60_000);
 
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
-  const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
+  const [selectedPipelineId, setSelectedPipelineId] = useState<string>(params.get("pipeline") ?? "");
   const [stages, setStages] = useState<PipelineStage[]>([]);
   const [stored, setDeals] = useState<Deal[]>([]);
   const deals = useMemo(() => stored.map((d) => ({ ...d, stage_id: shownIn(stages, d) })), [stored, stages]);
@@ -127,7 +131,9 @@ function Pipelines() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Whose line is open and, apart from that, a deal's data: a new one's (no deal) or theirs.
-  const [openDealId, setOpenDealId] = useState<string | null>(null);
+  // The address says it, so going back or reloading finds them.
+  const openDealId = params.get("deal");
+  const opened = useRef(false);
   const [form, setForm] = useState<{ deal: Deal | null; stageId: string } | null>(null);
 
   // Guard against double-seeding (React StrictMode double-effect in dev).
@@ -228,7 +234,7 @@ function Pipelines() {
       }
 
       const { stage, deal } = asked.current;
-      if (stage || deal) {
+      if (deal || (stage && stage !== "out")) {
         const { data: home } = await createClient()
           .from(stage ? "pipeline_stages" : "deals")
           .select("pipeline_id")
@@ -279,7 +285,7 @@ function Pipelines() {
       const held = stoppedIds(d, s, Date.now());
       const start = s.find((one) => one.id === asked.current.stage) ?? fullest(s, d.filter((one) => (held.size ? held.has(one.id) : one.status !== "lost")))?.stage;
       setStartStageId(start?.id ?? null);
-      setOpenStageId(start?.id ?? null);
+      if (!new URLSearchParams(window.location.search).get("open")) setOpenStageId(start?.id ?? null);
     })();
     return () => {
       cancelled = true;
@@ -311,7 +317,16 @@ function Pipelines() {
   const openLine = useCallback((deal: Deal | null) => {
     // With nobody behind it there is no line to open: only its data.
     setForm(deal && !deal.contact_id ? { deal, stageId: deal.stage_id } : null);
-    setOpenDealId(deal?.contact_id ? deal.id : null);
+    const now = new URLSearchParams(window.location.search).get("deal");
+    const next = deal?.contact_id ? deal.id : null;
+    if (next === now) return;
+    // Closing what was opened here is going back; from one person to another there is no step to go back through.
+    if (!next && opened.current) {
+      opened.current = false;
+      return window.history.back();
+    }
+    if (!now) opened.current = true;
+    address({ deal: next, stage: null }, !now);
   }, []);
 
   const goToStage = useCallback((stageId: string) => {
@@ -331,6 +346,8 @@ function Pipelines() {
     const found = deals.find((d) => d.id === deal);
     if (found) {
       openLine(found);
+    } else if (stage === "out") {
+      setOpenStageId(stage);
     } else if (stage) {
       goToStage(stage);
       // Off the path there is no column: its people open below.
@@ -356,9 +373,8 @@ function Pipelines() {
     setDeals(await loadDeals(selectedPipelineId));
   }, [loadDeals, selectedPipelineId]);
 
-  const handleDealMoved = useCallback(
-    async (dealId: string, newStageId: string) => {
-      const change = taking(stages, deals.find((d) => d.id === dealId) ?? {}, newStageId);
+  const changeDeal = useCallback(
+    async (dealId: string, change: Partial<Deal>) => {
       // Optimistic update — board already animated; just persist.
       setDeals((prev) =>
         prev.map((d) => (d.id === dealId ? { ...d, ...change, updated_at: new Date().toISOString() } : d)),
@@ -367,20 +383,32 @@ function Pipelines() {
         .from("deals")
         .update(change)
         .eq("id", dealId);
-      if (error) {
-        toast.error(t("toastFailedMoveDeal"));
-        refreshDeals();
-      }
+      if (!error) return true;
+      toast.error(t("toastFailedMoveDeal"));
+      refreshDeals();
+      return false;
     },
-    [supabase, stages, deals, refreshDeals, t],
+    [supabase, refreshDeals, t],
+  );
+  const handleDealMoved = useCallback(
+    async (dealId: string, newStageId: string) => {
+      const before = stored.find((d) => d.id === dealId);
+      const change = taking(stages, before ?? {}, newStageId);
+      if (!(await changeDeal(dealId, change)) || !before) return;
+      toast.success(t("moved", { name: before.contact?.name || before.title, stage: stages.find((s) => s.id === newStageId)?.name ?? "" }), {
+        action: { label: t("undo"), onClick: () => void changeDeal(dealId, { stage_id: before.stage_id, status: before.status }) },
+        duration: UNDO_MS,
+      });
+    },
+    [stored, stages, changeDeal, t],
   );
 
   const handleAddDeal = useCallback(
     (stageId?: string) => {
-      setOpenDealId(null);
+      openLine(null);
       setForm({ deal: null, stageId: stageId ?? stages[0]?.id ?? "" });
     },
-    [stages],
+    [stages, openLine],
   );
 
   // Twice, and it closes.
@@ -441,8 +469,13 @@ function Pipelines() {
   );
   const funnel = useMemo(() => pathFunnel(stages, counted), [stages, counted]);
   const openStage = funnel.find((s) => s.id === openStageId);
-  const leak = biggestLeak(funnel);
-  const showReport = (on: boolean) => window.history.replaceState(null, "", on ? "?view=report" : window.location.pathname);
+  // Where those still on their way are held: whoever left is not coming through.
+  const underway = pathFunnel(stages, counted.filter((d) => d.status !== "lost" && !isAsideStage(stages.find((s) => s.id === d.stage_id) ?? {})));
+  const leak = biggestLeak(underway);
+  const showReport = (on: boolean) => {
+    opened.current = false;
+    address({ view: on ? "report" : null, deal: null, stage: null }, true);
+  };
   // The deal furthest along says where a person is, as in the funnel.
   const stageOf = useMemo(() => {
     const at = new Map<string, PipelineStage>();
@@ -460,15 +493,15 @@ function Pipelines() {
   const reasons = countReasons(counted.map((d) => (d.status === "won" ? null : d.lost_reason)));
   // The last one with that reason may have just left: then nobody stands out.
   const why = reasons.some(([r]) => r === reason) ? reason : null;
+  const aside = useMemo(() => asideIds(stages), [stages]);
   const focus = useMemo(
     () =>
       view || why
-        ? new Set(deals.filter((d) => (view ? inView(view, d, stopped) : d.lost_reason === why && d.status !== "won")).map((d) => d.id))
+        ? new Set(deals.filter((d) => (view ? inView(view, d, stopped, aside) : d.lost_reason === why && d.status !== "won")).map((d) => d.id))
         : null,
-    [view, why, deals, stopped],
+    [view, why, deals, stopped, aside],
   );
   const going = deals.filter((d) => d.status !== "lost");
-  const aside = asideIds(stages);
   const onPath = going.filter((d) => !aside.has(d.stage_id));
   // Where the needle is: the stage that holds back the most.
   const holding = fullest(stages, deals.filter((d) => stopped.has(d.id)));
@@ -510,7 +543,10 @@ function Pipelines() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64 border-border bg-popover text-popover-foreground">
               {pipelines.map((p) => (
-                <DropdownMenuItem key={p.id} onClick={() => setSelectedPipelineId(p.id)}>
+                <DropdownMenuItem key={p.id} onClick={() => {
+                  setSelectedPipelineId(p.id);
+                  address({ pipeline: p.id, open: null, why: null });
+                }}>
                   <Check aria-hidden className={p.id === selectedPipelineId ? "size-4 text-primary" : "size-4 opacity-0"} />
                   {p.name}
                 </DropdownMenuItem>
@@ -532,11 +568,11 @@ function Pipelines() {
           </DropdownMenu>
           {report || going.length === 0 ? (
             <p className="mt-2 text-sm text-(--ink-2)">
-              {going.length === 0 ? t("subtitle") : leak && tEngine("leak", { lost: leak.lost, total: funnel[leak.step].count, step: funnel[leak.step].name })}
+              {going.length === 0 ? t("subtitle") : leak && tEngine("leak", { lost: leak.lost, total: underway[leak.step].count, step: underway[leak.step].name })}
             </p>
           ) : (
+            <div className="mt-2 flex items-center gap-3">
             <StreamSummary
-              className="mt-2"
               moving={onPath.length - stopped.size}
               stopped={stopped.size}
               each={perLine(going.length)}
@@ -550,9 +586,12 @@ function Pipelines() {
                           onClick={() => {
                             setView(null);
                             setReason(null);
-                            setOpenStageId(holding.stage.id);
+                            // One is somebody: straight to them.
+                            const only = stopped.size === 1 && deals.find((d) => stopped.has(d.id));
+                            if (only) openLine(only);
+                            else setOpenStageId(holding.stage.id);
                           }}
-                          className="rounded text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="reach rounded text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                           {stage}
                         </button>
@@ -561,6 +600,8 @@ function Pipelines() {
                   : undefined
               }
             />
+            <MotionToggle />
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -586,7 +627,7 @@ function Pipelines() {
             </button>
           )}
           {report && (
-            <Tabs value={String(days)} onValueChange={(v) => setDays(Number(v))}>
+            <Tabs value={String(days)} onValueChange={(v) => address({ days: Number(v) ? v : null })}>
               <TabsList aria-label={t("period")} title={t("period")}>
                 <TabsTrigger value="0" className="px-2.5 text-xs">{t("always")}</TabsTrigger>
                 {([7, 30, 90] as const).map((d) => (
@@ -598,10 +639,7 @@ function Pipelines() {
           {pipelines.length > 0 && (
             <Tabs
               value={report ? "report" : "live"}
-              onValueChange={(v) => {
-                setOpenDealId(null);
-                showReport(v === "report");
-              }}
+              onValueChange={(v) => showReport(v === "report")}
             >
               <TabsList aria-label={t("views")}>
                 <TabsTrigger value="live" className="px-2.5 text-xs">{t("live")}</TabsTrigger>
@@ -649,10 +687,11 @@ function Pipelines() {
           {report && !openDeal ? (
             <>
               {dealForm && <div className="rounded-xl bg-card p-5">{dealForm}</div>}
-              <PipelineFunnel funnel={funnel} stages={stages} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)}>
+              <PipelineFunnel days={days} funnel={funnel} stages={stages} deals={counted} origins={origins} stageId={openStageId} onStage={(id) => setOpenStageId(id === openStageId ? null : id)}>
                 <PipelineFigures
                   stages={stages}
                   deals={counted}
+                  all={deals}
                   stopped={stopped}
                   view={view}
                   onView={(next) => {
@@ -663,7 +702,7 @@ function Pipelines() {
                 />
               </PipelineFunnel>
               <ReasonChips
-                label={t("whyNot")}
+                label={t("whyNotAll")}
                 reasons={reasons}
                 picked={why}
                 note={(r) => {

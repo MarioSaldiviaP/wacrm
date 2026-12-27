@@ -194,7 +194,8 @@
           "waiting": "{count, plural, =0 {Nadie espera respuesta.} =1 {Un chat te espera.} other {{word} chats te esperan.}}",
           "setup": "Dejemos todo listo.",
           "words": "Dos|Tres|Cuatro|Cinco|Seis|Siete|Ocho|Nueve|Diez|Once|Doce"
-        }
+        },
+        "due": "{count, plural, =1 {Para hoy: {title}} other {# para hoy. Primero: {title}}}{name, select, other { · {name}}}"
       },
       "health": {
         "title": "Estado del número de WhatsApp",
@@ -221,7 +222,7 @@
       "kpi": {
         "newConversations": "Conversaciones nuevas",
         "newConversationsInfo": "Conversaciones iniciadas en este periodo.",
-        "medianReply": "Mediana de primera respuesta",
+        "medianReply": "Primera respuesta del equipo",
         "medianReplyInfo": "Tiempo habitual desde el primer mensaje sin responder de un cliente hasta la respuesta de un compañero. No cuenta las respuestas de la IA ni de las automatizaciones.",
         "resolved": "Resueltas",
         "resolvedInfo": "Conversaciones cerradas en este periodo.",
@@ -244,7 +245,8 @@
         "worse": "Peor que antes",
         "unchanged": "Sin cambios",
         "target": "Objetivo {minutes} min",
-        "targetMax": "{minutes} min"
+        "targetMax": "{minutes} min",
+        "over": "{minutes} min sobre el objetivo"
       },
       "volume": {
         "title": "Volumen de mensajes",
@@ -401,7 +403,8 @@
       "unknown": "Desconocido",
       "newMessage": "Nuevo mensaje",
       "filterDemo": "Demos de prueba",
-      "filterDemoCount": "Demos de prueba ({count})"
+      "filterDemoCount": "Demos de prueba ({count})",
+      "draft": "Borrador:"
     },
     "messageThread": {
       "backToConversations": "Volver a las conversaciones",
@@ -609,7 +612,8 @@
         "filed": "{deals, plural, =0 {Archivado como demo de prueba.} one {Archivado como demo de prueba. Se quitó 1 negocio del pipeline.} other {Archivado como demo de prueba. Se quitaron # negocios del pipeline.}}",
         "restored": "Vuelve a ser un chat normal.",
         "failed": "No se pudo cambiar. Inténtalo de nuevo."
-      }
+      },
+      "next": "Lo que sigue"
     },
     "aiBanner": {
       "pausedTitle": "El agente de IA está en pausa aquí",
@@ -621,7 +625,8 @@
       "updateError": "No se pudo actualizar el asistente de IA.",
       "networkError": "No se pudo conectar con el servidor.",
       "waitingTitle": "El agente de IA está en pausa aquí hasta {time}",
-      "waitingDesc": "Alguien del equipo escribió en este chat."
+      "waitingDesc": "Alguien del equipo escribió en este chat.",
+      "withPerson": "La IA no responde aquí: este chat lo lleva una persona."
     }
   },
   "PhoneCountrySelect": {
@@ -631,7 +636,7 @@
   "Contacts": {
     "page": {
       "title": "Contactos",
-      "subtitle": "Administra tu lista de contactos. {count} contactos en total.",
+      "subtitle": "{count} contactos",
       "subtitleZero": "Administra tu lista de contactos.",
       "customFieldsBtn": "Campos personalizados",
       "selectAllOnPage": "Seleccionar todos los contactos de esta página",
@@ -874,7 +879,7 @@
       "textPlaceholder": "Llama a Ricardo, este es su número, esta es la empresa y este el escenario…",
       "read": "Completar la ficha",
       "readFailed": "No se pudo leer el texto. Puedes completar la ficha a mano.",
-      "missing": "Falta: {fields}. Agrégalo al texto o escríbelo en la ficha.",
+      "missing": "Falta: {fields}.",
       "fields": {
         "nombre": "Con quién habla",
         "phone": "Número con código de país",
@@ -976,7 +981,10 @@
       "report": "Reporte",
       "period": "Negocios creados en",
       "always": "Todo",
-      "unsaid": "{count, plural, one {Falta decir qué significa «{stage}»} other {Falta decir qué significan # etapas}}"
+      "unsaid": "{count, plural, one {Falta decir qué significa «{stage}»} other {Falta decir qué significan # etapas}}",
+      "moved": "{name} pasó a {stage}",
+      "undo": "Deshacer",
+      "whyNotAll": "Por qué no compraron, perdidos y por reactivar"
     },
     "board": {
       "addDeal": "Agregar",
@@ -984,7 +992,15 @@
       "stopped": "{count, plural, =1 {1 detenido} other {# detenidos}}",
       "more": "y {count} más",
       "less": "Ver menos",
-      "sets": "Al llegar: {what}"
+      "sets": "Al llegar: {what}",
+      "said": "No compraron",
+      "drag": {
+        "how": "Enter abre a la persona. Espacio la levanta para moverla de etapa, las flechas la llevan y otro Espacio la deja.",
+        "up": "Levantaste a {name}.",
+        "over": "Sobre {stage}.",
+        "down": "{name} quedó en {stage}.",
+        "cancel": "Quedó donde estaba."
+      }
     },
     "card": {
       "noContact": "Sin contacto",
@@ -1079,9 +1095,9 @@
     "analytics": {
       "pipelineValue": "En juego",
       "pipelineValueTooltip": "Suma del valor de los negocios abiertos de este pipeline.",
-      "avgDealSize": "Promedio",
+      "avgDealSize": "Promedio por negocio",
       "avgDealSizeTooltip": "Valor de los negocios no perdidos dividido por cuántos son.",
-      "weightedValue": "Probable",
+      "weightedValue": "Probable según su etapa",
       "weightedValueTooltip": "Ingresos esperados: el valor de cada negocio abierto × la probabilidad de su etapa. Primera etapa ≈ 10%, las etapas avanzan hasta 90%. Los ganados y los perdidos no se cuentan.",
       "wonThisMonth": "Ganados este mes",
       "wonThisMonthTooltip": "Negocios marcados como ganados desde el primer día del mes actual.",
@@ -1090,10 +1106,11 @@
       "idle": "Detenidos",
       "idleTooltip": "Negocios abiertos sin un mensaje, una llamada ni un cambio en más de 7 días.",
       "funnel": "Embudo",
-      "funnelHint": "Cuántos negocios llegaron a cada etapa. No cuenta los perdidos.",
+      "funnelHint": "Cuántas personas llegaron a cada etapa. Quien no compró cuenta solo al entrar.",
       "best": "{way} trae el {start} % de las personas y el {end} % de las que llegan a «{stage}».",
       "funnelEmpty": "Ningún negocio nuevo en este período.",
-      "days": "{days, plural, =0 {menos de 1 día} one {# día} other {unos # días}}"
+      "days": "{days, plural, =0 {menos de 1 día} one {# día} other {unos # días}}",
+      "funnelSince": "Embudo de lo creado en {days} días"
     },
     "people": {
       "summary": "{reached, plural, =1 {1 persona llegó} other {# personas llegaron}} hasta aquí · {still, plural, =0 {ninguna sigue} =1 {1 sigue} other {# siguen}} en esta etapa",
@@ -1395,7 +1412,7 @@
   "Automations": {
     "list": {
       "title": "Automatizaciones",
-      "subtitle": "Crea flujos de trabajo que reaccionan automáticamente a eventos de WhatsApp®.",
+      "subtitle": "Lo que pasa solo cuando un cliente escribe o cambia de etapa.",
       "create": "Crear automatización",
       "retry": "Reintentar",
       "templatesTitle": "Plantillas de inicio rápido",
@@ -1424,7 +1441,8 @@
         "deleteError": "Error al eliminar"
       },
       "loadFailed": "No se pudieron cargar las automatizaciones",
-      "flows": "Flujos"
+      "flows": "Flujos",
+      "undo": "Deshacer"
     },
     "edit": {
       "loading": "Cargando...",
@@ -1689,7 +1707,9 @@
         "from": "Desde",
         "to": "Hasta",
         "timezone": "Zona horaria"
-      }
+      },
+      "restored": "Seguimos donde quedaste. Aún no está guardado.",
+      "startOver": "Empezar de nuevo"
     },
     "rail": {
       "now": "Al empezar",
@@ -2330,7 +2350,9 @@
       "webhookVerifyTokenCopied": "Token copiado. Pégalo en Meta, en «Token de verificación».",
       "webhookVerifyTokenGenerated": "Token nuevo guardado. Cópialo y pégalo en Meta (Webhook → Token de verificación) con la URL de callback de abajo, y pulsa «Verificar y guardar».",
       "webhookVerifyTokenGeneratedToast": "Token nuevo guardado.",
-      "webhookVerifyTokenGenerateFailed": "No se pudo generar el token."
+      "webhookVerifyTokenGenerateFailed": "No se pudo generar el token.",
+      "demoConnected": "Conectado · demostración",
+      "demoConnectedDesc": "En esta empresa inventada WhatsApp funciona de muestra. Aquí se conecta el número real."
     },
     "sections": {
       "overview": "Resumen",
@@ -2885,7 +2907,8 @@
         "description": "Habla con el sistema: te cuenta cómo va el negocio y abre las pantallas. Solo lee y muestra. Mientras conversas, ElevenLabs cobra por minuto.",
         "create": "Activar control por voz",
         "on": "Activado. Ábrelo con el botón «Control»."
-      }
+      },
+      "demo": "Las llamadas de esta empresa inventada son de muestra. Aquí se conectan las reales."
     },
     "sources": {
       "title": "Fuentes",
@@ -3029,7 +3052,11 @@
     "unread": "Sin leer",
     "panelTitle": "Avisos",
     "panelHint": "{count, plural, =1 {1 sin leer} other {# sin leer}}. Primero quien pidió el siguiente paso.",
-    "seeAll": "Ver todos"
+    "seeAll": "Ver todos",
+    "done": "Marcar como listo: {title}",
+    "doneHint": "Listo",
+    "doneToast": "Listo, aviso cerrado",
+    "undo": "Deshacer"
   },
   "Agents": {
     "stats": {
@@ -3919,7 +3946,7 @@
     "pause": "Pausar el movimiento",
     "play": "Reanudar el movimiento",
     "talking": "Conver\u00adsando",
-    "leak": "{lost} de {total} no pasan de «{step}». Ahí está tu mayor oportunidad.",
+    "leak": "{lost} de {total} todavía no pasan de «{step}». Ahí está tu mayor oportunidad.",
     "moves": "{answered} respuestas · {followUp} seguimientos · {call} llamadas",
     "quiet": "Nadie ha escrito en este período.",
     "events": {
@@ -3937,7 +3964,7 @@
       "whatsapp": "WhatsApp",
       "agent": "Agente de IA",
       "knowledge": "Lo que sabe",
-      "sequences": "Secuencias",
+      "sequences": "Automatizaciones",
       "templates": "Plantillas aprobadas",
       "voice": "Llamadas",
       "pipeline": "Pipeline",
@@ -3971,7 +3998,7 @@
     "nobodyWaiting": "Nadie espera respuesta.",
     "pickWaiting": "Ellos esperan respuesta. ¿Con quién partimos?",
     "pickClient": "Encontré a estas personas. ¿Cuál es?",
-    "notFound": "No encontré «{text}». Esto podemos hacer:",
+    "notFound": "No encontré nada con «{text}». Esto sí puedo hacer:",
     "clientOf": "{name}, de {company}.",
     "stage": "Etapa: {stage}.",
     "nextStep": "Próximo paso: {step}",
@@ -4006,7 +4033,7 @@
     "turnedOff": "«{name}» quedó apagada.",
     "setupMissing": "{count, plural, one {Falta una pieza} other {Faltan # piezas}} por configurar. ¿Cuál abrimos?",
     "setupAll": "Todo está configurado. ¿Qué quieres ajustar?",
-    "weekText": "En los últimos 7 días:\nMensajes recibidos: {received}\nRespuestas: {answered}\nSeguimientos: {followUp}\nLlamadas: {call}\nNegocios con movimiento: {deal}",
+    "weekText": "En los últimos 7 días:\nMensajes recibidos: {received}\nRespuestas, de la IA y del equipo: {answered}\nSeguimientos: {followUp}\nLlamadas: {call}\nNegocios con movimiento: {deal}",
     "openPanel": "Abrir el Panel",
     "failed": "No se pudo completar. Prueba de nuevo.",
     "talk": "Hablar",
@@ -4047,7 +4074,23 @@
     "dictating": "Te escucho",
     "end": "Finalizar",
     "queued": "Después: {text}",
-    "noDictation": "No pude escucharte. Revisa el permiso del micrófono o escríbelo."
+    "noDictation": "No pude escucharte. Revisa el permiso del micrófono o escríbelo.",
+    "stopped": "{count, plural, =0 {Nadie está detenido.} =1 {Una persona está detenida: nadie la mueve hace una semana.} other {# personas están detenidas: nadie las mueve hace una semana.}}",
+    "will": {
+      "call": "Preparar la llamada a {what}",
+      "open": "Abrir {what}",
+      "find": "Buscar «{what}»",
+      "show": "Mostrar {what}"
+    },
+    "enter": "Enter",
+    "elsewhere": "Quedó pendiente «{text}». ¿Sigo?",
+    "goOn": "Sí, sigue",
+    "leaveIt": "Déjalo",
+    "beyond": "Eso no lo hago desde aquí. Con {name} sí puedo:",
+    "play": "{count, plural, =0 {No hay negocios en juego.} =1 {Un negocio en juego, por {value}.} other {# negocios en juego, por {value}.}}",
+    "portfolio": "{count, plural, =0 {Todavía no tienes clientes.} =1 {Tienes un cliente.} other {Tienes # clientes.}}",
+    "takeMe": "Llévame",
+    "stayed": "Está listo. No te moví de donde estabas."
   },
   "CommandMenu": {
     "title": "Buscar o ir a",
@@ -4160,7 +4203,9 @@
         "lost": "No compró"
       },
       "unsaid": "No dijo por qué.",
-      "moved": "{who, select, me {Lo moviste tú} team {Lo movió tu equipo} other {Se movió solo}}"
+      "moved": "{who, select, me {Lo moviste tú} team {Lo movió tu equipo} other {Se movió solo}}",
+      "theirs": "Esperando su respuesta.",
+      "last": "Último en escribir: {who, select, them {{name}} agent {el agente} other {tu equipo}} · {when}"
     }
   },
   "Care": {
@@ -4239,7 +4284,9 @@
       "skipped": "{count, plural, =1 {1 fila queda} other {# filas quedan}} fuera: el número no trae código de país.",
       "save": "Cargar",
       "done": "{count, plural, =1 {1 cliente cargado} other {# clientes cargados}}."
-    }
+    },
+    "movedTo": "{title}: {status}",
+    "undo": "Deshacer"
   },
   "Sheet": {
     "title": "Hoja de ruta",

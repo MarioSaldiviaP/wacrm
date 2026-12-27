@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Briefcase, Plus, Radio, UserPlus, Zap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -20,6 +21,8 @@ import {
   type DashboardOverview,
   type OverviewRange,
 } from '@/lib/dashboard/overview'
+import { dayOf } from '@/lib/clients/care'
+import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { FailedMessagesDialog } from './failed-messages-dialog'
 import { Skeleton } from './skeleton'
@@ -87,6 +90,32 @@ export function OverviewHeader({
   )
 }
 
+/** What is owed by today, by its name: nobody waiting isn't the same as nothing to do. */
+function DueToday() {
+  const t = useTranslations('Dashboard.overview.header')
+  const [due, setDue] = useState<{ count: number; id: string; title: string; name: string } | null>(null)
+  useEffect(() => {
+    void createClient()
+      .from('care_items')
+      .select('title, contact_id, contact:contacts(name)', { count: 'exact' })
+      .neq('status', 'done')
+      .lte('due_at', dayOf(Date.now()))
+      .order('due_at')
+      .limit(1)
+      .then(({ data, count, error }) => {
+        if (error) return console.error('[dashboard] due', error.message)
+        const first = data?.[0] as unknown as { title: string; contact_id: string; contact: { name: string | null } | null } | undefined
+        setDue(first ? { count: count ?? 1, id: first.contact_id, title: first.title, name: first.contact?.name ?? '' } : null)
+      })
+  }, [])
+  if (!due) return null
+  return (
+    <Link href={due.count > 1 ? '/service?kind=late' : `/service?open=${due.id}`} className={cn(FACT, 'text-base text-foreground')}>
+      {t('due', { count: due.count, title: due.title, name: due.name })}
+    </Link>
+  )
+}
+
 function Headline({ data }: { data: DashboardOverview }) {
   const t = useTranslations('Dashboard.overview.header')
   const [failedOpen, setFailedOpen] = useState(false)
@@ -106,6 +135,7 @@ function Headline({ data }: { data: DashboardOverview }) {
     <>
       <Title>{t('hero.waiting', { count: waiting, word })}</Title>
       <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-(--ink-2) tabular-nums">
+        <DueToday />
         <WhatsAppHealthChip className={FACT} />
         {failed > 0 && (
           <button type="button" title={t('failedMeta')} onClick={() => setFailedOpen(true)} className={cn(FACT, 'text-status-critical hover:text-status-critical')}>

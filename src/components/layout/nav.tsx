@@ -270,7 +270,7 @@ export function SidebarFrame({
               >
                 <Search aria-hidden data-nav-icon strokeWidth={1.5} className="size-[18px] shrink-0" />
                 <span className="flex-1 text-left rail:sr-only">{tSearch("open")}</span>
-                <kbd className="text-[10px] opacity-70 rail:hidden">Ctrl K</kbd>
+                <kbd className="text-[11px] text-(--ink-2) rail:hidden">Ctrl K</kbd>
               </button>
             )}
             {children}

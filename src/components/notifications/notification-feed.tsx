@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -10,6 +10,7 @@ import {
   Bell,
   BellRing,
   CalendarClock,
+  Check,
   CheckCheck,
   Flag,
   Flame,
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 import { PanelSection } from "@/components/dashboard/panel-section";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, UNDO_MS } from "@/lib/utils";
 import { toast } from "sonner";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { notificationText } from "@/lib/notifications/notification-text";
@@ -38,6 +39,8 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
 /** What the team has to look at first: somebody asked for the next step. */
 const URGENCY: Notification["type"][] = ["ai_agent_demo", "ai_agent_handoff", "sheet_opened", "ai_agent_hot_lead", "stage_reached", "conversation_assigned"];
 const IN_PANEL = 6;
+/** Those that stay until somebody says they are done. */
+const ASKS: ReadonlySet<Notification["type"]> = new Set(["ai_agent_demo", "ai_agent_handoff", "ai_agent_hot_lead"]);
 
 /** The team's alerts. `panel`: only the unread ones, the most urgent first, inside the dashboard. */
 export function NotificationFeed({ panel = false }: { panel?: boolean }) {
@@ -162,9 +165,24 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
     [load, t],
   );
 
+  const unread = useCallback(async (id: string) => {
+    const { error } = await createClient().from("notifications").update({ read_at: null }).eq("id", id);
+    if (error) toast.error(t("markReadFailed"));
+    void load();
+  }, [load, t]);
+  // The next one takes its place: the second click of a double one was not for them.
+  const doneAt = useRef(0);
+  const done = useCallback((id: string) => {
+    if (Date.now() - doneAt.current < 700) return;
+    doneAt.current = Date.now();
+    void markRead(id);
+    toast.success(t("doneToast"), { action: { label: t("undo"), onClick: () => void unread(id) }, duration: UNDO_MS });
+  }, [markRead, unread, t]);
+
   const handleClick = useCallback(
     (n: Notification) => {
-      if (!n.read_at) markRead(n.id);
+      // Somebody who needs something is there until it is done; news is over once it is read.
+      if (!n.read_at && !ASKS.has(n.type)) markRead(n.id);
       if (n.conversation_id) {
         router.push(`/inbox?c=${n.conversation_id}`);
       } else if (n.call_id) {
@@ -233,12 +251,12 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
           contact: n.contact_id ? contactNames[n.contact_id] : undefined,
         }, t);
         return (
-          <li key={n.id}>
+          <li key={n.id} className="flex items-start gap-1">
             <button
               type="button"
               onClick={() => handleClick(n)}
               className={cn(
-                "flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "flex min-w-0 flex-1 items-start gap-3 rounded-lg px-3 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               )}
             >
               <div
@@ -274,11 +292,16 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
                     {copy.body}
                   </p>
                 )}
-                <p className="mt-1 text-[11px] text-muted-foreground/70">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   {format.relativeTime(new Date(n.created_at), now)}
                 </p>
               </div>
             </button>
+            {isUnread && ASKS.has(n.type) && (
+              <Button variant="ghost" size="icon-sm" className="mt-2.5" onClick={() => done(n.id)} aria-label={t("done", { title: copy.title })} title={t("doneHint")}>
+                <Check />
+              </Button>
+            )}
           </li>
         );
       })}

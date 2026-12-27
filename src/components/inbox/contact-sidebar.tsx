@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useDraft } from "@/hooks/use-draft";
 import { canSendMessages } from "@/lib/auth/roles";
 import { formatCurrency } from "@/lib/currency";
 import type { Contact, Deal, ContactNote, Tag } from "@/types";
@@ -52,11 +55,12 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
   const canManageContactTags = accountRole ? canSendMessages(accountRole) : false;
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
+  const [owed, setOwed] = useState<string | null>(null);
   const [notes, setNotes] = useState<ContactNote[]>([]);
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [savingTags, setSavingTags] = useState(false);
-  const [newNote, setNewNote] = useState("");
+  const [newNote, setNewNote] = useDraft(`draft:note:${contact?.id}`);
   const [addingNote, setAddingNote] = useState(false);
 
   const fetchContactData = useCallback(async () => {
@@ -65,7 +69,7 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
     const supabase = createClient();
 
     // Fetch deals, notes, and tags in parallel
-    const [dealsRes, notesRes, tagsRes, allTagsRes] = await Promise.all([
+    const [dealsRes, notesRes, tagsRes, allTagsRes, owedRes] = await Promise.all([
       supabase
         .from("deals")
         .select("*, stage:pipeline_stages(*)")
@@ -81,7 +85,10 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
         .select("id, tag_id, tags(*)")
         .eq("contact_id", contact.id),
       supabase.from("tags").select("*").order("name"),
+      supabase.from("care_items").select("title").eq("contact_id", contact.id).neq("status", "done").order("due_at").limit(1),
     ]);
+
+    setOwed(owedRes.data?.[0]?.title ?? null);
 
     if (dealsRes.data) setDeals(dealsRes.data);
     if (notesRes.data) setNotes(notesRes.data);
@@ -191,6 +198,14 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
             <ContactOrigin contact={contact} />
           </div>
 
+          {/* What they are owed: it is why somebody comes to this chat. */}
+          {owed && (
+            <Link href={`/service?open=${contact.id}`} className="mt-5 block rounded-xl bg-(--fill) p-3 transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <span className="block text-xs text-(--ink-2)">{tSidebar("next")}</span>
+              <span className="mt-0.5 block text-sm">{owed}</span>
+            </Link>
+          )}
+
           <ErpPanel key={`erp-${contact.id}`} beside contactId={contact.id} phone={contact.phone ?? null} movedAt={movedAt} />
 
           {/* Tags */}
@@ -247,7 +262,7 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
                 tags.map((tag) => (
                   <span
                     key={tag.contact_tag_id}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
                     style={{
                       backgroundColor: `${tag.color}20`,
                       color: tag.color,
@@ -327,7 +342,7 @@ export function ContactSidebar({ contact, movedAt, onTagsChange }: ContactSideba
                     <p className="whitespace-pre-wrap text-xs text-muted-foreground">
                       {note.note_text}
                     </p>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
+                    <p className="mt-1 text-[11px] text-muted-foreground">
                       {format(new Date(note.created_at), "PP HH:mm", { locale: dateLocale })}
                     </p>
                   </div>

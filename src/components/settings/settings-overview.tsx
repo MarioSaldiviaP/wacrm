@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 
 import { LineEnd } from '@/components/stream/stream-legend';
@@ -9,10 +8,11 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { usePolled } from '@/hooks/use-polled';
 import type { EngineData, Piece } from '@/lib/engine/flow';
+import { cn } from '@/lib/utils';
 
 import { PARTS } from './settings-sections';
 
-/** Who you are here and which parts of the system are missing. The ones already set up are folded: the rail beside names them too. */
+/** Who you are here and which parts of the system are missing. What is missing goes first. */
 export function SettingsOverview() {
   const { profile, accountRole } = useAuth();
   const { data, now } = usePolled<EngineData>('/api/engine', 60_000);
@@ -61,13 +61,8 @@ export function SettingsOverview() {
       {data && (
         <section className="mt-10">
           {missing.length > 0 && list(missing)}
-          <details className="group mt-6">
-            <summary className="-mx-3 flex w-fit cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-1 text-base transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-              {t('parts', { ready: data.pieces.length - missing.length, total: data.pieces.length })}
-              <ChevronDown aria-hidden className="size-4 text-(--ink-2) transition-transform group-open:rotate-180" />
-            </summary>
-            {list(data.pieces.filter((p) => p.configured))}
-          </details>
+          <h2 className={cn('text-base font-medium', missing.length > 0 && 'mt-6')}>{t('parts', { ready: data.pieces.length - missing.length, total: data.pieces.length })}</h2>
+          {list(data.pieces.filter((p) => p.configured))}
         </section>
       )}
     </>

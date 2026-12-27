@@ -4,6 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { Button } from '@/components/ui/button'
+import { useOpened } from '@/hooks/use-opened'
 import type { ClientFile, Stage } from '@/lib/clients/file'
 import { ClientCard } from './client-card'
 import { ClientThread } from './client-thread'
@@ -19,7 +20,6 @@ export function ClientGrid({
   side,
   onOpen,
   onChanged,
-  initialOpen = null,
 }: {
   files: ClientFile[]
   stages: Stage[]
@@ -30,14 +30,15 @@ export function ClientGrid({
   /** Where the page itself has a line to open. */
   onOpen?: (id: string) => void
   onChanged: () => void
-  initialOpen?: string | null
 }) {
   const t = useTranslations('Clients')
-  const [openId, setOpenId] = useState<string | null>(initialOpen)
+  const { openId, setOpenId, close } = useOpened('open')
   const [pages, setPages] = useState(1)
   const at = files.findIndex((f) => f.id === openId)
-  const step = useCallback((by: 1 | -1) => setOpenId(files[(at + by + files.length) % files.length]?.id ?? null), [at, files])
-  const close = useCallback(() => setOpenId(null), [])
+  const step = useCallback((by: 1 | -1) => {
+    const next = files[(at + by + files.length) % files.length]
+    if (next) setOpenId(next.id)
+  }, [at, files, setOpenId])
   if (at >= 0) return <ClientThread who={{ file: files[at], stages }} now={now} onClose={close} onStep={step} onChanged={onChanged} />
   return (
     <>

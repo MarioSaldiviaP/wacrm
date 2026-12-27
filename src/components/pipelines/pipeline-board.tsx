@@ -27,6 +27,7 @@ import { ProcessMap } from "@/components/stream/process-map";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
+import { useSettled } from "@/hooks/use-settled";
 import { arrivedAt, type ClientFile } from "@/lib/clients/file";
 import { formatCurrencyShort } from "@/lib/currency";
 import { sourcesOf, type Origin, type Share, type WayKey } from "@/lib/engine/origin";
@@ -70,6 +71,8 @@ interface PipelineBoardProps {
   starts: StageStart[];
 }
 
+const KEYS = { start: ["Space"], cancel: ["Escape"], end: ["Space"] };
+
 /** How many of a stage show before asking for the rest. */
 const SHOWN = 3;
 
@@ -111,7 +114,8 @@ export function PipelineBoard({
   const tStream = useTranslations("Stream");
   const { defaultCurrency } = useAuth();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
-  const [lit, setLit] = useState<ReadonlySet<string> | null>(null);
+  const [lit, light] = useState<ReadonlySet<string> | null>(null);
+  const setLit = useSettled(light);
   // Who came in the way being looked at, and the one that is open.
   const [group, setGroup] = useState<ReadonlySet<string> | null>(null);
   const [from, setFrom] = useState<WayKey | null>(null);
@@ -154,8 +158,8 @@ export function PipelineBoard({
     // 5px activation distance avoids clicks being interpreted as drags.
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     // Keyboard drag support: focus a card, Space to pick up, arrows to move,
-    // Space to drop, Escape to cancel.
-    useSensor(KeyboardSensor),
+    // Space to drop, Escape to cancel. Enter opens it, as everywhere.
+    useSensor(KeyboardSensor, { keyboardCodes: KEYS }),
   );
   const activeDeal = deals.find((d) => d.id === activeDealId) ?? null;
 
@@ -169,6 +173,11 @@ export function PipelineBoard({
   }
 
   const dealOf = (id: string) => deals.find((d) => d.id === id);
+  const nameOf = (id: string | number) => {
+    const deal = dealOf(String(id));
+    return deal ? deal.contact?.name || titleOf(deal) : "";
+  };
+  const stageName = (id: string | number) => sorted.find((s) => s.id === String(id))?.name ?? "";
   const originOf = (deal: Deal) => (deal.contact_id ? origins.get(deal.contact_id) : undefined);
   const fileOf = (deal: Deal) => (deal.contact_id ? files.get(deal.contact_id) : undefined);
 
@@ -190,7 +199,16 @@ export function PipelineBoard({
   const back = useCallback(() => {
     setLit(null);
     onOpenDeal(null);
-  }, [onOpenDeal]);
+  }, [onOpenDeal, setLit]);
+  // Closed, the hand is where it was: on them.
+  const left = useRef<string | null>(null);
+  useEffect(() => {
+    if (openDeal) left.current = openDeal.id;
+    else if (left.current) {
+      document.querySelector<HTMLElement>(`[data-deal="${left.current}"]`)?.focus({ preventScroll: true });
+      left.current = null;
+    }
+  }, [openDeal]);
   const thread = useThread(who, {
     now,
     onClose: back,
@@ -218,17 +236,22 @@ export function PipelineBoard({
   };
 
   const open = aside.find((s) => s.id === openStageId);
+  // Whoever said no stays in the column they said it in, and counts as out of the way all the same.
+  const lost = path.flatMap((s) => (byStage.get(s.id) ?? []).filter((d) => d.status === "lost"));
+  const out = openStageId === "lost" ? lost : openStageId === "out" ? [...aside.flatMap((s) => byStage.get(s.id) ?? []), ...lost] : [];
   const worth = (stageId: string, from?: Share) =>
     (byStage.get(stageId) ?? []).reduce((sum, d) => {
       const medium = originOf(d)?.key;
       return d.status === "lost" || (from && !(medium && from.media.includes(medium))) ? sum : sum + Number(d.value || 0);
     }, 0);
+  const isAway = (deal: Deal) => aside.some((s) => s.id === deal.stage_id);
   const facts = (deal: Deal) => ({
     deal,
     file: fileOf(deal),
     now,
     // Set aside is not on the move either.
-    stopped: stopped.has(deal.id) || aside.some((s) => s.id === deal.stage_id),
+    stopped: stopped.has(deal.id) || isAway(deal),
+    away: isAway(deal),
     lit: lit?.size === 1 && lit.has(deal.id),
     onOpen: onOpenDeal,
   });
@@ -249,6 +272,15 @@ export function PipelineBoard({
       onDragStart={(e: DragStartEvent) => setActiveDealId(String(e.active.id))}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveDealId(null)}
+      accessibility={{
+        screenReaderInstructions: { draggable: t("drag.how") },
+        announcements: {
+          onDragStart: ({ active }) => t("drag.up", { name: nameOf(active.id) }),
+          onDragOver: ({ over }) => (over ? t("drag.over", { stage: stageName(over.id) }) : undefined),
+          onDragEnd: ({ active, over }) => (over ? t("drag.down", { name: nameOf(active.id), stage: stageName(over.id) }) : t("drag.cancel")),
+          onDragCancel: () => t("drag.cancel"),
+        },
+      }}
     >
       <section className="rounded-xl bg-card p-3 sm:px-5 sm:py-4">
         {thread?.head}
@@ -294,7 +326,7 @@ export function PipelineBoard({
             },
             tell: (id) => {
               const deal = dealOf(id);
-              return deal && !who && <DealFacts deal={deal} file={fileOf(deal)} origin={originOf(deal)} now={now} />;
+              return deal && !who && <DealFacts deal={deal} file={fileOf(deal)} origin={originOf(deal)} now={now} away={isAway(deal)} />;
             },
             // A filter that leaves one is not somebody in front.
             went: (lit || who) ? (id) => {
@@ -305,7 +337,7 @@ export function PipelineBoard({
                 return move && arrivedAt(stage, move, (deal && fileOf(deal)?.care_items) ?? []);
               });
             } : undefined,
-            out: aside.length > 0 && (
+            out: (aside.length > 0 || lost.length > 0) && (
               <ul aria-label={t("aside")} className="pt-2 max-sm:pt-4">
                 {aside.map((stage) => {
                   const there = byStage.get(stage.id) ?? [];
@@ -324,6 +356,22 @@ export function PipelineBoard({
                     />
                   );
                 })}
+                {lost.length > 0 && (
+                  <li>
+                    <button
+                      type="button"
+                      aria-expanded={openStageId === "lost"}
+                      onClick={() => {
+                        leave();
+                        onStage("lost");
+                      }}
+                      className={cn(ASIDE, openStageId === "lost" && "bg-(--fill-2)")}
+                    >
+                      <span className="truncate text-right text-(--ink-2) max-sm:text-left">{t("said")}</span>
+                      <span className="text-center tabular-nums max-sm:ml-auto">{lost.length}</span>
+                    </button>
+                  </li>
+                )}
               </ul>
             ),
             children: path.map((stage) => (
@@ -339,6 +387,11 @@ export function PipelineBoard({
       {!who && open && (
         <SomePeople key={open.id} name={open.name} stageId={open.id} onClose={() => onStage(null)}>
           {(byStage.get(open.id) ?? []).map(card)}
+        </SomePeople>
+      )}
+      {!who && out.length > 0 && (
+        <SomePeople key={openStageId} name={t(openStageId === "out" ? "aside" : "said")} onClose={() => onStage(null)}>
+          {out.map((deal) => <DealCard key={deal.id} {...facts(deal)} full />)}
         </SomePeople>
       )}
       {!who && arrived.length > 0 && (
@@ -390,6 +443,8 @@ function StageColumn({ stage, lit, full, onAdd, children }: { stage: PipelineSta
   );
 }
 
+const ASIDE = "grid w-full grid-cols-[1fr_calc(var(--lead)*0.4)] items-center rounded-xl py-1.5 text-sm transition-colors enabled:hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:flex max-sm:gap-3 max-sm:px-3";
+
 /** A stage off the path: cold, discarded, to win back. It takes deals and keeps out of the way. */
 function AsideStage({
   stage,
@@ -420,7 +475,7 @@ function AsideStage({
         onFocus={() => onLit(true)}
         onBlur={() => onLit(false)}
         className={cn(
-          "grid w-full grid-cols-[1fr_calc(var(--lead)*0.4)] items-center rounded-xl py-1.5 text-sm transition-colors enabled:hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:flex max-sm:gap-3 max-sm:px-3",
+          ASIDE,
           open && "bg-(--fill-2)",
         )}
       >
@@ -465,6 +520,9 @@ function DraggableDealCard(props: Omit<Parameters<typeof DealCard>[0], "isOverla
       ref={setNodeRef}
       {...listeners}
       {...attributes}
+      // The card inside is what is pressed: one stop with the keyboard, not two.
+      role={undefined}
+      tabIndex={-1}
       onPointerEnter={() => onLit(true)}
       onPointerLeave={() => onLit(false)}
       onFocus={() => onLit(true)}

@@ -51,7 +51,7 @@ import { AUTOMATION_TEMPLATES, type TemplateSlug } from "@/lib/automations/templ
 import { formatRelative, isKnownTrigger, phaseOf } from "@/lib/automations/trigger-meta"
 import { countSequenceRules, readSequenceRules } from "@/lib/automations/sequence-rules"
 import { EmptyState } from "@/components/dashboard/empty-state";
-import { cn } from "@/lib/utils"
+import { cn, UNDO_MS } from "@/lib/utils"
 import { Title } from "@/components/layout/title"
 
 const TEMPLATE_ORDER: TemplateSlug[] = [
@@ -102,7 +102,7 @@ export default function AutomationsPage() {
     load()
   }, [])
 
-  async function toggleActive(a: Automation, next: boolean) {
+  async function toggleActive(a: Automation, next: boolean, undo = true) {
     // Optimistic flip so the switch feels instant.
     setAutomations((prev) =>
       prev?.map((x) => (x.id === a.id ? { ...x, is_active: next } : x)) ?? prev,
@@ -121,7 +121,7 @@ export default function AutomationsPage() {
       toast.error(body?.issues?.[0]?.message ?? body?.error ?? t("toasts.updateError"))
       return
     }
-    toast.success(next ? t("toasts.activated") : t("toasts.paused"))
+    toast.success(next ? t("toasts.activated") : t("toasts.paused"), undo ? { action: { label: t("undo"), onClick: () => void toggleActive(a, !next, false) }, duration: UNDO_MS } : undefined)
   }
 
   async function duplicate(a: Automation) {
@@ -354,7 +354,7 @@ function AutomationCard({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={t("openMenu")}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[popup-open]:bg-muted"
+              className="reach inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[popup-open]:bg-muted"
             >
               <MoreVertical className="h-4 w-4" />
             </DropdownMenuTrigger>

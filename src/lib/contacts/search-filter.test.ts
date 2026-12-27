@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   contactSearchFilter,
   contactSearchPattern,
+  looseText,
   phoneSearchDigits,
   sanitizeContactSearch,
 } from './search-filter';
@@ -20,18 +21,18 @@ describe('sanitizeContactSearch', () => {
 
 describe('contactSearchFilter', () => {
   it('keeps the comma in "Doe, John" from splitting the or() filter', () => {
-    expect(contactSearchFilter('Doe, John')).toBe('name.ilike.*Doe John*');
+    expect(contactSearchFilter('Doe, John')).toBe(`name.imatch."${looseText('Doe John')}"`);
   });
 
   it('matches a formatted phone number by its digits', () => {
     expect(contactSearchFilter('(312) 555-1234')).toBe(
-      'name.ilike.*312 555-1234*,phone.ilike.*3125551234*'
+      'name.imatch."312 555[-]1234",phone.ilike.*3125551234*'
     );
   });
 
   it('adds an email condition when asked', () => {
     expect(contactSearchFilter('jane_doe@x.io', { includeEmail: true })).toBe(
-      'name.ilike.*jane\\_doe@x.io*,email.ilike.*jane\\_doe@x.io*'
+      'name.imatch."j[aáàâãä][nñ][eéèêë][_]d[oóòôõö][eéèêë][@]x[.][iíìîï][oóòôõö]",email.ilike.*jane\\_doe@x.io*'
     );
   });
 
@@ -41,30 +42,30 @@ describe('contactSearchFilter', () => {
 
   it('does not reduce an email with a digit to a digits-only phone match', () => {
     expect(contactSearchFilter('bob1@gmail.com', { includeEmail: true })).toBe(
-      'name.ilike.*bob1@gmail.com*,phone.ilike.*bob1@gmail.com*,email.ilike.*bob1@gmail.com*'
+      `name.imatch."${looseText('bob1@gmail.com')}",phone.ilike.*bob1@gmail.com*,email.ilike.*bob1@gmail.com*`
     );
   });
 
   it('matches mixed text against the phone column as typed', () => {
     expect(contactSearchFilter('Room 2B')).toBe(
-      'name.ilike.*Room 2B*,phone.ilike.*Room 2B*'
+      `name.imatch."${looseText('Room 2B')}",phone.ilike.*Room 2B*`
     );
   });
 
   it('matches a partial formatted phone number by its digits', () => {
     expect(contactSearchFilter('+1 415 555')).toBe(
-      'name.ilike.*+1 415 555*,phone.ilike.*1415555*'
+      `name.imatch."${looseText('+1 415 555')}",phone.ilike.*1415555*`
     );
   });
 
   it('keeps the combining marks in a contact name in both search paths', () => {
     const name = 'दीपा';
-    expect(contactSearchFilter(name)).toBe(`name.ilike.*${name}*`);
+    expect(contactSearchFilter(name)).toBe(`name.imatch."${looseText(name)}"`);
     expect(contactSearchPattern(name)).toBe(name);
   });
 
   it("finds O'Brien", () => {
-    expect(contactSearchFilter("O'Brien")).toBe("name.ilike.*O'Brien*");
+    expect(contactSearchFilter("O'Brien")).toBe(`name.imatch."${looseText("O'Brien")}"`);
   });
 });
 
@@ -94,4 +95,10 @@ describe('contactSearchPattern', () => {
   it('returns null when nothing searchable is left', () => {
     expect(contactSearchPattern(' ,()* ')).toBeNull();
   });
+});
+
+it('finds a name written without its accents, and the other way round', () => {
+  for (const [typed, name] of [['german', 'Germán Salinas'], ['Muñoz', 'Ana Munoz'], ['oscar', 'Óscar Riffo']]) expect(new RegExp(looseText(typed), 'iu').test(name), typed).toBe(true);
+  expect(new RegExp(looseText('german'), 'iu').test('Gorman')).toBe(false);
+  expect(new RegExp(looseText('a.b*'), 'iu').test('a.b*')).toBe(true);
 });

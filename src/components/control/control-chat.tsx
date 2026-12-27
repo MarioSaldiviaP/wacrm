@@ -16,7 +16,7 @@ import { dayOf, isDue, type CareKind } from '@/lib/clients/care'
 import { isCustomerDeal, loadCustomers, loadFiles, loadService, loadStages } from '@/lib/clients/file'
 import { isScreen, loadBriefing, SCREENS, stopsOf, type BriefingFacts, type StopKey } from '@/lib/control/briefing'
 import { canDictate, dictate } from '@/lib/control/dictate'
-import { asks as isQuestion, laterIn, leansTo, named, orderOf, periodOf, pickOption, placeOf, sellerIn, wantsMore } from '@/lib/control/pick'
+import { aboutWhom, asks as isQuestion, dayIn, inTheirFile, laterIn, leansTo, named, orderOf, periodOf, pickOption, placeOf, sellerIn, understood } from '@/lib/control/pick'
 import { hush, speak } from '@/lib/control/speech'
 import { formatCurrency } from '@/lib/currency'
 import { browserTimeZone, loadOverview } from '@/lib/dashboard/overview'
@@ -644,14 +644,14 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   }
 
   /** What is owed of one kind, by name. */
-  async function careOf(kind: CareKind | 'late', tomorrow = false): Promise<Step> {
+  async function careOf(kind: CareKind | 'late', day: 'today' | 'tomorrow' | null = null): Promise<Step> {
     const now = Date.now()
     const next = dayOf(now + 86_400_000)
     const { files } = await loadService(createClient())
-    const items = files.flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && (kind === 'late' ? (tomorrow ? i.due_at === next : isDue(i, now)) : i.kind === kind && (!tomorrow || i.due_at === next))).map((i) => ({ f, i })))
+    const items = files.flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && (kind === 'late' || i.kind === kind) && (day === 'tomorrow' ? i.due_at === next : kind !== 'late' && !day ? true : isDue(i, now))).map((i) => ({ f, i })))
     const some = items.slice(0, 6)
     return {
-      text: t('owed', { what: tomorrow ? (kind === 'late' ? t('tomorrow') : `${tCare(`tiles.${kind}`)}, ${t('tomorrow').toLowerCase()}`) : tCare(`tiles.${kind}`), count: items.length }),
+      text: t('owed', { what: kind === 'late' ? (day === 'tomorrow' ? t('tomorrow') : tCare('tiles.late')) : [tCare(`tiles.${kind}`), day && t(day).toLowerCase()].filter(Boolean).join(', '), count: items.length }),
       options: [...someone(some.map(({ f, i }) => ({ id: f.id, name: f.name, phone: f.phone, note: i.title }))), go(t('takeMe'), `/service?kind=${kind}`), back()],
     }
   }
@@ -679,6 +679,14 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const { files } = await loadCustomers(createClient())
     const value = files.reduce((sum, f) => sum + (Number(f.customer_care?.monthly_value) || 0), 0)
     return { text: t('monthly', { value: formatCurrency(value, defaultCurrency) }), options: [go(pageName('customers'), '/customers?view=value'), back()] }
+  }
+
+  /** How many wrote, as the Panel counts them. */
+  async function wrote(asked: string): Promise<Step> {
+    const { when } = periodOf(asked)
+    const days = when === 'today' ? 1 : /\b(mes|month)\b/i.test(asked) ? 30 : 7
+    const { steps } = (await call(`/api/engine/funnel?range=${days}&people=1`, 'GET')) as { steps: { reached: string[] }[] }
+    return { text: t('wrote', { days, count: steps[0].reached.length }), options: [go(pageName('dashboard'), '/dashboard'), back()] }
   }
 
   /** Who buys the most in a month. */
@@ -765,6 +773,9 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const page = pickOption(what, PAGES.map((p) => pageName(p)))
     if (page !== null) return t('will.open', { what: pageName(PAGES[page]) })
     if (placeOf(what)) return t('will.show', { what })
+    const lean = opens || isQuestion(text) ? null : leansTo(text)
+    const whom = lean && aboutWhom(text)
+    if (whom) return t(lean === 'call' ? 'will.call' : 'will.open', { what: whom })
     return t(opens ? 'will.open' : 'will.find', { what })
   }
 
@@ -782,15 +793,15 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const first = await home()
     // Closed meanwhile: nothing of it is done.
     if (closes.current !== since) return null
-    const meet = async (who: { id: string; name: string | null }) => {
+    const meet = async (who: { id: string; name: string | null; company?: string | null }) => {
       // Not a known order as it was written: the verb may only be misspelled.
-      const lean = call || opens || isQuestion(what) ? null : leansTo(text)
+      const lean = call || opens || isQuestion(text) ? null : leansTo(text)
       if (lean === 'call') call = true
       else if (lean) opens = true
       if (lean === 'chat') chat = true
       const file = await client({ contactId: who.id })
       // Asked for something the file doesn't say, it is told so first.
-      const step = isQuestion(what) && wantsMore(what) ? { ...file, text: `${t('unknown')}\n${file.text}` } : file
+      const step = isQuestion(text) && !inTheirFile(what, `${who.name ?? ''} ${who.company ?? ''}`) ? { ...file, text: `${t('unknown')}\n${file.text}` } : file
       const way = (label: string) => step.options.find((o) => o.label === label)
       if (opens && closes.current === since && here()) {
         const talk = chat && way(t('openChat'))
@@ -815,14 +826,16 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         if (closes.current !== since) return null
         const whole = (await people(what)).length > 0
         const step = await meet(spoken[0])
-        return call || opens || whole || isQuestion(what) ? step : { ...step, text: t('beyond', { name: spoken[0].name || spoken[0].phone }), missed: true }
+        return call || opens || whole || isQuestion(text) ? step : { ...step, text: t('beyond', { name: spoken[0].name || spoken[0].phone }), missed: true }
       }
       const place = placeOf(what)
       if (place) {
-        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio, sequences, visits, sold: () => closed('won', what), lost: () => closed('lost', what), why, monthly, top, first: firstThing, sources, calls, canCall: async () => ({ text: t('canCall'), options: [back()], asks: true }) }
+        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio, sequences, visits, sold: () => closed('won', what), lost: () => closed('lost', what), why, monthly, top, wrote: () => wrote(what), first: firstThing, sources, calls, canCall: async () => ({ text: t('canCall'), options: [back()], asks: true }) }
+        const page = place.startsWith('/') ? place : { waiting: '/inbox', play: '/pipelines', stopped: '/pipelines', sold: '/pipelines?view=report', lost: '/pipelines?view=report', why: '/pipelines?view=report', sources: '/pipelines', calls: '/calls', visits: '/automations', sequences: '/automations', first: '/service?kind=late', wrote: '/dashboard', canCall: '/calls' }[place] ?? '/customers'
+        if (isQuestion(text) && !understood(what, place)) return { text: `${t('unknown')} ${t('maybeThere')}`, options: [go(t('takeMe'), page), back()], missed: true }
         // Asked, it is answered; only named, it is shown.
-        if (isQuestion(what) && place.startsWith('/service?kind=')) return careOf(place.split('=')[1] as CareKind | 'late', laterIn(what) === 'manana')
-        if (isQuestion(what) && place === '/customers?view=lapsed') return lapsedOnes()
+        if (isQuestion(text) && place.startsWith('/service?kind=')) return careOf(place.split('=')[1] as CareKind | 'late', dayIn(what))
+        if (isQuestion(text) && place === '/customers?view=lapsed') return lapsedOnes()
         return told[place]?.() ?? take(t('takeMe'), place)
       }
     }
@@ -843,7 +856,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         return { text: t('sellers', { name: seller, count: theirs.length }), options: [go(t('takeMe'), `/customers?seller=${encodeURIComponent(seller)}`), back()] }
       }
     }
-    if (found.length === 0) return { text: isQuestion(what) ? `${t('unknown')} ${t('canDo')}` : t('notFound', { text: what }), options: first.options, missed: true }
+    if (found.length === 0) return { text: isQuestion(text) ? `${t('unknown')} ${t('canDo')}` : t('notFound', { text: what }), options: first.options, missed: true }
     if (beyond && found.length === 1 && !leansTo(text)) {
       const step = await client({ contactId: found[0].id })
       return { ...step, text: t('beyond', { name: found[0].name || found[0].phone }), missed: true }
@@ -1122,7 +1135,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
               onOpen()
             }}
             onClick={onOpen}
-            placeholder={!open && (left[0] ?? queue[0]) ? t('elsewhere', { text: left[0] ?? queue[0].text }) : t(dictating ? 'dictating' : 'ask')}
+            placeholder={!open && (left[0] ?? queue[0]) ? t('elsewhere', { text: (options[0]?.label === t('goOn') ? left.at(-1) : left[0]) ?? queue[0].text }) : t(dictating ? 'dictating' : 'ask')}
             aria-label={t('ask')}
             maxLength={200}
             className={cn('h-full min-w-0 flex-1 bg-transparent px-1 text-base text-ellipsis outline-none placeholder:text-(--ink-3)', dictating && 'text-(--ink-2) italic')}

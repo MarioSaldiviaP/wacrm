@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { laterIn, leansTo, named, orderOf, periodOf, sellerIn, wantsMore, pickOption, placeOf } from './pick'
+import { laterIn, leansTo, named, orderOf, periodOf, sellerIn, understood, inTheirFile, pickOption, placeOf } from './pick'
 
 const LABELS = ['Clientes que esperan', 'Buscar un cliente', 'Secuencias', 'Sí, apágala', 'No']
 
@@ -59,12 +59,12 @@ it('knows the questions it can answer', () => {
 })
 
 it('knows what is wanted of somebody with the verb misspelled', () => {
-  for (const [text, what] of [['llma a carolina', 'call'], ['fcha de ximena', 'file'], ['kiero ver a lorena', 'file'], ['conversasion con hector', 'chat'], ['mandale la cotizacion a omar', null]] as const) expect(leansTo(text), text).toBe(what)
+  for (const [text, what] of [['llma a carolina', 'call'], ['fcha de ximena', 'file'], ['kiero ver a lorena', 'file'], ['conversasion con hector', 'chat'], ['yamame a rodrigo', 'call'], ['kiero hablar con german', 'chat'], ['abrme el wasap de nicole', 'chat'], ['cobrale a omar', null], ['cotizale a omar 20 cajas', null], ['mandale la cotizacion a omar', null]] as const) expect(leansTo(text), text).toBe(what)
 })
 
 it('knows what a file does not answer, and whose customers are asked for', () => {
-  expect(wantsMore('¿Cuánto debe Carolina?')).toBe(true)
-  expect(wantsMore('¿Qué espera Rodrigo?')).toBe(false)
+  for (const text of ['¿Cuánto debe Carolina?', '¿Qué compró Carolina?', '¿Cuándo llega Carolina?']) expect(inTheirFile(text, 'Carolina Mella'), text).toBe(false)
+  for (const text of ['¿Qué espera Carolina?', '¿Cómo va carolna?', 'q hay con Carolina Mella']) expect(inTheirFile(text, 'Carolina Mella'), text).toBe(true)
   expect(sellerIn('clientes de Mauricio', ['Andrea Figueroa', 'Mauricio Leiva'])).toBe('Mauricio Leiva')
   expect(placeOf('¿Quién compra más?')).toBe('top')
 })
@@ -72,6 +72,15 @@ it('knows what a file does not answer, and whose customers are asked for', () =>
 it('counts the period that was asked for', () => {
   const now = new Date(2026, 11, 27, 15)
   expect(periodOf('cuanto vendi ayer', now)).toEqual({ when: 'yesterday', from: new Date(2026, 11, 26), to: new Date(2026, 11, 27) })
+  expect(periodOf('la semana pasada', now)).toEqual({ when: 'lastWeek', from: new Date(2026, 11, 14), to: new Date(2026, 11, 21) })
   expect(periodOf('esta semana', now).from).toEqual(new Date(2026, 11, 21))
   expect(periodOf('cuánto vendí', now).when).toBe('month')
+})
+
+it('answers only what it understands whole', () => {
+  const answers = (text: string) => !!placeOf(text) && understood(text, placeOf(text)!)
+  for (const text of ['¿Quién espera respuesta?', '¿Cómo va el pipeline?', '¿Cuánto tengo en juego?', '¿Cuánto vendí?', 'cuanto vendi la semana pasada', '¿Cuántos clientes tengo?', '¿Cuántas personas escribieron hoy?',
+    '¿Cuántos pedidos hay para hoy?', '¿Cuántas entregas hay para mañana?', '¿Por qué no compran?', '¿Quién compra más?', '¿Cuánto compran al mes?', '¿Qué hago primero?', '¿De dónde llegan mis clientes?',
+    '¿Cuántas llamadas se han hecho?', '¿Quién no contestó?', '¿Cuántos negocios perdidos este mes?', '¿Están activas las visitas?', '¿Quién está detenido?', '¿Cuánto tengo por recuperar?', 'q hay pa hoy']) expect(answers(text), text).toBe(true)
+  for (const text of ['¿Cuántos pedidos entregó Andrea?', '¿Cuántas llamadas hubo ayer?', '¿Cuánto vendí en Temuco?', '¿Cuánto demoran los pedidos?', '¿Cuántos reclamos hubo en noviembre?']) expect(answers(text), text).toBe(false)
 })

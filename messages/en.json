@@ -4095,10 +4095,10 @@
     "stayed": "It is ready. I left you where you were.",
     "visitsOn": "Automatic visits are on.",
     "visitsOff": "Automatic visits are off.",
-    "sold": "{when, select, today {Today} yesterday {Yesterday} week {This week} before {Last month} year {This year} other {This month}}: {count, plural, =0 {no sales} =1 {one sale, worth {value}} other {# sales, worth {value}}}.",
+    "sold": "{when, select, today {Today} yesterday {Yesterday} week {This week} lastWeek {Last week} before {Last month} year {This year} other {This month}}: {count, plural, =0 {no sales} =1 {one sale, worth {value}} other {# sales, worth {value}}}.",
     "seeReport": "See the report",
     "callsNow": "A call goes out as soon as you confirm it; it can’t be left for another day. Shall I prepare it now?",
-    "lost": "{when, select, today {Today} yesterday {Yesterday} week {This week} before {Last month} year {This year} other {This month}}: {count, plural, =0 {no deals lost} =1 {one deal lost, worth {value}} other {# deals lost, worth {value}}}.",
+    "lost": "{when, select, today {Today} yesterday {Yesterday} week {This week} lastWeek {Last week} before {Last month} year {This year} other {This month}}: {count, plural, =0 {no deals lost} =1 {one deal lost, worth {value}} other {# deals lost, worth {value}}}.",
     "owed": "{what}: {count, plural, =0 {nothing pending} other {#}}.",
     "noLapsed": "There are no customers to win back.",
     "monthly": "Your customers buy {value} a month.",
@@ -4110,7 +4110,10 @@
     "canDo": "This I can do:",
     "top": "Who buys the most in a month:",
     "tomorrow": "Tomorrow",
-    "sellers": "{name} has {count, plural, =1 {one customer} other {# customers}}."
+    "sellers": "{name} has {count, plural, =1 {one customer} other {# customers}}.",
+    "today": "Today",
+    "maybeThere": "You may find it on its page.",
+    "wrote": "{days, plural, =1 {In the last 24 hours} other {In the last # days}} {count, plural, =0 {nobody wrote} =1 {one person wrote} other {# people wrote}}."
   },
   "CommandMenu": {
     "title": "Search or go to",

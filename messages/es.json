@@ -4095,10 +4095,10 @@
     "stayed": "Está listo. No te moví de donde estabas.",
     "visitsOn": "Las visitas automáticas están activas.",
     "visitsOff": "Las visitas automáticas están apagadas.",
-    "sold": "{when, select, today {Hoy} yesterday {Ayer} week {Esta semana} before {El mes pasado} year {Este año} other {Este mes}}: {count, plural, =0 {sin ventas} =1 {una venta por {value}} other {# ventas por {value}}}.",
+    "sold": "{when, select, today {Hoy} yesterday {Ayer} week {Esta semana} lastWeek {La semana pasada} before {El mes pasado} year {Este año} other {Este mes}}: {count, plural, =0 {sin ventas} =1 {una venta por {value}} other {# ventas por {value}}}.",
     "seeReport": "Ver el reporte",
     "callsNow": "La llamada sale al momento de confirmarla; no queda para otro día. ¿La preparo ahora?",
-    "lost": "{when, select, today {Hoy} yesterday {Ayer} week {Esta semana} before {El mes pasado} year {Este año} other {Este mes}}: {count, plural, =0 {ningún negocio perdido} =1 {un negocio perdido, por {value}} other {# negocios perdidos, por {value}}}.",
+    "lost": "{when, select, today {Hoy} yesterday {Ayer} week {Esta semana} lastWeek {La semana pasada} before {El mes pasado} year {Este año} other {Este mes}}: {count, plural, =0 {ningún negocio perdido} =1 {un negocio perdido, por {value}} other {# negocios perdidos, por {value}}}.",
     "owed": "{what}: {count, plural, =0 {nada pendiente} other {#}}.",
     "noLapsed": "No hay clientes por recuperar.",
     "monthly": "Tus clientes compran {value} al mes.",
@@ -4110,7 +4110,10 @@
     "canDo": "Esto sí puedo hacer:",
     "top": "Los que más compran al mes:",
     "tomorrow": "Mañana",
-    "sellers": "{name} tiene {count, plural, =1 {un cliente} other {# clientes}}."
+    "sellers": "{name} tiene {count, plural, =1 {un cliente} other {# clientes}}.",
+    "today": "Hoy",
+    "maybeThere": "Quizás lo veas en su página.",
+    "wrote": "{days, plural, =1 {En las últimas 24 horas} other {En los últimos # días}} {count, plural, =0 {no escribió nadie} =1 {escribió una persona} other {escribieron # personas}}."
   },
   "CommandMenu": {
     "title": "Buscar o ir a",

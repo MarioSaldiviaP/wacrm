@@ -39,6 +39,8 @@ interface Option {
 interface Step {
   text: string
   options: Option[]
+  /** What was asked for is on the page now: the bar gets out of its way. */
+  opened?: true
   /** It waits for an answer: nothing asked before it can take its place. */
   asks?: boolean
   /** It could not be done. */
@@ -210,7 +212,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     label,
     run: () => {
       lead(href)
-      return { text: t('shown'), options: [back()] }
+      return { text: t('shown'), options: [back()], opened: true }
     },
   })
 
@@ -258,10 +260,13 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   // Closed or gone, it neither speaks nor listens. One that was never open has nothing to stop.
   const wasOpen = useRef(false)
   const pending = useRef(false)
+  /** Something else was asked for, or is being written. */
+  const more = useRef(false)
   /** Something was answered since the page came: it is given time to be read. */
   const answered = useRef(false)
   useEffect(() => {
     pending.current = options[0]?.label === t('goOn')
+    more.current = queue.length > 0 || !!typed.trim()
   })
   useEffect(() => {
     if (open && !wasOpen.current) {
@@ -828,7 +833,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const first = await home()
     // Closed meanwhile: nothing of it is done.
     if (closes.current !== since) return null
-    const meet = async (who: { id: string; name: string | null; company?: string | null }) => {
+    const meet = async (who: { id: string; name: string | null; company?: string | null }): Promise<Step> => {
       // Not a known order as it was written: the verb may only be misspelled.
       const lean = call || opens || isQuestion(text) ? null : leansTo(text)
       if (lean === 'call') call = true
@@ -845,8 +850,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         const talk = chat && way(t('openChat'))
         if (talk) await talk.run()
         else lead(`/contacts?id=${who.id}`)
-        // It is on screen already: a line says who it is, and the page is left to be read.
-        if (!call) return { ...step, text: file.text.split('\n')[0], options: step.options.filter((o) => (talk ? o !== talk : o.label !== t('openFile'))) }
+        // It is on screen already: a line says who it is, for whoever opens the bar again.
+        if (!call) return { ...step, opened: true, text: file.text.split('\n')[0], options: step.options.filter((o) => (talk ? o !== talk : o.label !== t('openFile'))) }
       }
       if (!call || closes.current !== since) return step
       // A call goes out at once: one for another moment is never made now instead.
@@ -927,6 +932,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     setBusy(true)
     setEnd('ready')
     const since = closes.current
+    let away = false
     const before = options
     setOptions([])
     try {
@@ -942,13 +948,18 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       say(false, step.text)
       setOptions(step.options)
       setEnd(step.asks ? 'asks' : step.missed ? 'missed' : 'ready')
+      if (step.opened && !more.current && !live.current) {
+        away = true
+        input.current?.blur()
+        onClose()
+      }
     } catch (err) {
       say(false, (err instanceof Error && err.message) || t('failed'))
       setOptions(before.length ? before : [back()])
       setEnd('missed')
     } finally {
       setBusy(false)
-      if (closes.current === since) input.current?.focus()
+      if (closes.current === since && !away) input.current?.focus()
     }
   }
 

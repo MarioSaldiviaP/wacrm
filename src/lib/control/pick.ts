@@ -117,7 +117,7 @@ export function named<T extends { name: string | null }>(text: string, people: T
 // A question half understood is answered wrong and with confidence. So every
 // word of it has to be one of these, or it is told that it isn't known.
 const COMMON = new Set(
-  ('que ke k qe como komo quien kien quienes cual cuales cuanto cuanta cuantos cuantas q de del la el los las un una unos en a al y o me mi mis tu tus se es esta estan este hay tengo tenemos tiene tienen son fue han ha he por para pa con lo le les ahora total llevo llevamos va van todo todos nos ya aqui si favor dime cuentame ' +
+  ('que k qe como quien quienes cual cuales cuanto cuanta cuantos cuantas q de del la el los las un una unos en a al y o me mi mis tu tus se es esta estan este hay tengo tenemos tiene tienen son fue han ha he por para pa con lo le les ahora total llevo llevamos va van todo todos nos ya aqui si favor dime cuentame ' +
   'what which how who many much is are the of in my i we do does have has there for to and now total ' +
   'quantos quantas quanto quanta quem o os as um uma do da dos das em meu meus tenho temos tem sao e ha para com no na').split(' '),
 )
@@ -148,7 +148,8 @@ const KNOWS: Record<string, string> = {
   '/service?kind=late': 'hoy|manana|pendientes?|tareas?|hacer|hago|today|tomorrow|hoje|amanha',
 }
 const all = (text: string, known: RegExp, but: (word: string) => boolean = () => false) =>
-  plain(text).split(' ').every((w) => COMMON.has(w) || known.test(w) || but(w))
+  // «Kiere», «kien»: written as it sounds.
+  plain(text).split(' ').every((w) => [w, w.replace(/k(?=[ei])/g, 'qu').replace(/k/g, 'c')].some((s) => COMMON.has(s) || known.test(s)) || but(w))
 /** Whether a question is wholly about what that place answers. */
 export const understood = (text: string, place: string) => !(place in KNOWS) || all(text, new RegExp(`^(?:${KNOWS[place]})$`))
 /** Whether somebody's file answers what is asked of them: how they are and what comes next, not a figure or a day. */

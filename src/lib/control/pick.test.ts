@@ -64,7 +64,7 @@ it('knows what is wanted of somebody with the verb misspelled', () => {
 
 it('knows what a file does not answer, and whose customers are asked for', () => {
   for (const text of ['¿Cuánto debe Carolina?', '¿Qué compró Carolina?', '¿Cuándo llega Carolina?']) expect(inTheirFile(text, 'Carolina Mella'), text).toBe(false)
-  for (const text of ['¿Qué espera Carolina?', 'ke le falta a carolina', '¿Cómo va carolna?', 'q hay con Carolina Mella']) expect(inTheirFile(text, 'Carolina Mella'), text).toBe(true)
+  for (const text of ['¿Qué espera Carolina?', 'ke le falta a carolina', 'ke kiere carolina', '¿Cómo va carolna?', 'q hay con Carolina Mella']) expect(inTheirFile(text, 'Carolina Mella'), text).toBe(true)
   expect(sellerIn('clientes de Mauricio', ['Andrea Figueroa', 'Mauricio Leiva'])).toBe('Mauricio Leiva')
   expect(placeOf('¿Quién compra más?')).toBe('top')
 })

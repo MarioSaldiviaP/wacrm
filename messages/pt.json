@@ -4091,7 +4091,6 @@
     "beyond": "Isso eu não faço daqui. Com {name} eu posso:",
     "play": "{count, plural, =0 {Não há negócios em jogo.} =1 {Um negócio em jogo, por {value}.} other {# negócios em jogo, por {value}.}}",
     "portfolio": "{count, plural, =0 {Você ainda não tem clientes.} =1 {Você tem um cliente.} other {Você tem # clientes.}}",
-    "takeMe": "Leve-me",
     "stayed": "Está pronto. Não tirei você de onde estava.",
     "visitsOn": "As visitas automáticas estão ativas.",
     "visitsOff": "As visitas automáticas estão desligadas.",
@@ -4113,7 +4112,8 @@
     "sellers": "{name} tem {count, plural, =1 {um cliente} other {# clientes}}.",
     "today": "Hoje",
     "maybeThere": "Talvez você veja na página.",
-    "wrote": "{days, plural, =1 {Nas últimas 24 horas} other {Nos últimos # dias}} {count, plural, =0 {ninguém escreveu} =1 {escreveu uma pessoa} other {escreveram # pessoas}}."
+    "wrote": "{days, plural, =1 {Nas últimas 24 horas} other {Nos últimos # dias}} {count, plural, =0 {ninguém escreveu} =1 {escreveu uma pessoa} other {escreveram # pessoas}}.",
+    "see": "Ver {page}"
   },
   "CommandMenu": {
     "title": "Buscar ou ir para",

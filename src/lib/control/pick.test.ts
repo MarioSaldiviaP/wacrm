@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { laterIn, leansTo, named, orderOf, periodOf, sellerIn, understood, inTheirFile, pickOption, placeOf } from './pick'
+import { asks, whereabouts, laterIn, leansTo, named, orderOf, periodOf, sellerIn, understood, inTheirFile, pickOption, placeOf } from './pick'
 
 const LABELS = ['Clientes que esperan', 'Buscar un cliente', 'Secuencias', 'Sí, apágala', 'No']
 
@@ -83,4 +83,9 @@ it('answers only what it understands whole', () => {
     '¿Cuántos pedidos hay para hoy?', '¿Cuántas entregas hay para mañana?', '¿Por qué no compran?', '¿Quién compra más?', '¿Cuánto compran al mes?', '¿Qué hago primero?', '¿De dónde llegan mis clientes?',
     '¿Cuántas llamadas se han hecho?', '¿Quién no contestó?', '¿Cuántos negocios perdidos este mes?', '¿Están activas las visitas?', '¿Quién está detenido?', '¿Cuánto tengo por recuperar?', 'q hay pa hoy']) expect(answers(text), text).toBe(true)
   for (const text of ['¿Cuántos pedidos entregó Andrea?', '¿Cuántas llamadas hubo ayer?', '¿Cuánto vendí en Temuco?', '¿Cuánto demoran los pedidos?', '¿Cuántos reclamos hubo en noviembre?']) expect(answers(text), text).toBe(false)
+})
+
+it('tells where something of somebody stands from a figure of it', () => {
+  for (const text of ['dnde esta el pedido de hector', '¿Dónde está el pedido de Héctor?', '¿Cómo va el pedido de Héctor?']) expect(asks(text) && whereabouts(text), text).toBe(true)
+  for (const text of ['¿Cuánto costó el pedido de Héctor?', '¿Cuándo llega el pedido de Héctor?']) expect(whereabouts(text), text).toBe(false)
 })

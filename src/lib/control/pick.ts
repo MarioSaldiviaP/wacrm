@@ -206,4 +206,7 @@ export function periodOf(text: string, now = new Date()): { when: 'today' | 'yes
 }
 
 /** Whether it is asked rather than ordered. */
-export const asks = (text: string) => /\?\s*$/.test(text) || /^((en|de|por|a) )?(que|como|quien|cuant[oa]s?|cuando|donde|cual|q|what|how|who|when|where|quem|quanto|quando|onde)\b/.test(plain(text))
+export const asks = (text: string) => /\?\s*$/.test(text) || /^((en|de|por|a) )?(que|como|quien|cuant[oa]s?|cuando|d?o?nde|dond|cual|q|what|how|who|when|where|quem|quanto|quando|onde)\b/.test(plain(text))
+
+/** Whether it asks where something of somebody stands, not for a figure or a day of it. */
+export const whereabouts = (text: string) => /^(en que |como |que hay )?(d?o?nde|dond|esta|va|estado|tiene|where|onde|status)\b/.test(plain(text)) && !/\b(cuant[oa]s?|cuando|quant[oa]s?|how (much|many)|when|quando)\b/.test(plain(text))

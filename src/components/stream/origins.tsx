@@ -107,7 +107,7 @@ export function WaysIn({
         {...(picked ? picked.handles(p.key) : { type: 'button', disabled: true })}
         title={[p.name, ...p.which.map((one) => `${one.what} ${one.count}`)].join(' · ')}
         className={cn(
-          'flex w-full items-center gap-2.5 rounded-md py-1 text-left text-xs transition pointer-coarse:h-full pointer-coarse:after:absolute pointer-coarse:after:inset-y-0 pointer-coarse:after:-inset-x-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+          'flex w-full items-center gap-2.5 rounded-md py-1 text-left text-xs transition pointer-coarse:h-full pointer-coarse:after:absolute pointer-coarse:after:inset-y-0 pointer-coarse:after:-left-2 pointer-coarse:after:-right-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
           picked?.forward(p.media),
         )}
       >

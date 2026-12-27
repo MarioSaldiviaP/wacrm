@@ -66,7 +66,7 @@ export function EngineCard({ range }: { range: number }) {
     <section aria-label={t('title')} className="rounded-xl bg-card p-3 sm:px-5 sm:py-4">
       {steps[0]?.count ? (
         <ProcessMap
-          className="h-64 sm:h-[clamp(13.5rem,31dvh,25rem)]"
+          className="h-64 pointer-coarse:max-sm:h-78 sm:h-[clamp(13.5rem,31dvh,25rem)]"
           min="6.75rem"
           agent={data}
           ways={ways}

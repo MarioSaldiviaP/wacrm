@@ -287,7 +287,7 @@ export function PipelineBoard({
         {form && <div className="px-1 pb-4">{form}</div>}
         <ProcessMap
           {...(thread?.map ?? {
-            className: "h-64 sm:h-[clamp(16rem,38dvh,26rem)]",
+            className: "h-64 pointer-coarse:max-sm:h-78 sm:h-[clamp(16rem,38dvh,26rem)]",
             min: "6.75rem",
             agent,
             ways,
@@ -443,7 +443,7 @@ function StageColumn({ stage, lit, full, onAdd, children }: { stage: PipelineSta
   );
 }
 
-const ASIDE = "grid w-full grid-cols-[1fr_calc(var(--lead)*0.4)] items-center rounded-xl py-1.5 text-sm transition-colors enabled:hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:flex max-sm:gap-3 max-sm:px-3";
+const ASIDE = "grid w-full grid-cols-[1fr_calc(var(--lead)*0.4)] items-center rounded-xl py-1.5 text-sm transition-colors pointer-coarse:min-h-11 enabled:hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:flex max-sm:gap-3 max-sm:px-3";
 
 /** A stage off the path: cold, discarded, to win back. It takes deals and keeps out of the way. */
 function AsideStage({

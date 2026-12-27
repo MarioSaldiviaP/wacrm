@@ -4091,7 +4091,6 @@
     "beyond": "I cannot do that from here. With {name} I can:",
     "play": "{count, plural, =0 {No deals in play.} =1 {One deal in play, worth {value}.} other {# deals in play, worth {value}.}}",
     "portfolio": "{count, plural, =0 {You have no customers yet.} =1 {You have one customer.} other {You have # customers.}}",
-    "takeMe": "Take me there",
     "stayed": "It is ready. I left you where you were.",
     "visitsOn": "Automatic visits are on.",
     "visitsOff": "Automatic visits are off.",
@@ -4113,7 +4112,8 @@
     "sellers": "{name} has {count, plural, =1 {one customer} other {# customers}}.",
     "today": "Today",
     "maybeThere": "You may find it on its page.",
-    "wrote": "{days, plural, =1 {In the last 24 hours} other {In the last # days}} {count, plural, =0 {nobody wrote} =1 {one person wrote} other {# people wrote}}."
+    "wrote": "{days, plural, =1 {In the last 24 hours} other {In the last # days}} {count, plural, =0 {nobody wrote} =1 {one person wrote} other {# people wrote}}.",
+    "see": "See {page}"
   },
   "CommandMenu": {
     "title": "Search or go to",

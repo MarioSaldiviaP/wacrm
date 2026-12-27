@@ -34,6 +34,8 @@ interface Step {
   options: Option[]
   /** It waits for an answer: nothing asked before it can take its place. */
   asks?: boolean
+  /** It could not be done. */
+  missed?: boolean
 }
 type Line = { id: number; mine: boolean; text: string }
 
@@ -235,6 +237,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const mine = turn.current
     const going = () => turn.current === mine
     setTalking('reading')
+    setEnd('ready')
     setOptions([])
     try {
       const f = (facts.current = await loadBriefing(createClient(), browserTimeZone()))
@@ -257,6 +260,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       console.error('[control] briefing:', err)
       if (going()) {
         say(false, t('failed'))
+        setEnd('missed')
         setOptions([{ label: t('brief.start'), run: brief }, back()])
       }
     } finally {
@@ -335,6 +339,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       const noMic = err instanceof DOMException && err.name === 'NotAllowedError'
       say(false, noMic ? t('noMic') : (err instanceof Error && !('code' in err) && err.message) || t('failed'))
       setTalking('off')
+      setEnd('missed')
       if (opening) void read()
       else setOptions([back()])
     }
@@ -541,7 +546,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       if (can !== null && !/^\d/.test(what)) return first.options[can].run()
     }
     const found = await people(what)
-    if (found.length === 0) return { text: t('notFound', { text: what }), options: first.options }
+    if (found.length === 0) return { text: t('notFound', { text: what }), options: first.options, missed: true }
     const meet = async (contactId: string) => {
       const step = await client({ contactId })
       // The card of the call asks before it calls.
@@ -576,10 +581,16 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     setOptions([])
     try {
       const step = await run()
+      if (closes.current !== since) {
+        // Closed halfway: as if it had not been asked.
+        setOptions(before)
+        setAsked('')
+        return
+      }
       if (!step) return
       say(false, step.text)
       setOptions(step.options)
-      setEnd(step.asks ? 'asks' : 'ready')
+      setEnd(step.asks ? 'asks' : step.missed ? 'missed' : 'ready')
     } catch (err) {
       say(false, (err instanceof Error && err.message) || t('failed'))
       setOptions(before.length ? before : [back()])
@@ -674,7 +685,10 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         setDictating(false)
         setTyped('')
         if (text) heard.current(text)
-        else if (error && error !== 'no-speech' && error !== 'aborted') say(false, t('noDictation'))
+        else if (error && error !== 'no-speech' && error !== 'aborted') {
+          say(false, t('noDictation'))
+          setEnd('missed')
+        }
         input.current?.focus()
       })
     })
@@ -739,7 +753,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
                 </div>
               </div>
 
-              <div ref={log} role="log" aria-live="polite" className={cn('min-h-0 w-full overflow-y-auto transition-opacity', dictating && 'opacity-45')}>
+              <div ref={log} role="log" aria-live="polite" className={cn('min-h-0 w-full overflow-y-auto transition-opacity', dictating && 'opacity-45', whole && 'pt-4 mask-t-from-[calc(100%-1.25rem)]')}>
                 {whole ? (
                   <div className="space-y-2.5 text-left text-base leading-relaxed">
                     {lines.map((l) => (
@@ -788,7 +802,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
             placeholder={t(dictating ? 'dictating' : 'ask')}
             aria-label={t('ask')}
             maxLength={200}
-            className={cn('h-full min-w-0 flex-1 bg-transparent px-1 text-base outline-none placeholder:text-(--ink-3)', dictating && 'text-(--ink-2) italic')}
+            className={cn('h-full min-w-0 flex-1 bg-transparent px-1 text-base text-ellipsis outline-none placeholder:text-(--ink-3)', dictating && 'text-(--ink-2) italic')}
           />
           {hears && !live.current && (
             <Button type="button" variant="ghost" size="icon-lg" onClick={hear} aria-pressed={dictating} aria-label={t('dictate')} title={t('dictate')}>

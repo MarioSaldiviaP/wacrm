@@ -4500,20 +4500,6 @@
       "yours": "O seu processo, segundo o que você contou para {agent}.",
       "theirs": "O processo de {company}, segundo o que {name} contou para {agent}."
     },
-    "first": {
-      "title": "Para avançar",
-      "missing": {
-        "name": "Falta o seu nome",
-        "job": "Falta o seu cargo",
-        "phone": "Falta o seu WhatsApp",
-        "email": "Falta o seu e-mail"
-      },
-      "complete": "Completo",
-      "answers": "Respostas",
-      "answersMeta": "E chegamos com o seu processo pronto",
-      "tour": "Conheça o sistema",
-      "tourMeta": "Com dados de exemplo"
-    },
     "profile": {
       "title": "Seu perfil",
       "hint": "Com isso preparamos o seu usuário.",

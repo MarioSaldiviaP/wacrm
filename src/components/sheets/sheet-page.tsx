@@ -12,7 +12,7 @@ import type { Profile, SheetContent } from '@/lib/sheets/sheet'
 import { CallSheet } from './call-sheet'
 import { DemoButton, useSheetDemo, type SheetReady } from './sheet-demo'
 import { SheetEntry } from './sheet-entry'
-import { PHONE, SheetFirst, SheetProfile } from './sheet-first'
+import { PHONE, SheetProfile } from './sheet-profile'
 import { SheetShare } from './sheet-share'
 import { SheetShell } from './sheet-shell'
 
@@ -75,7 +75,6 @@ export function SheetPage({
         content={content}
         whose={person.owner ? t('about.yours', { agent }) : t('about.theirs', { company: content.company, name: content.person, agent })}
         actions={<SheetShare slug={slug} company={content.company} links={visit.links} onShared={() => void tell({ did: 'shared' })} />}
-        first={<SheetFirst content={content} profile={profile} answers={answers} owner={person.owner} wanted={wantsOwn} demo={demo} />}
         demo={
           <DemoButton demo={demo} to="/pipelines" className={buttonVariants({ variant: 'outline', size: 'sm', className: 'max-sm:h-9' })}>
             {t('demo.process')}

@@ -4500,20 +4500,6 @@
       "yours": "Your process, from what you told {agent}.",
       "theirs": "The process at {company}, from what {name} told {agent}."
     },
-    "first": {
-      "title": "To move forward",
-      "missing": {
-        "name": "Your name is missing",
-        "job": "Your job title is missing",
-        "phone": "Your WhatsApp is missing",
-        "email": "Your email is missing"
-      },
-      "complete": "Complete",
-      "answers": "Answers",
-      "answersMeta": "And we arrive with your process ready",
-      "tour": "Look around the system",
-      "tourMeta": "With sample data"
-    },
     "profile": {
       "title": "Your profile",
       "hint": "With this we get your user ready.",

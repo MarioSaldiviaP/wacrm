@@ -4500,20 +4500,6 @@
       "yours": "{agent}에게 말씀하신 내용으로 정리한 프로세스입니다.",
       "theirs": "{name} 님이 {agent}에게 말한 내용으로 정리한 {company}의 프로세스입니다."
     },
-    "first": {
-      "title": "다음 단계",
-      "missing": {
-        "name": "이름이 필요합니다",
-        "job": "직책이 필요합니다",
-        "phone": "WhatsApp 번호가 필요합니다",
-        "email": "이메일이 필요합니다"
-      },
-      "complete": "완료",
-      "answers": "답변",
-      "answersMeta": "프로세스를 준비해 가겠습니다",
-      "tour": "시스템 둘러보기",
-      "tourMeta": "예시 데이터로"
-    },
     "profile": {
       "title": "내 프로필",
       "hint": "이 정보로 사용자를 준비합니다.",

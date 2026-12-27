@@ -191,7 +191,7 @@
         "newBroadcast": "새 브로드캐스트",
         "newAutomation": "새 자동화",
         "hero": {
-          "waiting": "{count, plural, =0 {기다리는 채팅이 없습니다.} other {채팅 {word}개가 기다리고 있습니다.}}",
+          "waiting": "{count, plural, =0 {답장을 기다리는 사람이 없습니다.} other {채팅 {word}개가 기다리고 있습니다.}}",
           "setup": "준비를 마쳐 봅시다.",
           "words": "2|3|4|5|6|7|8|9|10|11|12"
         }
@@ -991,7 +991,15 @@
       "won": "성사",
       "lost": "실패",
       "why": "미구매 이유:",
-      "holdsBack": "걸림돌:"
+      "holdsBack": "걸림돌:",
+      "next": {
+        "waiting": "답변 대기",
+        "owed": "다음 단계",
+        "agreed": "다음 단계",
+        "said": "마지막 메시지",
+        "again": "다음 주문",
+        "due": "구매 예정일 지남"
+      }
     },
     "form": {
       "editDeal": "딜 수정",
@@ -2779,6 +2787,7 @@
         "send": "보내기",
         "build": "내 도구 만들기",
         "again": "처음부터 다시",
+        "due": "구매 예정일 지남",
         "failed": "보내지 못했습니다. 다시 시도해 주세요.",
         "draftTitle": "만들어지는 내용",
         "draftEmpty": "대화하면 여기에 표시됩니다.",
@@ -3023,6 +3032,13 @@
     "seeAll": "모두 보기"
   },
   "Agents": {
+    "stats": {
+      "range": "최근 30일",
+      "replies": "답장",
+      "followUps": "후속 연락",
+      "calls": "통화",
+      "time": "응답 시간"
+    },
     "title": "AI 에이전트",
     "description": "직접 키를 가져오는 AI 에이전트입니다 — 설정을 마친 뒤, 받은 편지함에서 고객에게 답하기 전에 플레이그라운드에서 테스트해 보세요.",
     "tabPlayground": "플레이그라운드",
@@ -3942,15 +3958,14 @@
     "title": "제어",
     "close": "닫기",
     "send": "보내기",
-    "working": "잠시만요",
-    "placeholder": "번호나 이름을 입력하세요",
+    "working": "작업 중",
     "home": "안녕하세요{name}. {waiting, plural, =0 {답장을 기다리는 고객이 없습니다} other {고객 #명이 답장을 기다리고 있습니다}}. {missing, plural, =0 {모든 설정이 완료되었습니다} other {설정이 필요한 항목이 #개 있습니다}}. 무엇부터 할까요?",
     "waiting": "답장을 기다리는 고객 보기 ({count})",
     "find": "고객 찾기",
-    "sequences": "시퀀스",
+    "sequences": "자동화",
     "setup": "설정 보기",
     "week": "이번 주 현황",
-    "back": "처음으로",
+    "back": "옵션 보기",
     "shown": "화면에 표시했습니다.",
     "findHow": "고객 또는 회사 이름을 입력하세요.",
     "nobodyWaiting": "답장을 기다리는 고객이 없습니다.",
@@ -3972,23 +3987,23 @@
     "resumeAi": "AI가 다시 응답하게 하기",
     "pauseAsk": "AI가 {name}님에게 응답을 멈추고 채팅이 나에게 배정됩니다. 진행할까요?",
     "resumeAsk": "AI가 {name}님에게 다시 응답하고 채팅 담당자가 해제됩니다. 진행할까요?",
-    "pausedNow": "완료. {name}님의 채팅을 맡았습니다.",
-    "resumed": "완료. AI가 {name}님에게 다시 응답합니다.",
+    "pausedNow": "{name}님의 채팅을 맡았습니다.",
+    "resumed": "AI가 {name}님에게 다시 응답합니다.",
     "yes": "네, 진행",
     "no": "아니요, 뒤로",
     "on": "켜짐",
     "off": "꺼짐",
-    "pickSequence": "시퀀스 목록입니다. 어떤 것을 볼까요?",
-    "noSequences": "아직 시퀀스가 없습니다.",
+    "pickSequence": "자동화 목록입니다. 어떤 것을 볼까요?",
+    "noSequences": "아직 자동화가 없습니다.",
     "sequenceOn": "“{name}” 시퀀스가 켜져 있습니다.",
     "sequenceOff": "“{name}” 시퀀스가 꺼져 있습니다.",
     "seeSteps": "단계 보기",
     "turnOn": "켜기",
     "turnOff": "끄기",
     "turnOnAsk": "“{name}” 시퀀스를 켜면 조건에 맞는 고객에게 메시지를 보내기 시작합니다. 진행할까요?",
-    "turnOffAsk": "“{name}” 시퀀스를 끄면 새 고객이 들어가지 않습니다. 진행할까요?",
-    "turnedOn": "완료. “{name}” 시퀀스가 켜졌습니다.",
-    "turnedOff": "완료. “{name}” 시퀀스가 꺼졌습니다.",
+    "turnOffAsk": "“{name}” 자동화를 끄면 새 고객이 들어가지 않습니다. 진행할까요?",
+    "turnedOn": "“{name}” 자동화가 켜졌습니다.",
+    "turnedOff": "“{name}” 자동화가 꺼졌습니다.",
     "setupMissing": "설정이 필요한 항목이 {count}개 있습니다. 무엇을 열까요?",
     "setupAll": "모두 설정되었습니다. 무엇을 조정할까요?",
     "weekText": "최근 7일:\n받은 메시지: {received}\n응답: {answered}\n후속 연락: {followUp}\n통화: {call}\n진행된 거래: {deal}",
@@ -4022,7 +4037,17 @@
       "firstNone": "급한 일은 없습니다. 다음은 무엇을 할까요?"
     },
     "homeTeam": "안녕하세요{name}. 답변을 기다리는 고객은 {waiting}명입니다. 무엇부터 할까요?",
-    "ask": "사람을 찾거나 브리핑을 요청하세요"
+    "ask": "요청하거나 이름을 입력하세요",
+    "more": "더 요청할 수 있어요",
+    "ready": "완료",
+    "asks": "답변을 기다립니다",
+    "missed": "완료하지 못했습니다",
+    "menu": "할 수 있는 일",
+    "dictate": "받아쓰기",
+    "dictating": "듣는 중",
+    "end": "종료",
+    "queued": "다음: {text}",
+    "noDictation": "듣지 못했습니다. 마이크 권한을 확인하거나 입력하세요."
   },
   "CommandMenu": {
     "title": "검색 또는 이동",
@@ -4144,6 +4169,7 @@
     "empty": "처리할 일이 없습니다",
     "emptyHint": "주문, 방문, 불만, 배송 요청이 여기에 모입니다. 고객 파일에서 추가하거나 어시스턴트가 남깁니다.",
     "late": "지연",
+    "dueToday": "오늘",
     "onCustomer": "고객 확인 필요",
     "byAgent": "어시스턴트가 등록",
     "failed": "저장하지 못했습니다.",
@@ -4190,7 +4216,8 @@
       "visit": "방문",
       "claim": "불만",
       "delivery": "배송",
-      "late": "지연"
+      "late": "오늘까지",
+      "task": "할 일"
     },
     "status": {
       "todo": "할 일",

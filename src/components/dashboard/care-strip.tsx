@@ -42,8 +42,8 @@ export function CareStrip() {
       <div className="-mx-3 grid grid-cols-2 gap-1 sm:grid-cols-5">
         {facts.map((f) => (
           <Link key={f.key} href={f.href} className="group rounded-[13px] p-3 transition-colors hover:bg-(--fill-2) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            <span className="block text-[28px] leading-none font-light tabular-nums">{f.value}</span>
-            <span className="mt-2 block text-sm text-(--ink-2)">{t(`day.${f.key}`)}</span>
+            <span className="block text-sm text-(--ink-2)">{t(`day.${f.key}`)}</span>
+            <span className="mt-2 block text-[28px] leading-none font-light tabular-nums">{f.value}</span>
           </Link>
         ))}
       </div>

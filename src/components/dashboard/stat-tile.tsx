@@ -40,8 +40,7 @@ export function StatTile({
       {onSelect && (
         <button type="button" onClick={onSelect} aria-pressed={pressed} aria-label={title} className="absolute -inset-2 rounded-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" />
       )}
-      <p className={cn('w-fit max-w-full truncate text-[28px] leading-tight font-light tracking-tight tabular-nums', pressed && 'text-primary', onSelect && 'group-hover:text-primary')}>{value}</p>
-      <p className={cn('flex items-center gap-1.5 text-xs transition-colors', pressed ? 'text-foreground' : 'text-muted-foreground', onSelect && 'group-hover:text-foreground')}>
+      <p className={cn('flex items-center gap-1.5 text-sm transition-colors', pressed ? 'text-foreground' : 'text-muted-foreground', onSelect && 'group-hover:text-foreground')}>
         <span className="truncate">{title}</span>
         {info && (
           <Tooltip>
@@ -55,6 +54,7 @@ export function StatTile({
           </Tooltip>
         )}
       </p>
+      <p className={cn('mt-1 w-fit max-w-full truncate text-[28px] leading-tight font-light tracking-tight tabular-nums', pressed && 'text-primary', onSelect && 'group-hover:text-primary')}>{value}</p>
       {onSelect && <FigureLine on={pressed} />}
       {chart && <div className="mt-2">{chart}</div>}
       {foot && <p className="mt-1 text-xs text-muted-foreground">{foot}</p>}

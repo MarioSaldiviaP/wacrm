@@ -48,7 +48,7 @@ export function bodyOf(half: number[]) {
  * and pointing at one leaves in the light only the part that came by it.
  * It keeps moving: that is our mark. `children`: the figures at its foot.
  */
-export function FlowFunnel({ title, hint, stages, ways = [], className = 'h-64', children }: { title: string; hint?: string; stages: FunnelStage[]; ways?: WayIn[]; /** The height of the body. */ className?: string; children?: ReactNode }) {
+export function FlowFunnel({ title, hint, stages, ways = [], className = 'h-76', children }: { title: string; hint?: string; stages: FunnelStage[]; ways?: WayIn[]; /** The height of the body. */ className?: string; children?: ReactNode }) {
   const id = useId()
   const t = useTranslations('Engine')
   const [paused, setPaused] = useState(false)
@@ -87,16 +87,16 @@ export function FlowFunnel({ title, hint, stages, ways = [], className = 'h-64',
                     s.selected && 'bg-(--fill-2)',
                   )}
                 >
-                  <span className={cn('relative z-2 text-2xl leading-none font-light tabular-nums transition-opacity duration-200 sm:text-[28px]', !(way?.reached[i] ?? s.value) && 'text-(--ink-3)')}>
+                  <span className="relative z-2 flex max-w-full flex-col items-center gap-1.5">
+                  <span className="flex min-h-[1.25em] items-end max-sm:h-[2.5em] text-sm leading-tight max-sm:text-[10px]"><span className="line-clamp-2" title={s.label}>{s.label}</span></span>
+                  <span className={cn('text-2xl leading-none font-light tabular-nums transition-opacity duration-200 sm:text-[28px]', !(way?.reached[i] ?? s.value) && 'text-(--ink-3)')}>
                     {(way?.reached[i] ?? s.value).toLocaleString()}
+                  </span>
                   </span>
                   <span className="absolute top-1/2 z-2 -translate-y-1/2 rounded-full bg-foreground px-2.5 py-0.5 text-xs font-semibold text-background tabular-nums dark:bg-background/85 dark:text-foreground">
                     {Math.round(own[i] * 100)}%
                   </span>
-                  <span className="relative z-2 max-w-full text-sm max-sm:text-[10px] max-sm:leading-tight">
-                    <span className="line-clamp-2" title={s.label}>{s.label}</span>
-                    {s.note && <span className="block min-h-4 truncate text-xs text-(--ink-2) tabular-nums">{typeof s.note === 'function' ? s.note(way) : s.note}</span>}
-                  </span>
+                  <span className="relative z-2 block min-h-4 max-w-full truncate text-xs text-(--ink-2) tabular-nums max-sm:text-[10px]">{typeof s.note === 'function' ? s.note(way) : s.note}</span>
                   {(s.href || s.onSelect) && (
                     <ArrowUpRight aria-hidden className={cn('absolute top-2 right-2 z-2 size-4 translate-y-1 text-foreground opacity-0 transition duration-200 group-hover/stage:translate-y-0 group-hover/stage:opacity-100', s.selected && 'translate-y-0 rotate-90 opacity-100')} />
                   )}

@@ -122,7 +122,7 @@ function Calls() {
         .includes(words),
   );
   const current =
-    shown.find((c) => c.id === picked) ?? shown[0];
+    shown.find((c) => c.id === picked) ?? shown.find(needsFollowUp) ?? shown[0];
   const chat = current?.contact?.conversations?.[0]?.id;
 
   return (

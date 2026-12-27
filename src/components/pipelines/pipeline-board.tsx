@@ -27,10 +27,10 @@ import { ProcessMap } from "@/components/stream/process-map";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
-import type { ClientFile } from "@/lib/clients/file";
+import { arrivedAt, type ClientFile } from "@/lib/clients/file";
 import { formatCurrencyShort } from "@/lib/currency";
 import { sourcesOf, type Origin, type Share, type WayKey } from "@/lib/engine/origin";
-import { isAsideStage, lastTouch, pathFunnel } from "@/lib/pipeline-path";
+import { arrivals, isAsideStage, lastTouch, pathFunnel } from "@/lib/pipeline-path";
 import { OUT, paceOf, type Traveler } from "@/lib/stream";
 import { cn } from "@/lib/utils";
 import type { Deal, PipelineStage } from "@/types";
@@ -227,7 +227,8 @@ export function PipelineBoard({
     deal,
     file: fileOf(deal),
     now,
-    stopped: stopped.has(deal.id),
+    // Set aside is not on the move either.
+    stopped: stopped.has(deal.id) || aside.some((s) => s.id === deal.stage_id),
     lit: lit?.size === 1 && lit.has(deal.id),
     onOpen: onOpenDeal,
   });
@@ -295,6 +296,15 @@ export function PipelineBoard({
               const deal = dealOf(id);
               return deal && !who && <DealFacts deal={deal} file={fileOf(deal)} origin={originOf(deal)} now={now} />;
             },
+            // A filter that leaves one is not somebody in front.
+            went: (lit || who) ? (id) => {
+              const deal = dealOf(id);
+              const came = arrivals(path, deal?.moves ?? []);
+              return path.map((stage, i) => {
+                const move = came.get(i);
+                return move && arrivedAt(stage, move, (deal && fileOf(deal)?.care_items) ?? []);
+              });
+            } : undefined,
             out: aside.length > 0 && (
               <ul aria-label={t("aside")} className="pt-2 max-sm:pt-4">
                 {aside.map((stage) => {

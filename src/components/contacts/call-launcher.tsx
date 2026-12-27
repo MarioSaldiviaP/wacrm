@@ -34,11 +34,14 @@ import type { Contact } from '@/types';
  */
 export function CallLauncher({
   contact,
+  objective = '',
   onClose,
   onStarted,
 }: {
   /** Given from a contact's card: the number is theirs and fixed. */
   contact?: Contact;
+  /** What is known to come next with them, to start from. */
+  objective?: string;
   onClose: () => void;
   onStarted: (contactId: string) => void;
 }) {
@@ -52,7 +55,7 @@ export function CallLauncher({
     empresa: contact?.company ?? '',
     origen: '',
     escenario: '',
-    objetivo: '',
+    objetivo: objective,
   });
   const [read, setRead] = useState(false);
   const [confirmation, setConfirmation] = useState('');
@@ -90,6 +93,7 @@ export function CallLauncher({
               phone: ownPhone,
               nombre: found.nombre || (contact.name ?? ''),
               empresa: found.empresa || (contact.company ?? ''),
+              objetivo: found.objetivo || objective,
             }
           : found,
       );

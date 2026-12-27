@@ -35,7 +35,7 @@ function translator(namespace: string): Translate {
 
 describe('Portuguese messages in their UI context', () => {
   it.each([
-    [0, 'Nada espera por você.'],
+    [0, 'Ninguém espera resposta.'],
     [1, 'Um chat espera por você.'],
     [3, 'Três chats esperam por você.'],
   ])(

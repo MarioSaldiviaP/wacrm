@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 
 import { Skeleton } from '@/components/dashboard/skeleton'
+import { StatRow, StatTile } from '@/components/dashboard/stat-tile'
 import { useFormatDuration } from '@/components/dashboard/use-format-duration'
 import { PARTS } from '@/components/settings/settings-sections'
 import { AgentMark, isAgentOff } from '@/components/stream/agent-node'
@@ -33,7 +34,6 @@ export function AgentAtWork() {
   const t = useTranslations('Dashboard.overview.campaigns')
   const tEngine = useTranslations('Engine')
   const tAgents = useTranslations('Agents')
-  const tRange = useTranslations('Dashboard.overview.header.range')
   const format = useFormatter()
   const formatDuration = useFormatDuration()
 
@@ -76,20 +76,24 @@ export function AgentAtWork() {
             )}
           </p>
           <p className="max-w-prose text-sm text-(--ink-2) tabular-nums">
-            {off
-              ? tAgents('description')
-              : [
-                  tEngine('moves', { answered: work.byAgent, followUp: work.counts.followUp, call: work.counts.call }),
-                  median != null && t('aiMedian', { time: formatDuration(median) }),
-                  tRange('30'),
-                ].filter(Boolean).join(' · ')}
+            {off ? tAgents('description') : tAgents('stats.range')}
           </p>
         </div>
       </div>
+      {!off && (
+        <StatRow>
+          {[
+            { key: 'replies', value: work.byAgent },
+            { key: 'followUps', value: work.counts.followUp },
+            { key: 'calls', value: work.counts.call },
+            { key: 'time', value: median == null ? '—' : formatDuration(median) },
+          ].map(({ key, value }, i) => <StatTile key={key} index={i} title={tAgents(`stats.${key}`)} value={value} />)}
+        </StatRow>
+      )}
       {rows.length > 0 && (
         <section className="rounded-xl bg-card p-4 sm:px-5">
           <h2 className="text-base font-medium">{t('title')}</h2>
-          <ul className="mt-3 grid gap-x-12 text-sm sm:grid-cols-2">
+          <ul className={cn('mt-3 grid gap-x-12 text-sm', rows.length > 1 && 'sm:grid-cols-2')}>
             {rows.map(({ label, status, tone }) => {
               const { icon: Icon, className } = STATUS[tone]
               return (

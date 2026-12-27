@@ -48,7 +48,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { AUTOMATION_TEMPLATES, type TemplateSlug } from "@/lib/automations/templates"
-import { triggerMeta, formatRelative, isKnownTrigger, phaseOf } from "@/lib/automations/trigger-meta"
+import { formatRelative, isKnownTrigger, phaseOf } from "@/lib/automations/trigger-meta"
 import { countSequenceRules, readSequenceRules } from "@/lib/automations/sequence-rules"
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { cn } from "@/lib/utils"
@@ -185,7 +185,7 @@ export default function AutomationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Title>{t("title")}</Title>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -303,7 +303,6 @@ function AutomationCard({
   const tRelative = useTranslations("Automations.relative")
   const tRules = useTranslations("Automations.builder.rules")
   const ruleCount = countSequenceRules(readSequenceRules(automation.trigger_config))
-  const meta = triggerMeta(automation.trigger_type)
   const phase = phaseOf(automation.trigger_config)
   const triggerLabel = automation.trigger_type === "stage_reached" && phase
     ? tTriggers("stage_reached.to", { phase: tPhases(phase) })
@@ -318,21 +317,15 @@ function AutomationCard({
           onClick={onEdit}
           className="min-w-0 flex-1 text-left"
         >
-          <span className="block truncate text-sm font-semibold text-foreground">
+          <span className="block truncate text-base font-medium text-foreground">
             {automation.name}
           </span>
           {automation.description && (
             <p className="mt-0.5 truncate text-xs text-muted-foreground">{automation.description}</p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span
-              className={cn(
-                "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
-                meta.pillClass,
-              )}
-            >
-              {triggerLabel}
-            </span>
+            <span>{triggerLabel}</span>
+            <span aria-hidden>·</span>
             {ruleCount > 0 && (
               <span
                 className="inline-flex items-center rounded-full border border-primary/20 bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary"

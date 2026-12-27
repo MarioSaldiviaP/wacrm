@@ -82,7 +82,7 @@ export function VisitsCard() {
     <section className={cn('rise overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10', visits.on && 'order-first')} data-visits>
       <div className="flex items-center gap-4 p-4">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">{t('title')}</h2>
+          <h2 className="text-base font-medium">{t('title')}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {!visits.on && visits.waiting > 0 ? t('waiting', { count: visits.waiting }) : t('subtitle')}
           </p>

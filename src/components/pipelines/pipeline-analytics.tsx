@@ -26,7 +26,8 @@ export function inView(view: DealView, d: Deal, stopped: ReadonlySet<string>) {
   if (view === "idle") return stopped.has(d.id);
   if (view === "wonThisMonth") return d.status === "won" && changedThisMonth(d);
   if (view === "lostThisMonth") return d.status === "lost" && changedThisMonth(d);
-  return d.status !== "lost" && (view !== "weightedValue" || d.status !== "won");
+  // What is already sold is not in play any more.
+  return view === "avgDealSize" ? d.status !== "lost" : d.status === "open";
 }
 
 /**
@@ -67,14 +68,16 @@ export function PipelineFigures({
 
   const stats = useMemo(() => {
     const active = deals.filter((d) => d.status !== "lost");
-    const totalValue = active.reduce((sum, d) => sum + Number(d.value || 0), 0);
+    const worth = (list: Deal[]) => list.reduce((sum, d) => sum + Number(d.value || 0), 0);
+    const totalValue = worth(active);
+    const inPlay = worth(active.filter((d) => d.status === "open"));
     const path = [...stages].sort((a, b) => a.position - b.position).filter((s) => !isAsideStage(s));
     const stageById = new Map(path.map((s) => [s.id, s]));
     const weightedValue = active.reduce((sum, d) => {
       const stage = stageById.get(d.stage_id);
       return !stage || d.status === "won" ? sum : sum + Number(d.value || 0) * computeStageProbability(stage, path);
     }, 0);
-    return { count: active.length, totalValue, weightedValue };
+    return { count: active.length, totalValue, inPlay, weightedValue };
   }, [deals, stages]);
 
   const count = (key: DealView) => ({ key, text: String(deals.filter((d) => inView(key, d, stopped)).length), full: undefined });
@@ -85,7 +88,7 @@ export function PipelineFigures({
     // Without amounts the money figures only say zero.
     ...(stats.totalValue > 0
       ? [
-          money("pipelineValue", stats.totalValue),
+          money("pipelineValue", stats.inPlay),
           money("weightedValue", stats.weightedValue),
           money("avgDealSize", stats.count ? stats.totalValue / stats.count : 0),
         ]
@@ -95,7 +98,7 @@ export function PipelineFigures({
   ].filter((f) => f.text !== "0");
 
   return (
-    <div className="grid grid-cols-3 gap-x-4 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
       {figures.map(({ key, text, full }, i) => (
         <button
           key={key}
@@ -106,8 +109,8 @@ export function PipelineFigures({
           style={{ animationDelay: `${i * 40}ms` }}
           className="rise group rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <span className={cn("block w-fit text-xl leading-tight tabular-nums")}>{text}</span>
-          <span className={cn("block text-xs transition-colors group-hover:text-foreground", view === key ? "text-foreground" : "text-muted-foreground")}>{t(key)}</span>
+          <span className={cn("block text-sm transition-colors group-hover:text-foreground", view === key ? "text-foreground" : "text-muted-foreground")}>{t(key)}</span>
+          <span className="mt-1 block w-fit whitespace-nowrap text-[28px] leading-tight font-light tabular-nums">{text}</span>
           <FigureLine on={view === key} />
         </button>
       ))}
@@ -167,7 +170,7 @@ export function PipelineFunnel({
           ? t("best", { way: ways.find((w) => w.key === best.key)!.name, start: Math.round(best.start * 100), end: Math.round(best.end * 100), stage: funnel[best.stage].name })
           : t("funnelHint")
       }
-      className="h-64 sm:h-[clamp(16rem,36dvh,20rem)]"
+      className="h-76 sm:h-[clamp(18.5rem,38dvh,21rem)]"
       ways={ways}
       stages={funnel.map((s, i) => ({
         key: s.id,

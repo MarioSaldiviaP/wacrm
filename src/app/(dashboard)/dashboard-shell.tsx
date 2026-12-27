@@ -82,7 +82,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       ) : (
         <Sidebar open={sidebarOpen} onClose={closeSidebar} onSearch={openSearch} />
       )}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-clip">
         <Header
           onOpenSidebar={() => setSidebarOpen(true)}
           onToggleControl={() => setControlOpen((open) => !open)}
@@ -90,13 +90,13 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           onOpenSearch={openSearch}
         />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
-        <main id="page" tabIndex={-1} className="page-enter relative flex-1 overflow-y-auto p-4 pb-10 outline-none has-data-full:p-0! sm:px-6 lg:px-8 lg:pt-2">
+        <main id="page" tabIndex={-1} className="page-enter relative flex-1 overflow-y-auto scroll-pb-28 p-4 pb-10 outline-none has-data-full:p-0! sm:px-6 lg:px-8 lg:pt-2 lg:pb-28">
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />
           {children}
         </main>
-        {/* Below the page, not over it: what it tells is seen above. */}
+        {/* Over the foot of the page, which goes out under it: nothing moves when it speaks. */}
         <ControlChat key={accountId} open={controlOpen} onOpen={openControl} onClose={() => setControlOpen(false)} />
       </div>
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} onOpenControl={openControl} />

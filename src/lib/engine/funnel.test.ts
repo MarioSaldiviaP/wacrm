@@ -83,4 +83,22 @@ describe('the client funnel', () => {
     const steps = clientFunnel([...says('a', 'client'), ...says('b', 'client')], [{ contactId: 'a', stageId: 'Nuevo', won: false }, { contactId: 'b', stageId: 'Tibio', won: false }], outbound)
     expect(steps.map((s) => [s.key, s.count])).toEqual([['talking', 2], ['Tibio', 1], ['Demo', 0], ['Cliente', 0]])
   })
+
+  it('has whoever buys already with the customers when they write, unless something new of theirs is on its way', () => {
+    const who = ['old', 'quoting', 'gone'].flatMap((id) => says(id, 'client'))
+    const deals = [{ contactId: 'quoting', stageId: 'Tibio', won: false }, { contactId: 'gone', stageId: 'Frío', won: false }]
+    const steps = clientFunnel(who, deals, stages, new Set(['old', 'quoting', 'gone']))
+    expect(steps.map((s) => s.here.map((p) => p.id))).toEqual([[], ['quoting'], [], ['old']])
+    expect(steps[0].out.map((p) => p.id)).toEqual(['gone'])
+    expect(steps[0].name).toBe('Nuevo')
+    // One quote they turned down does not undo the customer.
+    const refused = clientFunnel(says('old', 'client'), [{ contactId: 'old', stageId: 'Tibio', won: false, lost: true }], stages, new Set(['old']))
+    expect(refused.at(-1)!.here.map((p) => p.id)).toEqual(['old'])
+  })
+
+  it('knows the day each one got to each step', () => {
+    const moves = [['Nuevo', 'talking', '01'], ['Tibio', 'qualified', '03'], ['Demo', 'booked', '05']].map(([to_stage_id, to_phase, d]) => ({ at: `2027-01-${d}`, to_stage_id, to_phase: to_phase as 'talking' }))
+    const steps = clientFunnel(says('a', 'client'), [{ contactId: 'a', stageId: 'Demo', won: false, moves }], stages)
+    expect(steps[2].here[0].went).toEqual({ talking: '2027-01-01', Tibio: '2027-01-03', Demo: '2027-01-05' })
+  })
 })

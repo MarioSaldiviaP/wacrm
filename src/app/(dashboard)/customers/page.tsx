@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/use-auth'
 import { countReasons } from '@/lib/clients/care'
 import { clientState, customerValue, loadCustomers, type ClientFile } from '@/lib/clients/file'
-import { formatCurrency } from '@/lib/currency'
+import { formatCurrency, formatCurrencyShort } from '@/lib/currency'
 import { morph } from '@/lib/morph'
 import { createClient } from '@/lib/supabase/client'
 import { Title } from '@/components/layout/title'
@@ -92,9 +92,10 @@ function Customers() {
     : view === 'value' ? [...files].sort((a, b) => valueOf(b) - valueOf(a))
     : [...files].sort((a, b) => NEED[clientState(a, now)] - NEED[clientState(b, now)])
   const shown = picked.filter((f) => (!reason || f.customer_care?.no_buy_reason === reason) && `${f.name ?? ''} ${f.company ?? ''} ${f.phone ?? ''}`.toLowerCase().includes(words))
+  const worth = files.reduce((sum, f) => sum + valueOf(f), 0)
   const tiles = [
     { key: 'all', value: seller ? files.length : total },
-    { key: 'value', value: formatCurrency(files.reduce((sum, f) => sum + valueOf(f), 0), defaultCurrency) },
+    { key: 'value', value: <><span className="sm:hidden">{formatCurrencyShort(worth, defaultCurrency)}</span><span className="max-sm:hidden">{formatCurrency(worth, defaultCurrency)}</span></> },
     { key: 'waiting', value: inState('waiting').length },
     { key: away, value: inState(away).length },
   ] as const
@@ -116,7 +117,7 @@ function Customers() {
               setSeller(next)
               setReason(null)
             })
-          }} aria-label={t('seller')} className="h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+          }} aria-label={t('seller')} className="pill h-9">
             <option value="">{t('allSellers')}</option>
             {sellers.map((s) => <option key={s}>{s}</option>)}
           </select>

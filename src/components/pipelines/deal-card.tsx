@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { initialsOf, shortName } from "@/components/dashboard/initials";
 import { CameFrom } from "@/components/stream/origins";
+import { dayOf, nextOrder } from "@/lib/clients/care";
 import { nextMove, type ClientFile } from "@/lib/clients/file";
 import { formatCurrency, formatCurrencyShort } from "@/lib/currency";
 import type { Origin } from "@/lib/engine/origin";
@@ -26,23 +27,27 @@ export function titleOf(deal: Deal) {
 export function DealFacts({ deal, file, origin, now, brief = false }: { deal: Deal; file?: ClientFile; /** What brought them in. */ origin?: Origin; now: number; brief?: boolean }) {
   const t = useTranslations("Pipelines.card");
   const format = useFormatter();
-  const next = deal.status === "open" && file ? nextMove(file, now) : null;
+  const move = deal.status !== "lost" && file ? nextMove(file, now) : null;
+  // Whoever bought is owed something or is on their way to buying again: what was last said is over.
+  const next = deal.status === "won" && move?.kind !== "waiting" && move?.kind !== "owed" ? null : move;
+  const again = deal.status === "won" && !next ? nextOrder(file?.customer_care) : null;
   const quoted = next?.kind === "waiting" || next?.kind === "said";
   const touched = new Date(lastTouch(deal));
   const reason = deal.status !== "won" && deal.lost_reason ? `${t(deal.status === "lost" ? "why" : "holdsBack")} ${deal.lost_reason}` : null;
-  const line = (next && (quoted ? `«${next.text}»` : next.text)) || reason || (deal.contact?.name || deal.contact?.phone ? titleOf(deal) : "");
+  const label = next ? next.kind : again ? (again < dayOf(now) ? "due" : "again") : null;
+  const line = (again && format.dateTime(new Date(`${again}T12:00:00`), { day: "numeric", month: "long" })) || (next && (quoted ? `«${next.text}»` : next.text)) || reason || (deal.contact?.name || deal.contact?.phone ? titleOf(deal) : "");
   const since = <span className="ml-auto shrink-0 tabular-nums" title={format.relativeTime(touched, new Date(now))}>{shortAge(touched, now)}</span>;
   if (brief) {
     return (
       <span className="flex items-baseline gap-2">
-        <span title={line} className="truncate">{line}</span>
+        <span title={line} className="truncate">{again && `${t(`next.${label!}`)}: `}{line}</span>
         {since}
       </span>
     );
   }
   return (
     <>
-      <span className="line-clamp-3">{line}</span>
+      <span className="line-clamp-3">{label && <b className="font-medium text-foreground/85">{t(`next.${label}`)}: </b>}{line}</span>
       <span className="mt-1 flex items-center gap-2.5 text-foreground/85">
         {Number(deal.value) > 0 && <span className="shrink-0 tabular-nums" title={formatCurrency(deal.value, deal.currency)}>{formatCurrencyShort(deal.value, deal.currency)}</span>}
         {origin && <CameFrom origin={origin} />}
@@ -98,8 +103,9 @@ export function DealCard({
         onOpen(deal);
       }}
       className={cn(
-        "block w-full cursor-pointer rounded-xl py-2 pr-1 pl-3 text-left text-sm transition-[background-color,opacity] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @max-[8.5rem]:text-[13px]",
+        "block w-full cursor-pointer rounded-xl py-2 pl-3 text-left text-sm transition-[background-color,opacity] duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @max-[8.5rem]:text-[13px]",
         isOverlay ? "bg-popover shadow-xl ring-1 ring-(--rim-2)" : "hover:bg-(--fill-2)",
+        full ? "pr-3" : "pr-1",
         lit && "bg-(--fill-2)",
         dim && "opacity-35",
         lost && !dim && "opacity-60",

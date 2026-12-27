@@ -191,7 +191,7 @@
         "newBroadcast": "Nueva difusión",
         "newAutomation": "Nueva automatización",
         "hero": {
-          "waiting": "{count, plural, =0 {Nada te espera.} =1 {Un chat te espera.} other {{word} chats te esperan.}}",
+          "waiting": "{count, plural, =0 {Nadie espera respuesta.} =1 {Un chat te espera.} other {{word} chats te esperan.}}",
           "setup": "Dejemos todo listo.",
           "words": "Dos|Tres|Cuatro|Cinco|Seis|Siete|Ocho|Nueve|Diez|Once|Doce"
         }
@@ -991,7 +991,15 @@
       "won": "Ganado",
       "lost": "Perdido",
       "why": "No compró:",
-      "holdsBack": "Freno:"
+      "holdsBack": "Freno:",
+      "next": {
+        "waiting": "Espera respuesta",
+        "owed": "Lo que sigue",
+        "agreed": "Lo que sigue",
+        "said": "Lo último",
+        "again": "Próxima compra",
+        "due": "Le tocaba comprar"
+      }
     },
     "form": {
       "editDeal": "Editar negocio",
@@ -2779,6 +2787,7 @@
         "send": "Enviar",
         "build": "Armar mi herramienta",
         "again": "Empezar de nuevo",
+        "due": "Le tocaba comprar",
         "failed": "No se pudo enviar. Inténtalo de nuevo.",
         "draftTitle": "Lo que se va armando",
         "draftEmpty": "Aparece aquí a medida que conversas.",
@@ -3023,6 +3032,13 @@
     "seeAll": "Ver todos"
   },
   "Agents": {
+    "stats": {
+      "range": "Últimos 30 días",
+      "replies": "Respuestas",
+      "followUps": "Seguimientos",
+      "calls": "Llamadas",
+      "time": "Responde en"
+    },
     "title": "Agentes de IA",
     "description": "Tu agente de IA con clave propia: configúralo y pruébalo en el playground antes de que responda a los clientes en la bandeja de entrada.",
     "tabPlayground": "Playground",
@@ -3942,16 +3958,15 @@
     "title": "Control",
     "close": "Cerrar",
     "send": "Enviar",
-    "working": "Un momento",
-    "placeholder": "Escribe un número o un nombre",
+    "working": "Trabajando",
     "home": "Hola{name}. {waiting, plural, =0 {Nadie espera respuesta} one {Un cliente espera respuesta} other {# clientes esperan respuesta}} y {missing, plural, =0 {todo está configurado} one {falta una pieza por configurar} other {faltan # piezas por configurar}}. ¿Con qué partimos?",
     "waiting": "Ver quién espera respuesta ({count})",
     "find": "Buscar un cliente",
-    "sequences": "Secuencias",
+    "sequences": "Automatizaciones",
     "setup": "Ver la configuración",
     "week": "Cómo va la semana",
-    "back": "Volver al inicio",
-    "shown": "Listo, te lo dejé en pantalla.",
+    "back": "Ver opciones",
+    "shown": "Te lo dejé en pantalla.",
     "findHow": "Escribe el nombre de la persona o de su empresa.",
     "nobodyWaiting": "Nadie espera respuesta.",
     "pickWaiting": "Ellos esperan respuesta. ¿Con quién partimos?",
@@ -3972,23 +3987,23 @@
     "resumeAi": "Que la IA vuelva a responder",
     "pauseAsk": "La IA deja de responderle a {name} y el chat queda asignado a ti. ¿Lo hago?",
     "resumeAsk": "La IA vuelve a responderle a {name} y el chat queda sin persona asignada. ¿Lo hago?",
-    "pausedNow": "Listo. El chat de {name} es tuyo.",
-    "resumed": "Listo. La IA vuelve a responderle a {name}.",
+    "pausedNow": "El chat de {name} es tuyo.",
+    "resumed": "La IA vuelve a responderle a {name}.",
     "yes": "Sí, hazlo",
     "no": "No, volver",
     "on": "encendida",
     "off": "apagada",
-    "pickSequence": "Estas son tus secuencias. ¿Cuál vemos?",
-    "noSequences": "Todavía no tienes secuencias.",
+    "pickSequence": "Estas son tus automatizaciones. ¿Cuál vemos?",
+    "noSequences": "Todavía no tienes automatizaciones.",
     "sequenceOn": "«{name}» está encendida.",
     "sequenceOff": "«{name}» está apagada.",
     "seeSteps": "Ver sus pasos",
     "turnOn": "Encenderla",
     "turnOff": "Apagarla",
     "turnOnAsk": "Al encender «{name}», empieza a escribirles a los clientes que cumplan su condición. ¿Lo hago?",
-    "turnOffAsk": "Al apagar «{name}», no entran clientes nuevos a esa secuencia. ¿Lo hago?",
-    "turnedOn": "Listo. «{name}» quedó encendida.",
-    "turnedOff": "Listo. «{name}» quedó apagada.",
+    "turnOffAsk": "Al apagar «{name}», no entran clientes nuevos. ¿Lo hago?",
+    "turnedOn": "«{name}» quedó encendida.",
+    "turnedOff": "«{name}» quedó apagada.",
     "setupMissing": "{count, plural, one {Falta una pieza} other {Faltan # piezas}} por configurar. ¿Cuál abrimos?",
     "setupAll": "Todo está configurado. ¿Qué quieres ajustar?",
     "weekText": "En los últimos 7 días:\nMensajes recibidos: {received}\nRespuestas: {answered}\nSeguimientos: {followUp}\nLlamadas: {call}\nNegocios con movimiento: {deal}",
@@ -4022,7 +4037,17 @@
       "firstNone": "No hay nada urgente. ¿Con qué seguimos?"
     },
     "homeTeam": "Hola{name}. {waiting, plural, =0 {Nadie espera respuesta} one {Un cliente espera respuesta} other {# clientes esperan respuesta}}. ¿Con qué partimos?",
-    "ask": "Busca a alguien o pide el briefing"
+    "ask": "Pide algo o nombra a alguien",
+    "more": "puedes pedir más",
+    "ready": "Listo",
+    "asks": "Espera tu respuesta",
+    "missed": "No se pudo",
+    "menu": "Qué puedo hacer",
+    "dictate": "Dictar",
+    "dictating": "Te escucho",
+    "end": "Finalizar",
+    "queued": "Después: {text}",
+    "noDictation": "No pude escucharte. Revisa el permiso del micrófono o escríbelo."
   },
   "CommandMenu": {
     "title": "Buscar o ir a",
@@ -4144,6 +4169,7 @@
     "empty": "Nada pendiente",
     "emptyHint": "Aquí llega lo que pide cada cliente: pedidos, visitas, reclamos y entregas. Lo anotas en su ficha o lo deja el asistente.",
     "late": "Atrasado",
+    "dueToday": "Hoy",
     "onCustomer": "Depende del cliente",
     "byAgent": "Lo dejó el asistente",
     "failed": "No se pudo guardar.",
@@ -4190,7 +4216,8 @@
       "visit": "Visitas",
       "claim": "Reclamos",
       "delivery": "Entregas",
-      "late": "Atrasados"
+      "late": "Para hoy",
+      "task": "Tareas"
     },
     "status": {
       "todo": "Por hacer",

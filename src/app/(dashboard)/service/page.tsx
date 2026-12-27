@@ -14,14 +14,14 @@ import { StatRow, StatTile } from '@/components/dashboard/stat-tile'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { useVisits } from '@/hooks/use-visits'
-import { CARE_STATUS, isOverdue, momentOf, moveItem, type CareItem, type CareKind } from '@/lib/clients/care'
+import { CARE_STATUS, isDue, momentOf, moveItem, type CareItem, type CareKind } from '@/lib/clients/care'
 import { loadService, type ClientFile } from '@/lib/clients/file'
 import { morph } from '@/lib/morph'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { Title } from '@/components/layout/title'
 
-const TILES = ['order', 'visit', 'claim', 'delivery'] as const
+const TILES = ['order', 'visit', 'claim', 'delivery', 'task'] as const
 type View = CareKind | 'late'
 
 export default function ServicePage() {
@@ -88,8 +88,8 @@ function Service() {
   const all = files.flatMap((file) => file.care_items.map((item) => ({ file, item })))
   const open = all.filter(({ item }) => item.status !== 'done')
   const file = files.find((f) => f.id === openId)
-  const late = open.filter(({ item }) => isOverdue(item, now))
-  const shown = all.filter(({ item }) => (!view ? true : view === 'late' ? isOverdue(item, now) : item.kind === view))
+  const late = open.filter(({ item }) => isDue(item, now))
+  const shown = all.filter(({ item }) => (!view ? true : view === 'late' ? isDue(item, now) : item.kind === view))
   const pick = (next: View) => morph(() => setView(view === next ? null : next))
 
   const move = async (item: CareItem) => {
@@ -120,13 +120,13 @@ function Service() {
         <EmptyState icon={HeartHandshake} title={t('empty')} hint={t('emptyHint')} className="min-h-[50dvh]" />
       ) : (
         <>
-          <StatRow className="lg:grid-cols-5">
+          <StatRow className="sm:grid-cols-3 lg:grid-cols-6">
+            <StatTile title={t('tiles.late')} value={late.length} pressed={view === 'late'} onSelect={() => pick('late')} />
             {TILES.map((k, i) => (
-              <StatTile key={k} index={i} title={t(`tiles.${k}`)} value={open.filter(({ item }) => item.kind === k).length} pressed={view === k} onSelect={() => pick(k)} />
+              <StatTile key={k} index={i + 1} title={t(`tiles.${k}`)} value={open.filter(({ item }) => item.kind === k).length} pressed={view === k} onSelect={() => pick(k)} />
             ))}
-            <StatTile index={4} title={t('tiles.late')} value={late.length} pressed={view === 'late'} onSelect={() => pick('late')} />
           </StatRow>
-          <div className="grid items-start gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
             {CARE_STATUS.map((status) => {
               const column = shown
                 .filter(({ item }) => item.status === status)

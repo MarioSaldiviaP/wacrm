@@ -373,6 +373,8 @@ function Contacts() {
   const allTags = Object.values(tagsMap).sort((a, b) =>
     a.name.localeCompare(b.name)
   );
+  // A column nobody fills only takes room from the others.
+  const withEmail = contacts.some((c) => c.email);
   const hasActiveFilters =
     search.trim().length > 0 || selectedTagIds.length > 0 || countryCode !== null;
 
@@ -393,7 +395,7 @@ function Contacts() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
           <Title>{t('title')}</Title>
           <p className="text-sm text-muted-foreground mt-1">
@@ -542,12 +544,9 @@ function Contacts() {
               return (
                 <span
                   key={id}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-                  style={{
-                    backgroundColor: tag.color + '20',
-                    color: tag.color,
-                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground"
                 >
+                  <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
                   {tag.name}
                   <button
                     onClick={() => toggleTagFilter(id)}
@@ -615,7 +614,7 @@ function Contacts() {
               <TableHead className="text-muted-foreground">{t('tableColumns.name')}</TableHead>
               <TableHead className="text-muted-foreground hidden md:table-cell">{tOrigins('cameFrom')}</TableHead>
               <TableHead className="text-muted-foreground">{t('tableColumns.phone')}</TableHead>
-              <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.email')}</TableHead>
+              {withEmail && <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.email')}</TableHead>}
               <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.company')}</TableHead>
               <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.tags')}</TableHead>
               <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.createdAt')}</TableHead>
@@ -681,14 +680,16 @@ function Contacts() {
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
-                    {origins.has(contact.id) && <CameFrom origin={origins.get(contact.id)!} className="max-w-44" />}
+                    {origins.has(contact.id) && <CameFrom origin={origins.get(contact.id)!} className="max-w-64" />}
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {contact.phone}
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
-                    {contact.email}
-                  </TableCell>
+                  {withEmail && (
+                    <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
+                      {contact.email}
+                    </TableCell>
+                  )}
                   <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
                     {contact.company}
                   </TableCell>
@@ -698,12 +699,9 @@ function Contacts() {
                         contact.tags.slice(0, 3).map((tag) => (
                           <span
                             key={tag.id}
-                            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
-                            style={{
-                              backgroundColor: tag.color + '20',
-                              color: tag.color,
-                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground"
                           >
+                            <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
                             {tag.name}
                           </span>
                         ))

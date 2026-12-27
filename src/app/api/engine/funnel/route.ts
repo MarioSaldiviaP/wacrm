@@ -5,7 +5,7 @@ import { isMedium } from '@/lib/contacts/media'
 import { parseOverviewRange } from '@/lib/dashboard/overview'
 import { clientFunnel, type FunnelDeal, type FunnelMessage, type FunnelPerson } from '@/lib/engine/funnel'
 import { loadOrigins, sourcesOf } from '@/lib/engine/origin'
-import type { Phase } from '@/lib/pipeline-path'
+import type { Move, Phase } from '@/lib/pipeline-path'
 import { busiestPipelineId } from '@/lib/pipelines/busiest'
 import { MAX_LINES } from '@/lib/stream'
 
@@ -57,6 +57,22 @@ export async function GET(request: Request) {
       }
       return rows
     }
+    const readBuyers = async () => {
+      const ids: string[] = []
+      for (let page = 0; page < PAGES; page++) {
+        const { data, error } = await db
+          .from('customer_care')
+          .select('contact_id')
+          .eq('account_id', accountId)
+          .not('last_order_at', 'is', null)
+          .order('contact_id')
+          .range(page * PAGE, (page + 1) * PAGE - 1)
+        if (error) throw new Error(`funnel: ${error.message}`)
+        ids.push(...data.map((c) => c.contact_id as string))
+        if (data.length < PAGE) break
+      }
+      return new Set(ids)
+    }
     const readDemos = async () => {
       const tags = await findDemoTagIds(db, accountId)
       if (tags.length === 0) return new Set<string>()
@@ -65,13 +81,14 @@ export async function GET(request: Request) {
       return new Set(data.map((r) => r.contact_id as string))
     }
 
-    const [rows, demos, pipelines, deals, account, calls] = await Promise.all([
+    const [rows, demos, pipelines, deals, account, calls, buyers] = await Promise.all([
       readMessages(),
       readDemos(),
       db.from('pipelines').select('id, stages:pipeline_stages(id, name, position, phase)').eq('account_id', accountId).order('created_at'),
-      db.from('deals').select('contact_id, stage_id, status, pipeline_id, updated_at').eq('account_id', accountId),
+      db.from('deals').select('contact_id, stage_id, status, pipeline_id, updated_at, moves:deal_moves(at, to_stage_id, to_phase)').eq('account_id', accountId).order('at', { referencedTable: 'moves' }),
       db.from('accounts').select('own_medium').eq('id', accountId).single(),
       db.from('voice_calls').select('contact_id, started_at').eq('account_id', accountId).gte('started_at', since).order('started_at', { ascending: false }),
+      readBuyers(),
     ])
     const broken = pipelines.error ?? deals.error ?? account.error ?? calls.error
     if (broken) throw new Error(`funnel: ${broken.message}`)
@@ -94,8 +111,9 @@ export async function GET(request: Request) {
       messages,
       allDeals
         .filter((d) => d.pipeline_id === board?.id)
-        .map((d): FunnelDeal => ({ contactId: d.contact_id, stageId: d.stage_id, won: d.status === 'won', lost: d.status === 'lost', at: d.updated_at })),
+        .map((d): FunnelDeal => ({ contactId: d.contact_id, stageId: d.stage_id, won: d.status === 'won', lost: d.status === 'lost', at: d.updated_at, moves: d.moves as Move[] })),
       [...(board?.stages ?? [])].sort((a, b) => a.position - b.position),
+      buyers,
     )
     // The same answer the pipeline gives for each one.
     const origins = await loadOrigins(db, steps[0].reached)

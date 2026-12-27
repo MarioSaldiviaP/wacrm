@@ -191,7 +191,7 @@
         "newBroadcast": "New broadcast",
         "newAutomation": "New automation",
         "hero": {
-          "waiting": "{count, plural, =0 {Nothing is waiting.} =1 {One chat is waiting.} other {{word} chats are waiting.}}",
+          "waiting": "{count, plural, =0 {Nobody is waiting for a reply.} =1 {One chat is waiting.} other {{word} chats are waiting.}}",
           "setup": "Let’s get everything ready.",
           "words": "Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve"
         }
@@ -991,7 +991,15 @@
       "won": "Won",
       "lost": "Lost",
       "why": "Didn’t buy:",
-      "holdsBack": "Holding back:"
+      "holdsBack": "Holding back:",
+      "next": {
+        "waiting": "Waiting for an answer",
+        "owed": "Next",
+        "agreed": "Next",
+        "said": "Last said",
+        "again": "Next order",
+        "due": "Was due to buy"
+      }
     },
     "form": {
       "editDeal": "Edit Deal",
@@ -2779,6 +2787,7 @@
         "send": "Send",
         "build": "Build my tool",
         "again": "Start over",
+        "due": "Was due to buy",
         "failed": "Could not send. Try again.",
         "draftTitle": "Taking shape",
         "draftEmpty": "It appears here as you talk.",
@@ -3023,6 +3032,13 @@
     "seeAll": "See all"
   },
   "Agents": {
+    "stats": {
+      "range": "Last 30 days",
+      "replies": "Replies",
+      "followUps": "Follow-ups",
+      "calls": "Calls",
+      "time": "Replies in"
+    },
     "title": "AI Agents",
     "description": "Your bring-your-own-key AI agent — set it up, then test it in the playground before it replies to customers in the inbox.",
     "tabPlayground": "Playground",
@@ -3942,16 +3958,15 @@
     "title": "Control",
     "close": "Close",
     "send": "Send",
-    "working": "One moment",
-    "placeholder": "Type a number or a name",
+    "working": "Working",
     "home": "Hi{name}. {waiting, plural, =0 {Nobody is waiting for a reply} one {One client is waiting for a reply} other {# clients are waiting for a reply}} and {missing, plural, =0 {everything is set up} one {one part needs setup} other {# parts need setup}}. Where do we start?",
     "waiting": "See who is waiting ({count})",
     "find": "Find a client",
-    "sequences": "Sequences",
+    "sequences": "Automations",
     "setup": "See the setup",
     "week": "How the week is going",
-    "back": "Back to start",
-    "shown": "Done, it is on your screen.",
+    "back": "See options",
+    "shown": "It is on your screen.",
     "findHow": "Type the name of the person or their company.",
     "nobodyWaiting": "Nobody is waiting for a reply.",
     "pickWaiting": "These clients are waiting. Who do we start with?",
@@ -3972,14 +3987,14 @@
     "resumeAi": "Let the AI answer again",
     "pauseAsk": "The AI stops answering {name} and the chat is assigned to you. Shall I?",
     "resumeAsk": "The AI answers {name} again and the chat is left unassigned. Shall I?",
-    "pausedNow": "Done. The chat with {name} is yours.",
-    "resumed": "Done. The AI answers {name} again.",
+    "pausedNow": "The chat with {name} is yours.",
+    "resumed": "The AI answers {name} again.",
     "yes": "Yes, do it",
     "no": "No, go back",
     "on": "on",
     "off": "off",
-    "pickSequence": "These are your sequences. Which one?",
-    "noSequences": "You have no sequences yet.",
+    "pickSequence": "These are your automations. Which one?",
+    "noSequences": "You have no automations yet.",
     "sequenceOn": "“{name}” is on.",
     "sequenceOff": "“{name}” is off.",
     "seeSteps": "See its steps",
@@ -3987,8 +4002,8 @@
     "turnOff": "Turn it off",
     "turnOnAsk": "Once on, “{name}” starts writing to the clients who meet its condition. Shall I?",
     "turnOffAsk": "Once off, no new clients enter “{name}”. Shall I?",
-    "turnedOn": "Done. “{name}” is on.",
-    "turnedOff": "Done. “{name}” is off.",
+    "turnedOn": "“{name}” is on.",
+    "turnedOff": "“{name}” is off.",
     "setupMissing": "{count, plural, one {One part needs} other {# parts need}} setup. Which one do we open?",
     "setupAll": "Everything is set up. What do you want to adjust?",
     "weekText": "In the last 7 days:\nMessages received: {received}\nAnswers: {answered}\nFollow-ups: {followUp}\nCalls: {call}\nDeals with activity: {deal}",
@@ -4022,7 +4037,17 @@
       "firstNone": "Nothing is urgent. What is next?"
     },
     "homeTeam": "Hi{name}. {waiting, plural, =0 {Nobody is waiting for a reply} one {One customer is waiting for a reply} other {# customers are waiting for a reply}}. Where do we start?",
-    "ask": "Find someone or ask for the briefing"
+    "ask": "Ask for something or name someone",
+    "more": "you can ask for more",
+    "ready": "Done",
+    "asks": "Waiting for your answer",
+    "missed": "Not done",
+    "menu": "What I can do",
+    "dictate": "Dictate",
+    "dictating": "Listening",
+    "end": "End",
+    "queued": "Next: {text}",
+    "noDictation": "I could not hear you. Check the microphone permission or type it."
   },
   "CommandMenu": {
     "title": "Search or go to",
@@ -4144,6 +4169,7 @@
     "empty": "Nothing pending",
     "emptyHint": "What each customer asks for lands here: orders, visits, claims and deliveries. Add it in their file, or the assistant leaves it.",
     "late": "Late",
+    "dueToday": "Today",
     "onCustomer": "Up to the customer",
     "byAgent": "Left by the assistant",
     "failed": "Could not save.",
@@ -4190,7 +4216,8 @@
       "visit": "Visits",
       "claim": "Claims",
       "delivery": "Deliveries",
-      "late": "Late"
+      "late": "Due today",
+      "task": "Tasks"
     },
     "status": {
       "todo": "To do",

@@ -43,11 +43,19 @@ export const daysSince = (day: string, now: number) => Math.round((Date.parse(da
 export const rhythm = (care: Care | null, now: number) =>
   care?.last_order_at ? daysSince(care.last_order_at, now) / (care.order_every_days ?? 30) : null
 
+/** When they buy again if they keep their rhythm, YYYY-MM-DD. */
+export const nextOrder = (care: Care | null | undefined) =>
+  care?.last_order_at ? new Date(Date.parse(care.last_order_at) + (care.order_every_days ?? 30) * DAY).toISOString().slice(0, 10) : null
+
 /** Half a turn late: they are not late any more, they are leaving. */
 export const isLapsed = (care: Care | null, now: number) => (rhythm(care, now) ?? 0) >= 1.5
 
 export const isOverdue = (item: Pick<CareItem, 'status' | 'due_at'>, now: number) =>
   item.status !== 'done' && !!item.due_at && item.due_at < dayOf(now)
+
+/** For today or late: the same ones the menu counts. */
+export const isDue = (item: Pick<CareItem, 'status' | 'due_at'>, now: number) =>
+  item.status !== 'done' && !!item.due_at && item.due_at <= dayOf(now)
 
 /** When it is: the hour of a visit, or the day something is due. */
 export const momentOf = (item: Pick<CareItem, 'starts_at' | 'due_at'>) => item.starts_at ?? item.due_at ?? '9'

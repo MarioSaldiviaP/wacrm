@@ -159,5 +159,7 @@ async function write(db: SupabaseClient, mine: { account_id: string; contact_id:
     if (status === 'created') await fileOrder(db, accountId, mine.contact_id, number!, lines)
   }
   await persistBotMessage(db, { accountId, conversationId, lastMessageText: text, row: { ...row, ai_generated: true, status: 'read' } })
+  // Answered: there is nothing left to read.
+  must(await db.from('conversations').update({ unread_count: 0 }).eq('id', conversationId))
   if (alert) must(await db.from('notifications').insert({ ...mine, ...alert, user_id: userId, type: 'ai_agent_handoff' }))
 }

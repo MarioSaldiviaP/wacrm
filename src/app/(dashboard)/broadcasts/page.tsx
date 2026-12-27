@@ -39,11 +39,11 @@ function percent(numerator: number, denominator: number): number {
 function RateCell({ value, total }: { value: number; total: number }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+      <span className="w-9 text-xs text-muted-foreground tabular-nums">
         {percent(value, total)}%
       </span>
       <div className="w-20">
-        <Bar total={total} parts={[[value, 'bg-primary']]} />
+        <Bar total={total} parts={[[value, 'bg-(--ink-3)']]} />
       </div>
     </div>
   );
@@ -216,7 +216,7 @@ export default function BroadcastsPage() {
               index={i + 1}
               title={tStats(key)}
               value={totals.recipients ? `${percent(totals[key], totals.recipients)}%` : '—'}
-              chart={<Bar total={totals.recipients} parts={[[totals[key], 'bg-primary']]} />}
+              chart={<Bar total={totals.recipients} parts={[[totals[key], 'bg-(--ink-3)']]} />}
               foot={tCalls('answeredFoot', { count: totals[key], total: totals.recipients })}
             />
           ))}
@@ -227,11 +227,11 @@ export default function BroadcastsPage() {
               <TableRow className="border-border hover:bg-transparent">
                 <TableHead className="text-muted-foreground">{t('table.name')}</TableHead>
                 <TableHead className="hidden text-muted-foreground md:table-cell">{t('table.template')}</TableHead>
-                <TableHead className="hidden text-right text-muted-foreground sm:table-cell">
+                <TableHead className="hidden text-muted-foreground sm:table-cell">
                   {t('table.recipients')}
                 </TableHead>
-                <TableHead className="hidden text-muted-foreground lg:table-cell">{t('table.delivery')}</TableHead>
                 <TableHead className="hidden text-muted-foreground lg:table-cell">{t('table.read')}</TableHead>
+                <TableHead className="hidden text-muted-foreground lg:table-cell">{tStats('replied')}</TableHead>
                 <TableHead className="text-muted-foreground">{t('table.status')}</TableHead>
                 <TableHead className="hidden text-muted-foreground sm:table-cell">{t('table.date')}</TableHead>
               </TableRow>
@@ -257,18 +257,18 @@ export default function BroadcastsPage() {
                     <TableCell className="hidden text-muted-foreground md:table-cell">
                       {broadcast.template_name}
                     </TableCell>
-                    <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                    <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                       {broadcast.total_recipients}
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
                       <RateCell
-                        value={broadcast.delivered_count}
+                        value={broadcast.read_count}
                         total={broadcast.total_recipients}
                       />
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
                       <RateCell
-                        value={broadcast.read_count}
+                        value={broadcast.replied_count}
                         total={broadcast.total_recipients}
                       />
                     </TableCell>

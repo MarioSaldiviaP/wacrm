@@ -14,6 +14,8 @@ import type { DemoRecord } from '@/lib/voice/demo'
 // Everything is relative to now. Hours ago are told in days: under 24 is
 // always today, under 48 the working day before. `{2}` inside a text is the
 // second working day from today, as whoever says it would («el jueves»).
+// Nobody is left waiting: the assistant answers every message, and what only
+// a person can decide goes on as a task, one per world (`handoff`).
 // Companies, people, prices and figures are invented; the repository is
 // public, so a real client's name never goes in a world.
 // ============================================================
@@ -72,9 +74,9 @@ export interface DemoPerson {
   deal?: { title: string; stage: string; value: number; lost?: string; why?: string }
   /** Oldest first. */
   chat?: Line[]
-  /** They asked for a person: what the assistant left written. */
+  /** Only a person can decide it: what the assistant left written. It had answered them already. */
   handoff?: string
-  /** What the assistant suggests answering them. */
+  /** What the assistant suggests that person write. */
   reply?: string
   /** `due`: how many working days from today. */
   todo?: [kind: CareKind, title: string, status: CareStatus, due: number, waitsOn: 'us' | 'customer', source: 'team' | 'agent', hoursAgo: number][]
@@ -212,31 +214,35 @@ function everybody(world: DemoWorld): DemoPerson[] {
   const rest = world.rest.map(([company, name, tag, zone, seller, last, every, monthly, noBuy], i): DemoPerson => {
     // An order came out of its chat; whoever stopped buying was asked these days.
     const from = noBuy ? (1 + (i % 4)) * 24 + 6 + (i % 12) : last * 24 + 1 + (i % 5)
-    const said: Said[] = noBuy
-      ? [['b', `Hola {n}. ${world.ask}`], ['c', world.why[noBuy]], ['b', 'Gracias por contarme, {n}. Lo dejo anotado para el equipo.']]
-      : world.usual[i % world.usual.length]
+    // Who didn't answer the chat is called, and what they say on the phone isn't asked again.
+    const called = !!noBuy && i % 2 === 0
+    const said: Said[] = called
+      ? [['b', `Hola {n}. ${world.ask}`], ['b', 'Gracias por atenderme, {n}. Dejé anotado lo que me contaste.']]
+      : noBuy
+        ? [['b', `Hola {n}. ${world.ask}`], ['c', world.why[noBuy]], ['b', 'Gracias por contarme, {n}. Lo dejo anotado para el equipo.']]
+        : world.usual[i % world.usual.length]
     return {
       company, name, tag, zone, seller, noBuy,
       // Whoever writes first is answering the broadcast.
       campaign: !noBuy && said[0][0] === 'c',
       buys: [last, every, monthly],
-      chat: said.map(([who, text], k): Line => [who, text, from - k * 0.12]),
+      chat: said.map(([who, text], k): Line => [who, text, called && !k ? from + 24 : from - k * 0.12]),
       ...(!noBuy && last <= 12 && { todo: [['order', world.order, last < 1 ? 'doing' : 'done', last < 1 ? 1 : -last, 'us', 'agent', from]] }),
-      ...(noBuy && i % 2 === 0 && {
+      ...(called && {
         call: {
-          hoursAgo: from + 3,
+          hoursAgo: from + 1,
           minutes: 0.8,
           scenario: 'Se salió de su ritmo de siempre',
           objective: 'Saber por qué y qué falta para que vuelva',
-          summary: `${world.why[noBuy]}. Motivo anotado en su ficha.`,
+          summary: `${world.why[noBuy!]}. Motivo anotado en su ficha.`,
           interest: 'low',
-          pain: world.why[noBuy],
+          pain: world.why[noBuy!],
           lines: [
             ['a', `Hola {n}, soy Sophie, asistente con inteligencia artificial de ${world.company}. ¿Tienes un minuto?`],
             ['u', 'Sí, dígame'],
             ['a', world.ask],
-            ['u', world.why[noBuy]],
-            ['a', 'Gracias por la franqueza. Lo dejo anotado y el equipo te escribe por WhatsApp.'],
+            ['u', world.why[noBuy!]],
+            ['a', 'Gracias por la franqueza. Lo dejo anotado para el equipo.'],
           ],
         },
       }),
@@ -328,7 +334,7 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
     })
     // What they were written about a visit takes its place among the rest.
     const chat = [
-      ...(p.chat ?? []).map(([who, text, ago]) => ({ who, text: say(text, ago), ago, at: moment(ago, now), auto: false })),
+      ...(p.chat ?? []).map(([who, text, ago]) => ({ who, text: say(text.replaceAll('{v}', visits[0]?.so.starts_at ? visitWhen(visits[0].so.starts_at, ZONE, 'es') : ''), ago), ago, at: moment(ago, now), auto: false })),
       ...visits.flatMap(({ so }) => VISIT_MESSAGES.flatMap((m) => {
         const sent = Date.parse(so[MARK[m]] ?? '')
         const facts = { name: p.name, startsAt: so.starts_at!, seller: so.seller }
@@ -354,18 +360,15 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
     rows.contact_tags.push({ contact_id: contactId, tag_id: tagId(p.tag) })
 
     if (last) {
-      const waits = last.who === 'c'
-      const closed = !waits && last.ago > 48
-      let unread = 0
-      while (chat.at(-1 - unread)?.who === 'c') unread++
+      const closed = last.ago > 48
       rows.conversations.push({
         id: chatId, ...own, contact_id: contactId,
         status: closed ? 'closed' : 'open',
         closed_at: closed ? iso(last.at) : null,
         // What just came in is still nobody's.
-        assigned_agent_id: waits && last.ago < 1 ? null : userId,
+        assigned_agent_id: last.ago < 1 && !p.handoff ? null : userId,
         last_message_text: last.text, last_message_at: iso(last.at),
-        unread_count: unread, created_at: came, first_inbound_at: wrote ? at(wrote) : null,
+        unread_count: 0, created_at: came, first_inbound_at: wrote ? at(wrote) : null,
         ai_autoreply_disabled: !!p.handoff, ai_handoff_summary: p.handoff ? say(p.handoff, last.ago) : null,
       })
       chat.forEach(({ who, text, ago, at: said, auto: sent }, k) => {
@@ -394,7 +397,7 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
       const moved = iso(Math.max(last?.at ?? moment(24, now), ...visits.map((v) => v.ended ?? 0)))
       const dealId = id()
       // Each step up to where they are, spread over the days it took. The first ones move on their own; the price, a person gives.
-      const steps = [...path.slice(0, path.indexOf(stage) + 1 || 2), ...(path.includes(stage) ? [] : [stage])]
+      const steps = [...path.slice(0, path.indexOf(stage) + 1 || 1), ...(path.includes(stage) ? [] : [stage])]
         .map((name) => ({ name, phase: name === stage && !lost ? dealPhase(status, { phase: meaning.get(name) }) : meaning.get(name)! }))
       if (lost) steps.push({ name: stage, phase: 'lost' })
       // Whoever already buys has done it at their own pace, before this chat.
@@ -446,7 +449,7 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
     for (const [kind, title, status, due, waits_on, source, ago] of p.todo ?? []) {
       rows.care_items.push({
         id: id(), ...mine, kind, title: say(title, ago), status, waits_on, source, created_at: at(ago), ...CARE,
-        due_at: dateOf(due < 0 ? daysBack(-due, now) : workday(due, now)), done_at: status === 'done' ? at(ago * 0.7) : null,
+        due_at: dateOf(due < 0 ? daysBack(-due, now) : workday(due, now)), done_at: status === 'done' ? iso(Math.min(now, Math.max(moment(ago * 0.7, now), moment(ago, now) + HOUR))) : null,
       })
     }
 

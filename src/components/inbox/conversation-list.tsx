@@ -1,5 +1,6 @@
 "use client";
 
+import { initialsOf } from "@/components/dashboard/initials";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -337,12 +338,8 @@ export function ConversationList({
           {companies.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger
-                className={cn(
-                  "inline-flex max-w-40 items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
-                  selectedCompany
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
+                data-on={selectedCompany ? "" : undefined}
+                className="pill h-7 max-w-40 gap-1 px-2.5 text-xs"
               >
                 <span className="truncate">{selectedCompany ?? t("company")}</span>
                 <ChevronDown className="h-3 w-3 shrink-0" />
@@ -471,7 +468,7 @@ function ConversationItem({
   const format = useFormatter();
   const contact = conversation.contact;
   const displayName = contact?.name || contact?.phone || t("unknown");
-  const initials = displayName.charAt(0).toUpperCase();
+  const initials = initialsOf(displayName);
 
   const handleClick = useCallback(() => {
     onSelect(conversation);

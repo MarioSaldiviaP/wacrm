@@ -24,17 +24,19 @@ export const corredora: DemoWorld = {
       deal: { title: 'Departamento 2D con terraza', stage: 'Visitó', value: 134000000 },
       chat: [
         ['c', 'Hola, me interesa el departamento con terraza', 119.6],
-        ['b', 'Hola Bárbara. ¿Te acomoda verlo a las 16:00 con Marcela?', 119.5],
+        ['b', 'Hola Bárbara. ¿Te acomoda verlo el {v} con Marcela?', 119.5],
         ['c', 'Sí, perfecto', 118.6],
         ['c', 'Sí, ahí estaré', 69.8],
         ['c', 'Me encantó', 1.8],
         ['b', 'Qué bueno. ¿Lo comprarías con crédito o con recursos propios?', 1.78],
         ['c', 'Crédito, ya aprobado. Quiero ofrecer un poco menos, ¿con quién hablo?', 0.7],
+        ['b', 'Con Marcela. Ya sabe que quieres ofrecer y que tu crédito está aprobado: te escribe hoy por aquí.', 0.69],
       ],
       visits: [{
         title: 'Departamento 2D con terraza', when: [-2, '16:00'], asked: 119.5, confirmed: 118, going: 69.8,
         outcome: { what: 'interested', note: 'Quiere ofrecer un poco menos', by: 'customer', hoursAgo: 0.7 },
       }],
+      todo: [['task', 'Recibir la oferta de Bárbara y llevársela a la dueña', 'todo', 0, 'us', 'agent', 0.69]],
       handoff: 'Quiere hacer una oferta por el departamento 2D con terraza. Crédito aprobado.',
       reply: 'Bárbara, soy del equipo de Quillay. ¿Qué monto tienes pensado? Hoy mismo se lo presento a la dueña y te cuento.',
       alert: ['handoff', 'Bárbara Leiva quiere hacer una oferta', 'Departamento 2D con terraza. Crédito aprobado, pide hablar con alguien.', 0.7],
@@ -47,12 +49,12 @@ export const corredora: DemoWorld = {
         ['c', 'Hola, buscamos casa de 4 dormitorios en Concón. Somos 5', 73.8],
         ['b', 'Hola Ignacio. ¿Para cuándo necesitan mudarse y qué no puede faltar?', 73.75],
         ['c', 'En marzo, por el colegio. Patio sí o sí', 73.3],
-        ['b', 'Tengo una con patio grande. ¿Les acomoda verla a las 11:00 con Marcela?', 73.25],
+        ['b', 'Tengo una con patio grande. ¿Les acomoda verla el {v} con Marcela?', 73.25],
         ['c', 'Ahí estaremos', 72.8],
         ['c', 'Nos gustó mucho. Queremos verla de nuevo con mis papás', 29.5],
         ['b', 'Claro. ¿Te llamo para coordinar y resolver las dudas del crédito?', 29.45],
         ['c', 'Sí, ahora puedo', 29],
-        ['b', 'Quedó anotado: segunda visita {2} a las 18:00, con tus papás. Marcela lleva el certificado de la casa.', 28.4],
+        ['b', 'Quedó anotado: segunda visita {2} a las 18:00, con tus papás. Marcela te muestra el muro norte y te cuenta lo que se sepa de él.', 28.4],
       ],
       alert: ['hot_lead', 'Ignacio Bravo quiere ver la casa otra vez', 'Casa 4D en Concón, crédito preaprobado. Segunda visita {2} a las 18:00.', 28.4],
       visits: [
@@ -60,14 +62,14 @@ export const corredora: DemoWorld = {
           title: 'Casa 4D con patio', when: [-2, '11:00'], asked: 73.25, confirmed: 72.5,
           outcome: { what: 'interested', note: 'Quieren verla con sus papás', by: 'customer', hoursAgo: 29.5 },
         },
-        { title: 'Segunda visita, con sus papás: llevar el certificado de la casa', when: [2, '18:00'], asked: 28.4 },
+        { title: 'Segunda visita, con sus papás: ver el muro norte', when: [2, '18:00'], asked: 28.4, confirmed: 28 },
       ],
       call: {
         hoursAgo: 28.8, minutes: 3.1, interest: 'high',
         scenario: 'Visitó la casa y quiere verla de nuevo con su familia', objective: 'Resolver dudas y fijar la segunda visita',
         summary: 'Son 5, se mudan en marzo por el colegio y tienen crédito preaprobado. Les preocupa la humedad del muro norte.',
         pain: 'No queremos comprar y tener que arreglar la casa al mes siguiente', questions: '¿Se ha arreglado el muro del norte? ¿Los gastos los paga quién?',
-        agreement: 'Segunda visita {2} a las 18:00', next: 'Llevar el certificado de la casa y mostrar el muro norte',
+        agreement: 'Segunda visita {2} a las 18:00', next: 'Mostrar el muro norte y contar lo que se sepa de él',
         lines: [
           ['a', 'Hola Ignacio, soy Sophie, asistente con inteligencia artificial de Quillay Propiedades. ¿Hablamos de la casa de Concón?'],
           ['u', 'Sí, nos encantó el patio'],
@@ -89,7 +91,7 @@ export const corredora: DemoWorld = {
       deal: { title: 'Departamento 3D remodelado', stage: 'Oferta', value: 131000000 },
       chat: [
         ['c', 'Hola, me interesa el departamento remodelado. ¿Se puede ver?', 124],
-        ['b', 'Hola Rodolfo, claro que sí. ¿Te acomoda a las 18:30 con Tomás?', 123.9],
+        ['b', 'Hola Rodolfo, claro que sí. ¿Te acomoda el {v} con Tomás?', 123.9],
         ['c', 'Sí, voy con mi señora', 123],
         ['c', 'Nos gustó a los dos. Ofrecemos 128 millones', 13],
         ['b', 'Recibido, Rodolfo. Tomás se lo presenta hoy al dueño.', 12.98],
@@ -122,7 +124,7 @@ export const corredora: DemoWorld = {
       deal: { title: 'Casa 3D con cocina grande', stage: 'Visitó', value: 180000000, why: 'Cocina muy chica' },
       chat: [
         ['c', 'Hola, me interesa la casa de Quilpué', 73.8],
-        ['b', 'Hola Carmen. ¿Te acomoda verla a las 18:00 con Marcela?', 73.7],
+        ['b', 'Hola Carmen. ¿Te acomoda verla el {v} con Marcela?', 73.7],
         ['c', 'Sí, gracias', 73],
         ['c', 'Linda, pero la cocina es muy chica', 26],
         ['b', 'Gracias, es justo lo que necesito saber. ¿Con una cocina más grande te interesa el mismo sector?', 25.98],
@@ -142,7 +144,7 @@ export const corredora: DemoWorld = {
       deal: { title: 'Departamento 2D cerca del plan', stage: 'Visitó', value: 98000000, why: 'Lo compara con otro' },
       chat: [
         ['c', 'Hola, busco un departamento de 2 dormitorios para mi mamá', 228],
-        ['b', 'Hola Claudia. Tengo uno con mucha luz, cerca del plan. ¿Te acomoda verlo a las 12:00 con Tomás?', 227.9],
+        ['b', 'Hola Claudia. Tengo uno con mucha luz, cerca del plan. ¿Te acomoda verlo el {v} con Tomás?', 227.9],
         ['c', 'Sí, gracias', 226.6],
       ],
       visits: [{
@@ -173,7 +175,7 @@ export const corredora: DemoWorld = {
       deal: { title: 'Casa 3D en arriendo', stage: 'Visitó', value: 780000, why: 'Queda lejos del trabajo' },
       chat: [
         ['c', 'Hola, ¿sigue disponible la casa con patio?', 300],
-        ['b', 'Hola Esteban, sí. ¿Te acomoda verla a las 18:00 con Marcela?', 299.9],
+        ['b', 'Hola Esteban, sí. ¿Te acomoda verla el {v} con Marcela?', 299.9],
         ['c', 'Ya, perfecto', 298.6],
       ],
       visits: [{
@@ -205,7 +207,7 @@ export const corredora: DemoWorld = {
       deal: { title: 'Departamento 2D', stage: 'Visitó', value: 118000000, lost: 'Crédito rechazado' },
       chat: [
         ['c', 'Hola, me interesa el departamento de 2 dormitorios. ¿Se puede ver?', 204],
-        ['b', 'Hola Gustavo, claro que sí. ¿Te acomoda a las 11:00 con Marcela?', 203.9],
+        ['b', 'Hola Gustavo, claro que sí. ¿Te acomoda el {v} con Marcela?', 203.9],
         ['c', 'Sí, ahí estaré', 203],
         ['c', 'Me gustó. Voy a ver el crédito con mi banco', 56],
         ['b', 'Qué bueno, Gustavo. Te escribo para saber cómo te va.', 55.95],
@@ -230,10 +232,10 @@ export const corredora: DemoWorld = {
         ['c', 'En Quilpué, 3 dormitorios', 8],
         ['b', '¿Te acomoda que Tomás la vea {2} en la tarde?', 7.98],
         ['c', 'Sí, después de las 4', 7.5],
-        ['b', 'Agendado para {2} después de las 4.', 7.48],
+        ['b', 'Le pido a Tomás {2} después de las 4 y te confirmo la hora por aquí.', 7.48],
       ],
       visits: [{ title: 'Ver la casa de Norma y tasarla, después de las 4', asked: 7.5 }],
-      alert: ['demo', 'Norma Vidal quiere vender su casa', 'Casa de 3 dormitorios en Quilpué. Visita {2} después de las 4.', 7.5],
+      alert: ['demo', 'Norma Vidal quiere vender su casa', 'Casa de 3 dormitorios en Quilpué. Pide la visita {2} después de las 4: falta confirmarla.', 7.5],
     },
     {
       name: 'Antonella Ruiz', company: 'Busca arriendo', tag: 'Arriendo', zone: 'Concón',
@@ -251,7 +253,7 @@ export const corredora: DemoWorld = {
       deal: { title: 'Departamento 2D vista al mar', stage: 'Cliente', value: 142000000 },
       chat: [
         ['c', 'Ya firmamos, gracias por todo', 82],
-        ['p', 'Felicitaciones, Beatriz. Las llaves están listas {1}.', 81.5],
+        ['p', 'Felicitaciones, Beatriz. Las llaves ya están listas.', 81.5],
         ['c', 'Qué emoción. ¿Ustedes me lo pueden arrendar?', 81],
         ['b', 'Sí, lo administramos por ti. Marcela te cuenta cómo cuando pases por las llaves.', 80.95],
       ],
@@ -292,7 +294,7 @@ export const corredora: DemoWorld = {
     },
     {
       name: 'Patricia Olguín', company: 'Busca casa de 3 dormitorios', tag: 'Compra', zone: 'Concón', seller: 'Tomás Arancibia',
-      deal: { title: 'Casa 3D cerca del colegio', stage: 'Visita agendada', value: 198000000 },
+      deal: { title: 'Casa 3D cerca del colegio', stage: 'Interesado', value: 198000000 },
       chat: [
         ['c', 'Me interesa la casa que está cerca del colegio, ¿la puedo ver?', 268],
         ['b', 'Hola Patricia, claro que sí. ¿Te acomoda en la semana o el sábado?', 267.95],
@@ -314,11 +316,11 @@ export const corredora: DemoWorld = {
     ['Dueño de 2 departamentos', 'Hernán Abarca', 'Propietario', 'Concón', 'Marcela Duarte', 6, 30, 112000],
     ['Dueña de un departamento', 'Inés Barrera', 'Propietario', 'Viña del Mar', 'Marcela Duarte', 74, 30, 52000, 'Lo ve por su cuenta'],
     ['Teatro del Cerro · artistas en gira', 'Gabriela Montt', 'Empresa', 'Valparaíso', 'Tomás Arancibia', 9, 30, 210000],
-    ['Dueño de una oficina', 'Raimundo Vega', 'Propietario', 'Viña del Mar', 'Marcela Duarte', 0, 30, 97000],
+    ['Dueño de una oficina', 'Raimundo Vega', 'Propietario', 'Viña del Mar', 'Marcela Duarte', 1, 30, 97000],
   ],
   usual: [
-    [['c', 'Necesitamos otro departamento para alguien que llega el próximo mes'], ['b', 'Hola {n}. ¿Misma comuna y presupuesto de la última vez?'], ['c', 'Sí, lo mismo'], ['b', 'Te mando opciones hoy.']],
-    [['c', 'Hola, ¿tienen algo para dos personas desde el lunes?'], ['b', 'Sí, {n}, dos opciones cerca de la última. ¿Las ves mañana?'], ['c', 'Mándame las fotos no más, confío'], ['b', 'Ahí van. Me dices cuál reservo.']],
+    [['c', 'Necesitamos otro departamento para alguien que llega el próximo mes'], ['b', 'Hola {n}. ¿Misma comuna y presupuesto de la última vez?'], ['c', 'Sí, lo mismo'], ['b', 'Tengo uno en el mismo edificio, con el mismo valor. ¿Lo reservo?'], ['c', 'Sí, resérvalo'], ['b', 'Reservado a tu nombre, {n}.']],
+    [['c', 'Hola, ¿tienen algo para dos personas desde el lunes?'], ['b', 'Sí, {n}, dos opciones cerca de la última. ¿Las ves mañana?'], ['c', 'Mándame las fotos no más, confío'], ['b', 'Ahí van. ¿Cuál te reservo?'], ['c', 'La primera'], ['b', 'Reservada a tu nombre, {n}.']],
     [['b', 'Hola {n}, el arriendo de este mes ya está depositado y te mandé la liquidación.'], ['c', 'Recibido, gracias'], ['b', 'Que tengas buen día.']],
     [['b', 'Hola {n}, tu arrendatario ya pagó. Te deposito hoy.'], ['c', 'Excelente, gracias'], ['b', 'Te llega la liquidación por aquí.']],
   ],

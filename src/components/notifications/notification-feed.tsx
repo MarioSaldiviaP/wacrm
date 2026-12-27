@@ -224,7 +224,7 @@ export function NotificationFeed({ panel = false }: { panel?: boolean }) {
         .slice(0, IN_PANEL)
     : notifications;
   const list = (
-    <ul className={panel ? "-mx-3 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2 xl:grid-cols-3" : "space-y-1"}>
+    <ul className={panel ? cn("-mx-3 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2", shown.length > 2 && "xl:grid-cols-3") : "space-y-1"}>
       {shown.map((n) => {
         const Icon = TYPE_ICON[n.type] ?? Bell;
         const isUnread = !n.read_at;

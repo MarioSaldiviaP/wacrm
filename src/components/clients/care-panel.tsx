@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/use-auth'
 import { useVisits } from '@/hooks/use-visits'
-import { CARE_KINDS, isLapsed, isOverdue, momentOf, moveItem, readAmount, rhythm, type CareItem, type CareKind } from '@/lib/clients/care'
+import { CARE_KINDS, dayOf, isLapsed, isOverdue, momentOf, moveItem, readAmount, rhythm, type CareItem, type CareKind } from '@/lib/clients/care'
 import type { ClientFile } from '@/lib/clients/file'
 import { formatCurrency } from '@/lib/currency'
 import { createClient } from '@/lib/supabase/client'
@@ -33,17 +33,17 @@ export function DueLine({ item, now }: { item: CareItem; now: number }) {
   const tVisits = useTranslations('Visits')
   const format = useFormatter()
   const late = isOverdue(item, now)
+  const today = item.due_at === dayOf(now)
   const day = item.starts_at
     ? format.dateTime(new Date(item.starts_at), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-    : item.due_at && format.dateTime(new Date(`${item.due_at}T12:00:00`), { day: 'numeric', month: 'short' })
+    : today ? t('dueToday') : item.due_at && format.dateTime(new Date(`${item.due_at}T12:00:00`), { day: 'numeric', month: 'short' })
   return (
-    <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+    <span title={item.source === 'agent' ? t('byAgent') : undefined} className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
       {day && item.status !== 'done' && (
-        <span className={cn('tabular-nums', late && 'font-medium text-status-warning')}>{late && `${t('late')} · `}{day}</span>
+        <span className={cn('tabular-nums', late ? 'font-medium text-status-warning' : today && 'font-medium text-foreground')}>{late && `${t('late')} · `}{day}</span>
       )}
       {item.outcome && <span className="font-medium text-primary">{tVisits(`outcome.${item.outcome}`)}</span>}
       {item.waits_on === 'customer' && item.status !== 'done' && !item.starts_at && <span>{t('onCustomer')}</span>}
-      {item.source === 'agent' && <span>{t('byAgent')}</span>}
     </span>
   )
 }

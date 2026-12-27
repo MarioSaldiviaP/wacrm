@@ -31,8 +31,7 @@ describe.each(INDUSTRIES.map((i) => [i.id, i.erp] as const))('%s', (id, erp) => 
     expect(rows.deals.some((d) => d.status === 'open' && NOW - Date.parse(String(d.updated_at)) > STOPPED_MS), 'somebody to push').toBe(true)
     // Without what they buy in a month, Clientes would count the sale as if it came every month.
     expect(rows.deals.filter((d) => d.status === 'won').every((d) => of('customer_care', d.contact_id).length)).toBe(true)
-    expect(rows.conversations.some((c) => c.unread_count), 'somebody waits').toBe(true)
-    expect(rows.conversations.some((c) => c.ai_handoff_summary), 'somebody asked for a person').toBe(true)
+    expect(rows.conversations.filter((c) => c.ai_handoff_summary), 'one thing only a person can decide').toHaveLength(1)
     expect(rows.notifications.some((n) => n.type === 'ai_agent_hot_lead')).toBe(true)
     // What the system wrote on its own, and which of it came from its automation.
     expect(rows.messages.filter((m) => m.sender_type === 'bot' && !m.ai_generated).length).toBeGreaterThan(5)
@@ -113,8 +112,25 @@ describe.each(INDUSTRIES.map((i) => [i.id, i.erp] as const))('%s', (id, erp) => 
     expect(rows.contacts.every((c) => /^5690\d{7}$/.test(String(c.phone)))).toBe(true)
   })
 
-  it('has an answer ready for everybody who waits', () => {
-    for (const chat of rows.conversations.filter((c) => c.unread_count)) {
+  it('leaves nobody waiting, and asks nothing twice', () => {
+    for (const chat of rows.conversations) {
+      const name = String(rows.contacts.find((c) => c.id === chat.contact_id)!.name)
+      const said = rows.messages.filter((m) => m.conversation_id === chat.id)
+      expect(said.at(-1)!.sender_type, name).not.toBe('customer')
+      expect(chat.unread_count, name).toBe(0)
+      // What they said on the phone isn't asked again in the chat.
+      const call = of('voice_calls', chat.contact_id).find((c) => c.status === 'done')
+      if (call) expect(said.filter((m) => String(m.created_at) > String(call.started_at) && /¿Qué pasó\?/.test(String(m.content_text))), name).toEqual([])
+    }
+    // What a person has to decide is somebody's task, and the team knows.
+    for (const chat of rows.conversations.filter((c) => c.ai_handoff_summary)) {
+      expect(of('care_items', chat.contact_id).some((i) => i.status !== 'done' && i.waits_on === 'us')).toBe(true)
+      expect(of('notifications', chat.contact_id).some((n) => n.type === 'ai_agent_handoff')).toBe(true)
+    }
+  })
+
+  it('has an answer ready for whoever goes to a person', () => {
+    for (const chat of rows.conversations.filter((c) => c.ai_handoff_summary)) {
       const phone = String(rows.contacts.find((c) => c.id === chat.contact_id)!.phone)
       expect(demoReply(world, phone, NOW)).toBeTruthy()
     }

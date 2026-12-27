@@ -131,6 +131,7 @@ export function Header({ onOpenSidebar, onToggleControl, controlOpen, onOpenSear
       </button>
       <button
         type="button"
+        data-control-toggle
         onClick={onToggleControl}
         aria-expanded={controlOpen}
         aria-label={t("control")}

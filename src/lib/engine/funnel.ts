@@ -1,4 +1,4 @@
-import { asideIds, customerIds, isAsideStage, reachOf, type Phase } from '@/lib/pipeline-path'
+import { arrivals, asideIds, customerIds, isAsideStage, reachOf, type Move, type Phase } from '@/lib/pipeline-path'
 import type { Origin } from './origin'
 
 // The whole business as one funnel: the conversation first, then the
@@ -21,6 +21,8 @@ export interface FunnelDeal {
   lost?: boolean
   /** When it last changed. */
   at?: string
+  /** Its changes of stage, the oldest first. */
+  moves?: Move[]
 }
 export interface FunnelPerson {
   id: string
@@ -33,10 +35,12 @@ export interface FunnelPerson {
   origin?: Origin
   /** They have a deal on its way: whoever only talks has nothing to stop. */
   deal?: boolean
+  /** When they got to each step, by its key. */
+  went?: Record<string, string>
 }
 export interface FunnelStep {
   key: string
-  /** The stage's own name; the conversation has none. */
+  /** The stage's own name; without a pipeline, the conversation has none. */
   name?: string
   /** Whoever is here already bought. */
   customers?: boolean
@@ -53,19 +57,24 @@ export interface FunnelStep {
 export const stepHref = (step: Pick<FunnelStep, 'key' | 'customers'>, range: number) =>
   step.customers ? '/customers' : `/dashboard/people?step=${step.key}&range=${range}`
 
-/** `stages`: the pipeline's, in order. Its first one is where everybody enters: here, the conversation. */
+/**
+ * `stages`: the pipeline's, in order. Its first one is where everybody enters: here, the conversation.
+ * `buyers`: who buys already, pipeline or not. When they write they are where customers are, unless something new of theirs is on its way.
+ */
 export function clientFunnel(
   messages: FunnelMessage[],
   deals: FunnelDeal[],
   stages: { id: string; name: string; phase?: Phase | null }[],
+  buyers: ReadonlySet<string> = new Set(),
 ): FunnelStep[] {
   const path = stages.filter((s) => !isAsideStage(s))
   const aside = asideIds(stages)
   const customers = customerIds(path)
   // To be on a list, or to talk, is the conversation itself, whatever they call it.
+  const talks = (s: (typeof path)[number], i: number) => i === 0 || s.phase === 'listed' || s.phase === 'talking'
   const steps: Pick<FunnelStep, 'key' | 'name' | 'customers'>[] = [
-    { key: 'talking' },
-    ...path.filter((s, i) => i > 0 && s.phase !== 'listed' && s.phase !== 'talking').map((s) => ({ key: s.id, name: s.name, customers: customers.has(s.id) })),
+    { key: 'talking', name: path.filter(talks).at(-1)?.name },
+    ...path.filter((s, i) => !talks(s, i)).map((s) => ({ key: s.id, name: s.name, customers: customers.has(s.id) })),
   ]
 
   const people = new Map<string, { person: FunnelPerson; step: number; last: string }>()
@@ -83,8 +92,8 @@ export function clientFunnel(
     if (!p) continue
     if (d.at && Date.parse(d.at) > Date.parse(p.last)) p.last = d.at
     if (d.lost) {
-      // Unless another deal of theirs still is, they are not on the way.
-      if (!going.has(d.contactId)) parked.add(p.person.id)
+      // Unless another deal of theirs still is, they are not on the way. Whoever buys lost that sale, not the customer.
+      if (!going.has(d.contactId) && !buyers.has(p.person.id)) parked.add(p.person.id)
       continue
     }
     if (!d.won) {
@@ -92,8 +101,13 @@ export function clientFunnel(
       else p.person.deal = true
     }
     const got = path[reachOf(path, { stage_id: d.stageId, status: d.won ? 'won' : 'open' })]
-    p.step = Math.max(p.step, steps.findIndex((s) => s.key === got?.id))
+    const step = Math.max(0, steps.findIndex((s) => s.key === got?.id))
+    if (step < p.step) continue
+    p.step = step
+    if (d.moves?.length) p.person.went = Object.fromEntries([...arrivals(path, d.moves)].map(([i, m]) => [steps.find((s) => s.key === path[i].id)?.key ?? 'talking', m.at]))
   }
+  const home = steps.findLastIndex((s) => s.customers)
+  for (const p of people.values()) if (home > 0 && buyers.has(p.person.id) && !p.person.deal && !parked.has(p.person.id)) p.step = home
 
   const all = [...people.values()].sort((a, b) => Date.parse(b.last) - Date.parse(a.last))
   const stay = (i: number, left: boolean) => all.filter((p) => p.step === i && parked.has(p.person.id) === left).map((p) => ({ ...p.person, at: p.last }))

@@ -63,11 +63,7 @@ export function KpiTile({
 }) {
   return (
     <div className="group relative min-w-0">
-      <p className="text-[28px] leading-none font-light tracking-tight tabular-nums">
-        {value}
-        {unit ? <span className="ml-2 text-sm font-normal text-(--ink-2)">{unit}</span> : null}
-      </p>
-      <div className="mt-2 flex items-center gap-1.5 text-sm text-(--ink-2) transition-colors group-hover:text-foreground">
+      <div className="flex items-center gap-1.5 text-sm text-(--ink-2) transition-colors group-hover:text-foreground">
         <Link href={href} className="truncate after:absolute after:-inset-3 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
           {title}
         </Link>
@@ -81,7 +77,11 @@ export function KpiTile({
           <TooltipContent>{info}</TooltipContent>
         </Tooltip>
       </div>
-      <p className="mt-1 mb-3 flex items-center gap-1.5 text-xs text-(--ink-3)">
+      <p className="mt-2 text-[28px] leading-none font-light tracking-tight tabular-nums">
+        {value}
+        {unit ? <span className="ml-2 text-sm font-normal text-(--ink-2)">{unit}</span> : null}
+      </p>
+      <p className="mt-2 mb-3 flex items-center gap-1.5 text-xs text-(--ink-3)">
         <DeltaBadge change={change} />
         <span className="truncate">{comparisonLabel}</span>
       </p>

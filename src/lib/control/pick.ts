@@ -15,3 +15,14 @@ export function pickOption(typed: string, labels: string[]): number | null {
   const hits = labels.flatMap((l, i) => (` ${plain(l)}`.includes(` ${said}`) ? [i] : []))
   return hits.length === 1 ? hits[0] : null
 }
+
+const CALL = /^(?:ll[aá]ma(?:r|le|l[oa])?|call|phone|liga(?:r)?|ligue)\s+(?:(?:a|al|la|las|el|los|para|o|os|as|to|the)\s+)*/i
+const SHOW = /^(?:abre|abrir|abra|muestra(?:me)?|mu[eé]stra(?:me)?|mostrar|mostre|ver|ve|ir|vamos|busca(?:r)?|busque|encuentra|open|show(?: me)?|go|find|look for)\s+(?:(?:a|al|la|las|el|los|to|the|o|os|as|para)\s+)*/i
+
+/** An order in plain words: whether it asks to call somebody, and what is left once the verb is gone. */
+export function orderOf(text: string): { call: boolean; what: string } {
+  const said = text.trim().replace(/[.!?¿¡]+$/, '')
+  const call = said.replace(CALL, '')
+  if (call !== said && call) return { call: true, what: call }
+  return { call: false, what: said.replace(SHOW, '') || said }
+}

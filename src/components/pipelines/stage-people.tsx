@@ -71,9 +71,10 @@ export function StagePeople({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
+  const ready = !!data
   useEffect(() => {
     if (!settled) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [stage.id, settled])
+  }, [stage.id, settled, ready])
 
   const still = stage.people.filter((id) => stageOf.get(id)?.id === stage.id).length
   return (

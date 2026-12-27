@@ -47,8 +47,10 @@ export function ClientCard({
   side: ReactNode
 }) {
   const t = useTranslations('Clients')
+  const tCare = useTranslations('Care')
   const format = useFormatter()
   const next = latestCall(file)?.next_step
+  const why = file.customer_care?.no_buy_reason
   const at = lastContact(file)
   // Full ink for whoever needs something; the rest are there to be found.
   const state = clientState(file, now)
@@ -74,7 +76,7 @@ export function ClientCard({
         <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-[translate,color] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" aria-hidden />
       </span>
       <span className="line-clamp-2 min-h-10 text-sm text-muted-foreground">
-        {next ? <><b className={cn('font-medium', asks && 'text-foreground')}>{t('next')}:</b> {next}</> : latestChat(file)?.last_message_text || t('noMessages')}
+        {next ? <><b className={cn('font-medium', asks && 'text-foreground')}>{t('next')}:</b> {next}</> : why ? <><b className={cn('font-medium', asks && 'text-foreground')}>{tCare('why')}:</b> {why}</> : latestChat(file)?.last_message_text || t('noMessages')}
       </span>
       <span className="mt-auto flex w-full flex-wrap items-center justify-between gap-2">
         <span className={cn('min-w-0', asks && 'font-semibold text-foreground')}>{side}</span>

@@ -66,7 +66,7 @@ export function StageHead({
           )}
         />
       )}
-      <span className="mt-1 flex items-baseline gap-2">
+      <span className={cn('mt-1 flex items-baseline gap-2', quiet && 'h-8 items-end')}>
         {mark ? (
           <span className="text-2xl leading-none font-light tracking-tight tabular-nums">{mark}</span>
         ) : (

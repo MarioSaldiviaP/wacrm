@@ -1,11 +1,11 @@
 'use client'
 
 import { Children, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 
 import type { Medium } from '@/lib/contacts/media'
 import type { Share, WayKey } from '@/lib/engine/origin'
-import { GATE, HUB, type Traveler } from '@/lib/stream'
+import { GATE, HUB, OUT, type Traveler } from '@/lib/stream'
 import { cn } from '@/lib/utils'
 import { AgentNode, type AgentWork } from './agent-node'
 import { usePicked, WaysIn, type WayIn } from './origins'
@@ -59,6 +59,7 @@ export function ProcessMap({
   chosen,
   onPick,
   tell,
+  went,
   paused,
   min = '10rem',
   told = false,
@@ -93,6 +94,8 @@ export function ProcessMap({
   onPick?: (id: string) => void
   /** What to say about one of them under their name. */
   tell?: (id: string) => ReactNode
+  /** When one of them got to each stage: with them in front, the stages tell their way instead of how many there are. */
+  went?: (id: string) => readonly (string | undefined)[]
   paused?: boolean
   /** The narrowest a stage can be. */
   min?: string
@@ -104,6 +107,7 @@ export function ProcessMap({
   children?: ReactNode
 }) {
   const t = useTranslations('Origins')
+  const format = useFormatter()
   const lead = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => void box.current?.scrollTo({ left: told ? box.current.scrollWidth : 0, behavior: 'smooth' }), [told, stages.length])
@@ -133,8 +137,16 @@ export function ProcessMap({
     const i = Math.floor(((x - box.left - left) / (box.width - left)) * columns)
     setAt(i < 0 ? null : Math.min(i, columns - 1))
   }
-  const front = at ?? rest ?? null
-  const back = (i: number) => at !== null && at !== i && 'opacity-55'
+  // Looking at a stage asks about everybody in it; at a line or a name, about them.
+  const [heads, setHeads] = useState<string | null>(null)
+  // Only while that stage is still there: a line of somebody else changes them all.
+  const one = went && !stages.some((s) => s.key === heads) && lit?.size === 1 ? people.find((p) => lit.has(p.id)) : undefined
+  const days = one && went!(one.id)
+  const far = one && (one.at === OUT ? days!.findLastIndex(Boolean) : one.at)
+  const front = one ? (one.at === OUT ? null : one.at) : (at ?? rest ?? null)
+  const back = (i: number) => (far !== undefined ? i > far && 'opacity-35' : at !== null && at !== i && 'opacity-55')
+  /** What a stage says of them: the day they got there, that they went through it, or that it is still to come. */
+  const stamp = (i: number) => (far === undefined ? undefined : i > far ? '–' : days![i] ? format.dateTime(new Date(days![i]), { day: 'numeric', month: 'short' }) : '✓')
 
   const total = typeof came === 'number' ? came : people.length
   return (
@@ -155,7 +167,7 @@ export function ProcessMap({
         {work && (
           <StageHead
             quiet
-            className="pl-0"
+            className={cn('pl-0', one && 'opacity-35')}
             name={way?.name ?? cameAs ?? t('title')}
             here={way?.count ?? total}
             mark={typeof came === 'string' ? came : undefined}
@@ -169,13 +181,17 @@ export function ProcessMap({
             <StageHead
               key={key}
               {...stage}
+              {...(one && { mark: stamp(i), sets: undefined })}
               quiet
-              className={cn(back(i))}
+              className={cn(!work && i === 0 && 'pl-0', back(i))}
               focus={front === i}
               here={way ? way.here[i] : (here ?? inside.length)}
-              stopped={told ? 0 : inside.filter((p) => !p.moving && (!way || group?.has(p.id))).length}
-              note={typeof note === 'function' ? note(way) : note}
-              onLit={(on) => onLit(on && inside.length ? new Set(inside.map((p) => p.id)) : null)}
+              stopped={told || one ? 0 : inside.filter((p) => !p.moving && (!way || group?.has(p.id))).length}
+              note={one ? '' : typeof note === 'function' ? note(way) : note}
+              onLit={(on) => {
+                setHeads(on ? key : null)
+                onLit(on && inside.length ? new Set(inside.map((p) => p.id)) : null)
+              }}
             />
           )
         })}
@@ -203,7 +219,7 @@ export function ProcessMap({
         {work && (out || foot || children) && <div className={cn(!told && STAY, !told && !out && 'max-sm:hidden')}>{out}</div>}
         {foot && <div className={cn(STAY, '-col-end-1', work ? 'sm:col-start-2' : 'sm:col-start-1')}>{foot}</div>}
         {Children.map(children, (cell, i) => (
-          <div className={cn('relative grid min-w-0 transition-opacity duration-220', work && !told && 'max-sm:hidden', back(i))}>{cell}</div>
+          <div className={cn('relative grid min-w-0 transition-opacity duration-220', work && !told && 'max-sm:hidden', one ? i !== front && 'opacity-35' : back(i))}>{cell}</div>
         ))}
       </div>
     </div>

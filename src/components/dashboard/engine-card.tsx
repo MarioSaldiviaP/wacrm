@@ -33,6 +33,7 @@ export function EngineCard({ range }: { range: number }) {
   const t = useTranslations('Engine')
   const tStream = useTranslations('Stream')
   const tBoard = useTranslations('Pipelines.board')
+  const tCard = useTranslations('Pipelines.card')
   const { data, now } = usePolled<EngineData>(`/api/engine?range=${range}`, 15_000)
   const { data: funnel } = usePolled<{ steps: Step[]; sources: Source[] }>(`/api/engine/funnel?range=${range}`, 60_000)
   const [paused, setPaused] = useState(false)
@@ -90,11 +91,12 @@ export function EngineCard({ range }: { range: number }) {
             const person = personOf(id)
             return person && (
               <>
-                {person.origin && <CameFrom origin={person.origin} className="flex text-foreground/85" />}
-                {person.last && <span className="line-clamp-2">{person.last}</span>}
+                {person.last && <span className="line-clamp-2"><b className="font-medium text-foreground/85">{tCard('next.said')}: </b>{person.last}</span>}
+                {person.origin && <CameFrom origin={person.origin} className="mt-1 flex text-foreground/85" />}
               </>
             )
           }}
+          went={(id) => steps.map((s) => personOf(id)?.went?.[s.key])}
           onPick={(id) => {
             const person = personOf(id)
             if (person) router.push(person.href)

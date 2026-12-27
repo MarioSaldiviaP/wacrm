@@ -638,7 +638,7 @@ function InboxPageInner() {
   const hasActiveConv = !!activeConversation;
 
   return (
-    <div data-full className="flex h-full flex-col overflow-hidden">
+    <div data-full data-chats className="flex h-full flex-col overflow-hidden">
       <h1 className="sr-only">{tNav("inbox")}</h1>
       {/* WhatsApp connection banner — in the flex column, not absolute,
           so it pushes the panels down instead of overlapping them. */}

@@ -271,7 +271,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
         </div>
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-6 pl-3 max-xl:contents">
-        {deal ? <Way stages={stages} deal={deal} items={file.care_items} /> : <span className="flex-1" />}
+        {deal ? <Way stages={stages} deal={deal} items={file.care_items} /> : <span className="flex-1 max-xl:hidden" />}
         <div className="flex shrink-0 items-center gap-1">
           {onStep && (
             <>

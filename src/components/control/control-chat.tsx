@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { useCan } from '@/hooks/use-can'
 import { useVoiceConfig } from '@/hooks/use-voice-config'
-import { dayOf, isDue, type CareKind } from '@/lib/clients/care'
+import { dayOf, isDue, type CareItem, type CareKind } from '@/lib/clients/care'
 import { isCustomerDeal, loadCustomers, loadFiles, loadService, loadStages } from '@/lib/clients/file'
 import { isScreen, loadBriefing, SCREENS, stopsOf, type BriefingFacts, type StopKey } from '@/lib/control/briefing'
 import { canDictate, dictate } from '@/lib/control/dictate'
@@ -159,6 +159,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       setTyped(kept.typed)
       // What waited its turn asks before it goes on: nobody knows how long ago that was.
       setQueue((kept.queue ?? []).map((text) => ({ text, from: '' })))
+      // They are asked about instead of greeting.
+      if (kept.queue?.length) started.current = true
       if (!kept.lines.length) return
       nextId.current = kept.lines.at(-1)!.id + 1
       started.current = true
@@ -659,12 +661,23 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const now = Date.now()
     const next = dayOf(now + 86_400_000)
     const { files } = await loadService(createClient())
-    const items = files.filter((f) => !whose || f.id === whose).flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && (kind === 'late' || i.kind === kind || (whose && kind === 'order' && i.kind === 'delivery')) && (day === 'tomorrow' ? i.due_at === next : kind !== 'late' && !day ? true : isDue(i, now))).map((i) => ({ f, i })))
+    const ofKind = (i: CareItem) => kind === 'late' || i.kind === kind || (!!whose && kind === 'order' && i.kind === 'delivery')
+    const items = files.filter((f) => !whose || f.id === whose).flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && ofKind(i) && (day === 'tomorrow' ? i.due_at === next : (whose || kind !== 'late') && !day ? true : isDue(i, now))).map((i) => ({ f, i })))
     const some = items.slice(0, 6)
     // Of one person, how each stands and for when.
-    if (whose && items.length > 0) return {
-      text: some.map(({ i }) => `${i.title}\n${[tCare(`status.${i.status}`), i.due_at && format.dateTime(new Date(`${i.due_at}T12:00:00`), { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}`).join('\n'),
-      options: [...someone([some[0].f]), seeIt(`/service?kind=${some[0].i.kind}`), back()],
+    if (whose) {
+      const who = files.find((f) => f.id === whose) ?? (await everybody()).find((p) => p.id === whose)
+      // With nothing open, the last one closed is what they ask about.
+      const last = files.find((f) => f.id === whose)?.care_items.filter((i) => i.status === 'done' && ofKind(i)).sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''))[0]
+      const told = items.length > 0 ? some.map(({ i }) => i) : last ? [last] : []
+      const at = (i: CareItem) => (i.status === 'done' ? i.done_at : i.due_at && `${i.due_at}T12:00:00`)
+      return {
+        text: [
+          items.length === 0 && t('owed', { what: who?.name || who?.phone || '', count: 0 }),
+          ...told.map((i) => `${i.title}\n${[tCare(`status.${i.status}`), at(i) && format.dateTime(new Date(at(i)!), { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}`),
+        ].filter(Boolean).join('\n'),
+        options: [...(who ? someone([who]) : []), seeIt(`/service?kind=${told[0]?.kind ?? (kind === 'late' ? 'order' : kind)}`), back()],
+      }
     }
     return {
       text: t('owed', { what: kind === 'late' ? (day === 'tomorrow' ? t('tomorrow') : tCare('tiles.late')) : [tCare(`tiles.${kind}`), day && t(day).toLowerCase()].filter(Boolean).join(', '), count: items.length }),
@@ -817,11 +830,11 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       else if (lean) opens = true
       if (lean === 'chat') chat = true
       const place = placeOf(what)
-      const kind = place?.startsWith('/service?kind=') ? (place.split('=')[1] as CareKind | 'late') : /\b(lleg\w*|arriv\w*|cheg\w*)\b/i.test(what) ? 'order' : null
+      const kind = place?.startsWith('/service?kind=') ? (place.split('=')[1] as CareKind | 'late') : /\b(lleg\w*|arriv\w*|cheg\w*)\b/i.test(what) ? 'order' : /\b(debo|debemos|owe|devo|devemos)\b/i.test(what) ? 'late' : null
       if (kind && isQuestion(text) && whereabouts(text)) return careOf(kind, dayIn(what), who.id)
       const file = await client({ contactId: who.id })
       // Asked for something the file doesn't say, it is told so first.
-      const step = isQuestion(text) && !inTheirFile(what, `${who.name ?? ''} ${who.company ?? ''}`) ? { ...file, text: `${t('unknown')}\n${file.text}`, missed: true } : file
+      const step = isQuestion(text) && !inTheirFile(what, `${who.name ?? ''} ${who.company ?? ''}`) ? { ...file, text: `${t('unknown')}\n${file.text.split('\n')[0]}`, missed: true } : file
       const way = (label: string) => step.options.find((o) => o.label === label)
       if (opens && closes.current === since && here()) {
         const talk = chat && way(t('openChat'))
@@ -849,7 +862,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
         return call || opens || whole || isQuestion(text) ? step : { ...step, text: t('beyond', { name: spoken[0].name || spoken[0].phone }), missed: true }
       }
       const place = placeOf(what)
-      if (place) {
+      // Asked about somebody there are two of, first it is known which.
+      if (place && spoken.length < 2) {
         const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio, sequences, visits, sold: () => closed('won', what), lost: () => closed('lost', what), why, monthly, top, wrote: () => wrote(what), first: firstThing, sources, calls, canCall: async () => ({ text: t('canCall'), options: [back()], asks: true }) }
         const page = place.startsWith('/') ? place : { waiting: '/inbox', play: '/pipelines', stopped: '/pipelines', sold: '/pipelines?view=report', lost: '/pipelines?view=report', why: '/pipelines?view=report', sources: '/pipelines', calls: '/calls', visits: '/automations', sequences: '/automations', first: '/service?kind=late', wrote: '/dashboard', canCall: '/calls' }[place] ?? '/customers'
         if (isQuestion(text) && !understood(what, place)) return { text: `${t('unknown')} ${t('maybeThere')}`, options: [seeIt(page), back()], missed: true }
@@ -994,7 +1008,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     greet.current()
   }, [open])
 
-  useEffect(() => void log.current?.scrollTo({ top: log.current.scrollHeight }), [lines, whole, open])
+  useEffect(() => void log.current?.scrollTo({ top: whole ? log.current.scrollHeight : 0 }), [lines, whole, open])
 
   function submit(e: React.FormEvent) {
     e.preventDefault()

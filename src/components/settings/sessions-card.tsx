@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, LogOut } from 'lucide-react';
 
+import { forgetDrafts } from '@/hooks/use-draft';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +41,7 @@ export function SessionsCard() {
         toast.error(t('signOutFailed', { message: error.message }));
         return;
       }
+      forgetDrafts();
       window.location.href = '/login';
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('unknownError');

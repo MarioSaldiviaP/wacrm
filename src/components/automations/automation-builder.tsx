@@ -773,7 +773,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
   const t = useTranslations("Automations.builder")
   const isEditing = !!initial.id
   const [state, setState] = useState<BuilderInitial>(initial)
-  // Half built, it waits in this tab until it is saved.
+  // Half built, it waits in this browser until it is saved.
   const draftKey = `draft:automation:${initial.id ?? "new"}`
   const start = useRef(JSON.stringify(initial))
   const restored = useRef(false)
@@ -781,7 +781,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
     if (restored.current) return
     restored.current = true
     try {
-      const kept = JSON.parse(sessionStorage.getItem(draftKey) ?? "null") as { from: string; state: BuilderInitial } | null
+      const kept = JSON.parse(localStorage.getItem(draftKey) ?? "null") as { from: string; state: BuilderInitial } | null
       // Of a template, or of a version that has changed since, it is another one.
       if (!kept || kept.from !== shapeOf(initial)) return
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -794,8 +794,8 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
   useEffect(() => {
     if (!restored.current) return
     try {
-      if (JSON.stringify(state) === start.current) sessionStorage.removeItem(draftKey)
-      else sessionStorage.setItem(draftKey, JSON.stringify({ from: shapeOf(initial), state, href: window.location.pathname + window.location.search }))
+      if (JSON.stringify(state) === start.current) localStorage.removeItem(draftKey)
+      else localStorage.setItem(draftKey, JSON.stringify({ from: shapeOf(initial), state, href: window.location.pathname + window.location.search }))
     } catch {
       // Without storage it lives as long as the screen.
     }
@@ -874,7 +874,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
         return
       }
       start.current = JSON.stringify(state)
-      sessionStorage.removeItem(draftKey)
+      localStorage.removeItem(draftKey)
       toast.success(isEditing ? t("toasts.saved") : t("toasts.created"))
       if (!isEditing && body?.automation?.id) {
         router.replace(`/automations/${body.automation.id}/edit`)

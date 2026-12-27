@@ -153,10 +153,12 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     if (recalled.current) return
     recalled.current = true
     try {
-      const kept = JSON.parse(sessionStorage.getItem(memory) ?? 'null') as { typed: string; lines: Line[]; queue?: string[]; who?: string } | null
+      const kept = JSON.parse(sessionStorage.getItem(memory) ?? localStorage.getItem(memory) ?? 'null') as { typed: string; lines: Line[]; queue?: string[]; who?: string } | null
       if (!kept) return
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setTyped(kept.typed)
+      // What waited its turn asks before it goes on: nobody knows how long ago that was.
+      setQueue((kept.queue ?? []).map((text) => ({ text, from: '' })))
       if (!kept.lines.length) return
       nextId.current = kept.lines.at(-1)!.id + 1
       started.current = true
@@ -164,8 +166,6 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       const { who } = kept
       about.current = who ?? ''
       setOptions([...(who ? [{ label: t('sameClient'), run: () => again.current(who) }] : []), { label: t('back'), run: () => greeting.current() }])
-      // What waited its turn asks before it goes on: nobody knows how long ago that was.
-      setQueue((kept.queue ?? []).map((text) => ({ text, from: '' })))
     } catch {
       // Nothing that can be read: it starts anew.
     }
@@ -173,7 +173,11 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   useEffect(() => {
     if (!recalled.current || dictating) return
     try {
-      sessionStorage.setItem(memory, JSON.stringify({ typed, lines: lines.slice(-30), queue: [...left, ...queue.map((q) => q.text)], who: about.current }))
+      const orders = [...left, ...queue.map((q) => q.text)]
+      sessionStorage.setItem(memory, JSON.stringify({ typed, lines: lines.slice(-30), queue: orders, who: about.current }))
+      // The talk ends with the tab; what was still to be done does not.
+      if (typed || orders.length > 0) localStorage.setItem(memory, JSON.stringify({ typed, lines: [], queue: orders }))
+      else localStorage.removeItem(memory)
     } catch {
       // Without storage it lives as long as the page.
     }
@@ -657,6 +661,11 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const { files } = await loadService(createClient())
     const items = files.filter((f) => !whose || f.id === whose).flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && (kind === 'late' || i.kind === kind || (whose && kind === 'order' && i.kind === 'delivery')) && (day === 'tomorrow' ? i.due_at === next : kind !== 'late' && !day ? true : isDue(i, now))).map((i) => ({ f, i })))
     const some = items.slice(0, 6)
+    // Of one person, how each stands and for when.
+    if (whose && items.length > 0) return {
+      text: some.map(({ i }) => `${i.title}\n${[tCare(`status.${i.status}`), i.due_at && format.dateTime(new Date(`${i.due_at}T12:00:00`), { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}`).join('\n'),
+      options: [...someone([some[0].f]), seeIt(`/service?kind=${some[0].i.kind}`), back()],
+    }
     return {
       text: t('owed', { what: kind === 'late' ? (day === 'tomorrow' ? t('tomorrow') : tCare('tiles.late')) : [tCare(`tiles.${kind}`), day && t(day).toLowerCase()].filter(Boolean).join(', '), count: items.length }),
       options: [...someone(some.map(({ f, i }) => ({ id: f.id, name: f.name, phone: f.phone, note: i.title }))), seeIt(`/service?kind=${kind}`), back()],
@@ -808,7 +817,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       else if (lean) opens = true
       if (lean === 'chat') chat = true
       const place = placeOf(what)
-      if (isQuestion(text) && whereabouts(text) && place?.startsWith('/service?kind=')) return careOf(place.split('=')[1] as CareKind | 'late', dayIn(what), who.id)
+      const kind = place?.startsWith('/service?kind=') ? (place.split('=')[1] as CareKind | 'late') : /\b(lleg\w*|arriv\w*|cheg\w*)\b/i.test(what) ? 'order' : null
+      if (kind && isQuestion(text) && whereabouts(text)) return careOf(kind, dayIn(what), who.id)
       const file = await client({ contactId: who.id })
       // Asked for something the file doesn't say, it is told so first.
       const step = isQuestion(text) && !inTheirFile(what, `${who.name ?? ''} ${who.company ?? ''}`) ? { ...file, text: `${t('unknown')}\n${file.text}`, missed: true } : file
@@ -1112,7 +1122,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
               </div>
 
               {options.length > 0 && !dictating && (
-                <ol className="flex shrink-0 flex-wrap justify-center gap-2">
+                <ol className="flex max-w-full shrink-0 flex-wrap justify-center gap-2">
                   {options.map((o, i) => (
                     <li key={`${i}-${o.label}`} className="rise max-w-full" style={{ animationDelay: `${i * 40}ms` }}>
                       <button type="button" onClick={() => {

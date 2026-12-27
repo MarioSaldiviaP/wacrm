@@ -10,6 +10,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { forgetDrafts } from "@/hooks/use-draft";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import { demoDoor } from "@/lib/auth/demo-status";
@@ -390,6 +391,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
+    forgetDrafts();
     setUser(null);
     setProfile(null);
     setAccount(null);

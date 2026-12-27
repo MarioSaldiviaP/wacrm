@@ -86,6 +86,6 @@ it('answers only what it understands whole', () => {
 })
 
 it('tells where something of somebody stands from a figure of it', () => {
-  for (const text of ['dnde esta el pedido de hector', '¿Dónde está el pedido de Héctor?', '¿Cómo va el pedido de Héctor?']) expect(asks(text) && whereabouts(text), text).toBe(true)
-  for (const text of ['¿Cuánto costó el pedido de Héctor?', '¿Cuándo llega el pedido de Héctor?']) expect(whereabouts(text), text).toBe(false)
+  for (const text of ['dnde esta el pedido de hector', '¿Dónde está el pedido de Héctor?', '¿Cómo va el pedido de Héctor?', 'kuando llega lo de german']) expect(asks(text) && whereabouts(text), text).toBe(true)
+  for (const text of ['¿Cuánto costó el pedido de Héctor?']) expect(whereabouts(text), text).toBe(false)
 })

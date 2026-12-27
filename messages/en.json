@@ -2914,7 +2914,7 @@
     },
     "sources": {
       "title": "Sources",
-      "description": "Where each person who wrote comes from, over the last 90 days. The link of each medium goes where its name says.",
+      "description": "Where each person comes from, over the last 90 days. The link of each medium goes where its name says.",
       "tools": "Connect another tool",
       "toolsHint": "Forms, HubSpot, Make and other tools send each person with their medium and campaign.",
       "copy": "Copy the {medium} link",
@@ -3948,7 +3948,7 @@
     "pause": "Pause the motion",
     "play": "Resume the motion",
     "talking": "Talking",
-    "leak": "Of {total} still on their way, {lost} have not gone past “{step}”. That is your biggest opportunity.",
+    "leak": "{lost} of {total} on their way are not past “{step}”. That is your opportunity.",
     "moves": "{answered} replies · {followUp} follow-ups · {call} calls",
     "quiet": "Nobody has written in this period.",
     "events": {
@@ -4097,7 +4097,15 @@
     "visitsOff": "Automatic visits are off.",
     "sold": "{count, plural, =0 {No sales yet this month.} =1 {One sale this month, worth {value}.} other {# sales this month, worth {value}.}}",
     "seeReport": "See the report",
-    "callsNow": "A call goes out as soon as you confirm it; it can’t be left for another day. Shall I prepare it now?"
+    "callsNow": "A call goes out as soon as you confirm it; it can’t be left for another day. Shall I prepare it now?",
+    "lost": "{count, plural, =0 {No deals lost this month.} =1 {One deal lost this month, worth {value}.} other {# deals lost this month, worth {value}.}}",
+    "owed": "{what}: {count, plural, =0 {nothing pending} other {#}}.",
+    "noLapsed": "There are no customers to win back.",
+    "monthly": "Your customers buy {value} a month.",
+    "whyNot": "{count, plural, =0 {Nobody has given a reason yet.} other {What those who did not buy, or stopped, said:}}",
+    "callsMade": "{count, plural, =0 {No calls yet.} other {# calls made. {missed, plural, =0 {Everybody answered.} =1 {One person did not answer.} other {# did not answer.}}}}",
+    "sources": "Over the last 90 days they came by:",
+    "canCall": "Yes. Tell me whom, for example “call Ana”. Nobody gets a call until you confirm it."
   },
   "CommandMenu": {
     "title": "Search or go to",

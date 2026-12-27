@@ -2914,7 +2914,7 @@
     },
     "sources": {
       "title": "유입 경로",
-      "description": "최근 90일 동안 메시지를 보낸 사람들이 어디에서 왔는지 보여줍니다. 각 경로의 링크는 이름 아래 적힌 곳에 넣으세요.",
+      "description": "최근 90일 동안 사람들이 어디에서 왔는지 보여줍니다. 각 경로의 링크는 이름 아래 적힌 곳에 넣으세요.",
       "tools": "다른 도구 연결",
       "toolsHint": "폼, HubSpot, Make 등의 도구가 경로와 캠페인 정보를 담아 사람을 보냅니다.",
       "copy": "{medium} 링크 복사",
@@ -3948,7 +3948,7 @@
     "pause": "움직임 일시정지",
     "play": "움직임 재개",
     "talking": "대화 중",
-    "leak": "진행 중인 {total}명 중 {lost}명이 아직 «{step}» 단계를 넘지 못했습니다. 가장 큰 기회입니다.",
+    "leak": "진행 중인 {total}명 중 {lost}명이 «{step}» 단계를 넘지 못했습니다. 여기에 기회가 있습니다.",
     "moves": "응답 {answered} · 후속 {followUp} · 통화 {call}",
     "quiet": "이 기간에 메시지를 보낸 고객이 없습니다.",
     "events": {
@@ -4097,7 +4097,15 @@
     "visitsOff": "자동 방문 관리가 꺼져 있습니다.",
     "sold": "{count, plural, =0 {이번 달에는 아직 판매가 없습니다.} other {이번 달 판매 #건, 총 {value}.}}",
     "seeReport": "보고서 보기",
-    "callsNow": "통화는 확인하는 즉시 시작되며 다른 날로 예약할 수 없습니다. 지금 준비할까요?"
+    "callsNow": "통화는 확인하는 즉시 시작되며 다른 날로 예약할 수 없습니다. 지금 준비할까요?",
+    "lost": "{count, plural, =0 {이번 달에 놓친 딜이 없습니다.} other {이번 달 놓친 딜 #건, 총 {value}.}}",
+    "owed": "{what}: {count, plural, =0 {대기 없음} other {#}}.",
+    "noLapsed": "되찾을 고객이 없습니다.",
+    "monthly": "고객들이 한 달에 {value}만큼 구매합니다.",
+    "whyNot": "{count, plural, =0 {아직 이유를 남긴 사람이 없습니다.} other {구매하지 않았거나 중단한 사람들의 이유:}}",
+    "callsMade": "{count, plural, =0 {아직 통화가 없습니다.} other {통화 #건. {missed, plural, =0 {모두 받았습니다.} other {#명이 받지 않았습니다.}}}}",
+    "sources": "최근 90일 유입 경로:",
+    "canCall": "네. 예를 들어 “Ana에게 전화”처럼 말씀해 주세요. 확인하기 전에는 아무에게도 전화가 가지 않습니다."
   },
   "CommandMenu": {
     "title": "검색 또는 이동",

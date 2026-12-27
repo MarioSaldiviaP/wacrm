@@ -15,9 +15,10 @@ const PAGE = 1000
 const PAGES = 10
 
 /**
- * GET /api/engine/funnel?range=7[&people=1]
+ * GET /api/engine/funnel?range=7[&people=1][&all=1]
  *
  * `people`: also the contact ids behind each step.
+ * `all`: the sources count too whoever entered the pipeline without writing, as when they were called first.
  *
  * Any member: who wrote in the period, what brought them and how far each
  * one got, from the first message to the last stage of the busiest
@@ -85,7 +86,7 @@ export async function GET(request: Request) {
       readMessages(),
       readDemos(),
       db.from('pipelines').select('id, stages:pipeline_stages(id, name, position, phase)').eq('account_id', accountId).order('created_at'),
-      db.from('deals').select('contact_id, stage_id, status, pipeline_id, updated_at, moves:deal_moves(at, to_stage_id, to_phase)').eq('account_id', accountId).order('at', { referencedTable: 'moves' }),
+      db.from('deals').select('contact_id, stage_id, status, pipeline_id, created_at, updated_at, moves:deal_moves(at, to_stage_id, to_phase)').eq('account_id', accountId).order('at', { referencedTable: 'moves' }),
       db.from('accounts').select('own_medium').eq('id', accountId).single(),
       db.from('voice_calls').select('contact_id, started_at').eq('account_id', accountId).gte('started_at', since).order('started_at', { ascending: false }),
       readBuyers(),
@@ -116,7 +117,10 @@ export async function GET(request: Request) {
       buyers,
     )
     // The same answer the pipeline gives for each one.
-    const origins = await loadOrigins(db, steps[0].reached)
+    const came = params.get('all') === '1'
+      ? [...new Set([...steps[0].reached, ...allDeals.flatMap((d) => (d.contact_id && d.created_at >= since && !demos.has(d.contact_id) ? [d.contact_id as string] : []))])]
+      : steps[0].reached
+    const origins = await loadOrigins(db, came)
 
     const drawn = (people: FunnelPerson[]) => people.slice(0, MAX_LINES).map((p) => ({ ...p, origin: origins.get(p.id) }))
     return NextResponse.json(
@@ -129,7 +133,7 @@ export async function GET(request: Request) {
           left: s.out.length,
           reached: withPeople ? s.reached : [],
         })),
-        sources: sourcesOf(steps.map((s) => ({ reached: s.reached, here: s.here.map((p) => p.id) })), (id) => origins.get(id), isMedium(account.data!.own_medium) ? account.data!.own_medium : null),
+        sources: sourcesOf(steps.map((s, i) => ({ reached: i === 0 ? came : s.reached, here: s.here.map((p) => p.id) })), (id) => origins.get(id), isMedium(account.data!.own_medium) ? account.data!.own_medium : null),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     )

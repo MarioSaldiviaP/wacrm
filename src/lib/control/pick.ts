@@ -16,12 +16,12 @@ export function pickOption(typed: string, labels: string[]): number | null {
   return hits.length === 1 ? hits[0] : null
 }
 
-const CALL = /^(?:ll[aá]ma(?:r|le|l[oa])?|call|phone|liga(?:r)?|ligue)\s+(?:(?:a|al|la|las|el|los|para|o|os|as|to|the)\s+)*/i
-const SHOW = /^(?:abre|abrir|abra|muestra(?:me)?|mu[eé]stra(?:me)?|mostrar|mostre|ver|ve|ir|vamos|busca(?:r)?|busque|encuentra|open|show(?: me)?|go|find|look for)\s+(?:(?:a|al|la|las|el|los|to|the|o|os|as|para)\s+)*/i
+const CALL = /^(?:(?:ll|y)[aá]ma(?:r|le|l[oa])?|call|phone|liga(?:r)?|ligue)\s+(?:(?:a|al|la|las|el|los|para|o|os|as|to|the)\s+)*/i
+const SHOW = /^(?:abre|abr[ií]|abrir|abra|muestra(?:me)?|mu[eé]stra(?:me)?|mostrar|mostre|ver|ve|ir|vamos|busca(?:r)?|busque|encuentra|open|show(?: me)?|go|find|look for)\s+(?:(?:a|al|la|las|el|los|to|the|o|os|as|para)\s+)*/i
 
-const OF = /^(?:(?:el|la|los|las|the|o|a)\s+)?(?:chat|conversaci[oó]n|whatsapp|ficha|datos|perfil|file|conversa)\s+(?:(?:de|del|con|com|do|da|of|with)\s+)?/i
-const CHAT = /^(?:(?:el|la|los|las|the|o|a)\s+)?(?:chat|conversa|whatsapp)/i
-const OPEN = /^(?:abre|abrir|abra|open)\s/i
+const OF = /^(?:(?:el|la|los|las|the|o|a)\s+)?(?:chat|conversaci[oó]n|whatsapp|wsp|wasap|guasap|chta|caht|ficha|datos|perfil|file|conversa)\s+(?:(?:de|del|con|com|do|da|of|with)\s+)?/i
+const CHAT = /^(?:(?:el|la|los|las|the|o|a)\s+)?(?:chat|conversa|whatsapp|wsp|wasap|guasap|chta|caht)/i
+const OPEN = /^(?:abre|abr[ií]|abrir|abra|open)\s/i
 
 /** An order in plain words: whether it asks to call or to open somebody, and what is left once the verb is gone. */
 export function orderOf(text: string): { call: boolean; open: boolean; /** It is their conversation that is asked for. */ chat?: true; what: string } {
@@ -42,10 +42,17 @@ const PLACES: [RegExp, string][] = [
   [/\b(automatizacion|secuencia)\w*\b.*\b(activ|prendid|encendid|apagad)|\b(activ|prendid|encendid|apagad).*\b(automatizacion|secuencia)/, 'sequences'],
   [/\b(quien(es)? (me )?(esta(n)? )?espera\w*|esperan? respuesta|sin respon\w+|quem espera|who is waiting)/, 'waiting'],
   [/\b(en juego|em jogo|in play|como va el pipeline|how is the pipeline)/, 'play'],
+  [/\b(por ?que|why)\b.*\b(compr|pierd|perd|buy|lost)|\bno compr(an|aron|a|o)\b|\bmotivos?\b/, 'why'],
+  [/\b(perdid[oa]s?|perdi|perdimos|lost)\b/, 'lost'],
+  [/\b(compran? al mes|compra mensual|venta mensual)\b/, 'monthly'],
+  [/\b(que hago|que hacer|por donde (parto|empiezo)|what (do|should) i do|o que faco)\b/, 'first'],
+  [/\b(de donde (me )?(llega|viene|sale)\w*|fuentes|come from|de onde vem)/, 'sources'],
+  [/\b(no contest\w+|cuantas llamadas|llamadas (hechas|hicimos|hiciste|se hicieron|hubo)|how many calls)\b/, 'calls'],
+  [/\b(puedes|podrias|sabes|can you) (llamar|call)\b/, 'canCall'],
   [/\b(vendi|vendimos|vendido|ventas|vendas|sold|sales)\b/, 'sold'],
-  [/\b(clientes|clients|customers)\b/, 'portfolio'],
+  [/^((mis|los|tus|my) )?(clientes|clients|customers)( activos)?$|\b(cuant[oa]s clientes|quantos clientes|how many (clients|customers))/, 'portfolio'],
   [/\b(detenid|parad[oa]s?\b|stopped|stuck)/, 'stopped'],
-  [/\b(fuera del camino|fora do caminho|no compraron|off the path)/, '/pipelines?stage=out'],
+  [/\b(fuera del camino|fora do caminho|off the path)/, '/pipelines?stage=out'],
   [/\b(pedidos?|orders?)\b/, '/service?kind=order'],
   [/\b(visitas?|visits?)\b/, '/service?kind=visit'],
   [/\b(reclamos?|reclamac|claims?)\b/, '/service?kind=claim'],
@@ -63,7 +70,8 @@ export function placeOf(what: string): string | null {
   const typed = plain(what)
   const sorted = (w: string) => [...w].sort().join('')
   const said = WORDS.find((w) => typed.length > 5 && (apart(typed, w) === 1 || sorted(typed) === sorted(w))) ?? typed
-  return said.split(' ').length > 5 ? null : (PLACES.find(([words]) => words.test(said))?.[1] ?? null)
+  // Asked, it can be longer: an order that long asks for more than to be shown.
+  return said.split(' ').length > (asks(what) ? 8 : 5) ? null : (PLACES.find(([words]) => words.test(said))?.[1] ?? null)
 }
 
 /** How many letters apart two words are. */
@@ -80,20 +88,26 @@ function apart(a: string, b: string): number {
 /** Whoever an order names, in any of its words and with a letter or two wrong. The nearest ones only. */
 export function named<T extends { name: string | null }>(text: string, people: T[], exact = false): T[] {
   const words = plain(text).split(' ').filter((w) => w.length >= 4)
-  let best = Infinity
+  // Name and surname said together are one person: more words right first, then the nearest.
+  let best = 0
   let near: T[] = []
   for (const p of people) {
+    let score = 0
     for (const part of plain(p.name ?? '').split(' ')) {
       if (part.length < 4) continue
+      let hit = 0
       for (const w of words) {
         const far = apart(w, part)
         // Short names need to be right: one letter there is already somebody else.
-        if (far > (exact || part.length < 5 ? 0 : part.length < 8 ? 1 : 2) || far > best) continue
-        if (far < best) near = []
-        best = far
-        if (!near.includes(p)) near.push(p)
+        if (far > (exact || part.length < 5 ? 0 : part.length < 8 ? 1 : 2)) continue
+        hit = Math.max(hit, 10 - far)
       }
+      score += hit
     }
+    if (!score || score < best) continue
+    if (score > best) near = []
+    best = score
+    near.push(p)
   }
   return near
 }

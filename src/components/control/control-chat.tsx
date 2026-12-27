@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { useCan } from '@/hooks/use-can'
 import { useVoiceConfig } from '@/hooks/use-voice-config'
-import { isCustomerDeal, loadFiles, loadStages } from '@/lib/clients/file'
+import { isDue, type CareKind } from '@/lib/clients/care'
+import { isCustomerDeal, loadCustomers, loadFiles, loadService, loadStages } from '@/lib/clients/file'
 import { isScreen, loadBriefing, SCREENS, stopsOf, type BriefingFacts, type StopKey } from '@/lib/control/briefing'
 import { canDictate, dictate } from '@/lib/control/dictate'
 import { asks as isQuestion, laterIn, named, orderOf, pickOption, placeOf } from '@/lib/control/pick'
@@ -20,7 +21,8 @@ import { hush, speak } from '@/lib/control/speech'
 import { formatCurrency } from '@/lib/currency'
 import { browserTimeZone, loadOverview } from '@/lib/dashboard/overview'
 import type { EngineData } from '@/lib/engine/flow'
-import { asideIds, stoppedIds } from '@/lib/pipeline-path'
+import type { Source } from '@/lib/engine/origin'
+import { asideIds, isAsideStage, stoppedIds, type Phase } from '@/lib/pipeline-path'
 import { looseText } from '@/lib/contacts/search-filter'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -87,6 +89,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   const t = useTranslations('Control')
   const pieceName = useTranslations('Engine.pieces')
   const pageName = useTranslations('Header')
+  const tCare = useTranslations('Care')
+  const tOrigins = useTranslations('Origins')
   const format = useFormatter()
   const router = useRouter()
   const pathname = usePathname()
@@ -238,13 +242,18 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
   }, [])
   // Closed or gone, it neither speaks nor listens. One that was never open has nothing to stop.
   const wasOpen = useRef(false)
+  const pending = useRef(false)
+  useEffect(() => {
+    pending.current = options[0]?.label === t('goOn')
+  })
   useEffect(() => {
     if (open) wasOpen.current = true
     if (open || !wasOpen.current) return
     wasOpen.current = false
     quiet()
     deaf()
-    setQueue([])
+    // Being asked about, it waits for its answer; the rest is let go.
+    if (!pending.current) setQueue([])
     closes.current++
   }, [open, quiet, deaf])
   useEffect(
@@ -612,14 +621,84 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     return { text: t('play', { count: deals.count, value: formatCurrency(deals.value, defaultCurrency) }), options: [go(pageName('pipelines'), '/pipelines'), back()] }
   }
 
-  /** What was sold this month, as the report counts it. */
-  async function sold(): Promise<Step> {
+  /** What was sold, or lost, this month, as the report counts it. */
+  async function closed(status: 'won' | 'lost'): Promise<Step> {
     const now = new Date()
-    const { data, error } = await createClient().from('deals').select('value').eq('status', 'won')
+    const { data, error } = await createClient().from('deals').select('value').eq('status', status)
       .gte('updated_at', new Date(now.getFullYear(), now.getMonth(), 1).toISOString()).limit(1000)
     if (error) throw error
     const value = (data as { value: number | null }[]).reduce((sum, d) => sum + Number(d.value || 0), 0)
-    return { text: t('sold', { count: data.length, value: formatCurrency(value, defaultCurrency) }), options: [go(t('seeReport'), '/pipelines?view=report'), back()] }
+    return { text: t(status === 'won' ? 'sold' : 'lost', { count: data.length, value: formatCurrency(value, defaultCurrency) }), options: [go(t('seeReport'), '/pipelines?view=report'), back()] }
+  }
+
+  /** What is owed of one kind, by name. */
+  async function careOf(kind: CareKind | 'late'): Promise<Step> {
+    const now = Date.now()
+    const { files } = await loadService(createClient())
+    const items = files.flatMap((f) => f.care_items.filter((i) => i.status !== 'done' && (kind === 'late' ? isDue(i, now) : i.kind === kind)).map((i) => ({ f, i })))
+    const some = items.slice(0, 6)
+    return {
+      text: [t('owed', { what: tCare(`tiles.${kind}`), count: items.length }), ...some.map(({ f, i }) => `${f.name || f.phone}: ${i.title}`)].join('\n'),
+      options: [...someone(some.map(({ f }) => f)), go(t('takeMe'), `/service?kind=${kind}`), back()],
+    }
+  }
+  const someone = (people: { id: string; name: string | null; phone: string | null }[]) =>
+    [...new Map(people.map((p) => [p.id, p])).values()].slice(0, 6).map((p) => ({ label: p.name || p.phone || '—', run: () => client({ contactId: p.id }) }))
+
+  /** What is due comes first; without it, what the briefing would say. */
+  async function firstThing(): Promise<Step> {
+    const facts = await loadBriefing(createClient(), browserTimeZone())
+    if (facts.oldest) return { text: advice(facts), options: [{ label: facts.oldest.name, run: () => client({ conversationId: facts.oldest!.chat }) }, back()] }
+    const due = await careOf('late')
+    return due.options.length > 2 ? due : { text: advice(facts), options: [back()] }
+  }
+
+  async function lapsedOnes(): Promise<Step> {
+    const { lapsed } = await loadBriefing(createClient(), browserTimeZone())
+    return {
+      text: lapsed ? [t('brief.lapsed', { count: lapsed.count }), lapsed.monthly > 0 && t('brief.lapsedValue', { value: formatCurrency(lapsed.monthly, defaultCurrency) })].filter(Boolean).join(' ') : t('noLapsed'),
+      options: [go(pageName('customers'), '/customers?view=lapsed'), back()],
+    }
+  }
+
+  async function monthly(): Promise<Step> {
+    const { files } = await loadCustomers(createClient())
+    const value = files.reduce((sum, f) => sum + (Number(f.customer_care?.monthly_value) || 0), 0)
+    return { text: t('monthly', { value: formatCurrency(value, defaultCurrency) }), options: [go(pageName('customers'), '/customers?view=value'), back()] }
+  }
+
+  /** Whoever did not buy, or stopped, and what each one said. */
+  async function why(): Promise<Step> {
+    const db = createClient()
+    const [{ files }, deals] = await Promise.all([
+      loadCustomers(db),
+      db.from('deals').select('status, lost_reason, stage:pipeline_stages(phase), contact:contacts(id, name, phone)').neq('status', 'won').not('lost_reason', 'is', null).order('updated_at', { ascending: false }).limit(1000),
+    ])
+    if (deals.error) throw deals.error
+    type Said = { status: string; lost_reason: string; stage: { phase: Phase | null } | null; contact: { id: string; name: string | null; phone: string | null } | null }
+    const said = [
+      ...(deals.data as unknown as Said[]).filter((d) => d.contact && (d.status === 'lost' || isAsideStage(d.stage ?? {}))).map((d) => ({ who: d.contact!, reason: d.lost_reason })),
+      ...files.filter((f) => f.customer_care?.no_buy_reason).map((f) => ({ who: f, reason: f.customer_care!.no_buy_reason! })),
+    ].filter((s, i, all) => all.findIndex((o) => o.who.id === s.who.id && o.reason === s.reason) === i)
+    return {
+      text: [t('whyNot', { count: said.length }), ...said.slice(0, 6).map(({ who, reason }) => `${who.name || who.phone}: ${reason}`)].join('\n'),
+      options: [...someone(said.slice(0, 6).map((s) => s.who)), go(t('seeReport'), '/pipelines?view=report'), back()],
+    }
+  }
+
+  async function calls(): Promise<Step> {
+    // As its page: the latest 200.
+    const { data, error } = await createClient().from('voice_calls').select('status, answered, contact:contacts(id, name, phone)').order('started_at', { ascending: false }).limit(200)
+    if (error) throw error
+    const rows = data as unknown as { status: string; answered: boolean | null; contact: { id: string; name: string | null; phone: string | null } | null }[]
+    const missed = rows.filter((c) => c.answered === false)
+    return { text: t('callsMade', { count: rows.length, missed: missed.length }), options: [...someone(missed.flatMap((c) => c.contact ?? [])), go(pageName('calls'), '/calls'), back()] }
+  }
+
+  async function sources(): Promise<Step> {
+    const found = (await call('/api/engine/funnel?range=90&all=1', 'GET')) as { sources: Source[] }
+    const parts = found.sources.flatMap((s) => s.parts).sort((a, b) => b.count - a.count)
+    return { text: [t('sources'), ...parts.map((p) => `${tOrigins(p.key)}: ${p.count}`)].join('\n'), options: [go(t('takeMe'), '/pipelines'), back()] }
   }
 
   async function portfolio(): Promise<Step> {
@@ -707,7 +786,10 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       }
       const place = placeOf(what)
       if (place) {
-        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio, sequences, visits, sold }
+        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio, sequences, visits, sold: () => closed('won'), lost: () => closed('lost'), why, monthly, first: firstThing, sources, calls, canCall: async () => ({ text: t('canCall'), options: [back()], asks: true }) }
+        // Asked, it is answered; only named, it is shown.
+        if (isQuestion(what) && place.startsWith('/service?kind=')) return careOf(place.split('=')[1] as CareKind | 'late')
+        if (isQuestion(what) && place === '/customers?view=lapsed') return lapsedOnes()
         return told[place]?.() ?? take(t('takeMe'), place)
       }
     }

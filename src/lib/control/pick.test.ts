@@ -41,6 +41,9 @@ it('knows the words of the pages', () => {
 it('finds whoever is named inside an order, even misspelled', () => {
   const people = [{ name: 'Carolina Mella' }, { name: 'Omar Quezada' }, { name: 'Germán Salinas' }]
   for (const [text, who] of [['carolna', 0], ['mandale la cotizacion a omar', 1], ['q hay con german', 2]] as const) expect(named(text, people), text).toEqual([people[who]])
+  expect(named('oscar rifo', [{ name: 'Óscar Riffo' }, { name: 'Óscar Retamal' }])).toEqual([{ name: 'Óscar Riffo' }])
+  expect(orderOf('yama a carolina').call).toBe(true)
+  expect(orderOf('abre chta de omar')).toEqual({ call: false, open: true, chat: true, what: 'omar' })
   for (const text of ['exporta el inventario', 'amar', 'hola']) expect(named(text, people), text).toEqual([])
   expect(orderOf('abre el chat de german')).toEqual({ call: false, open: true, chat: true, what: 'german' })
   expect(orderOf('chat german')).toEqual({ call: false, open: true, chat: true, what: 'german' })
@@ -52,5 +55,5 @@ it('finds whoever is named inside an order, even misspelled', () => {
 })
 
 it('knows the questions it can answer', () => {
-  for (const [text, place] of [['¿Quién espera respuesta?', 'waiting'], ['¿Cómo va el pipeline?', 'play'], ['¿Cuánto tengo en juego?', 'play'], ['¿Cuánto vendí?', 'sold'], ['cuanto vendi hoy', 'sold'], ['pedidso', '/service?kind=order'], ['¿Cuánto tengo por recuperar?', '/customers?view=lapsed'], ['¿Cuántos clientes tengo?', 'portfolio'], ['¿Están activas las visitas?', 'visits'], ['clientes activos', 'portfolio'], ['q hay pa hoy', '/service?kind=late']]) expect(placeOf(text), text).toBe(place)
+  for (const [text, place] of [['¿Quién espera respuesta?', 'waiting'], ['¿Cómo va el pipeline?', 'play'], ['¿Cuánto tengo en juego?', 'play'], ['¿Cuánto vendí?', 'sold'], ['cuanto vendi hoy', 'sold'], ['pedidso', '/service?kind=order'], ['¿Cuánto tengo por recuperar?', '/customers?view=lapsed'], ['¿Cuántos clientes tengo?', 'portfolio'], ['¿Están activas las visitas?', 'visits'], ['clientes activos', 'portfolio'], ['¿De dónde llegan mis clientes?', 'sources'], ['¿Por qué no compran?', 'why'], ['por qué no compraron', 'why'], ['¿Quién no contestó?', 'calls'], ['¿Cuántas llamadas se han hecho?', 'calls'], ['qué hago primero', 'first'], ['¿Cuántos perdidos este mes?', 'lost'], ['¿Cuánto compran al mes?', 'monthly'], ['¿Puedes llamar?', 'canCall'], ['¿Cuántos pedidos hay?', '/service?kind=order'], ['q hay pa hoy', '/service?kind=late']]) expect(placeOf(text), text).toBe(place)
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 
 import { address } from '@/lib/address'
@@ -24,11 +24,25 @@ export function useInAddress(param: string): [string | null, (next: string | nul
   return [value, set]
 }
 
-/** What is being typed to search. The address says it once they stop. */
+/** What is being typed to search. The address says it once they stop, and whatever changes the address changes it. */
 export function useSearchText(param = 'q'): [string, (next: string) => void] {
-  const [text, setText] = useState(useSearchParams().get(param) ?? '')
+  const asked = useSearchParams().get(param) ?? ''
+  const [seen, setSeen] = useState(asked)
+  const [wrote, setWrote] = useState(asked)
+  const [text, setText] = useState(asked)
+  if (asked !== seen) {
+    setSeen(asked)
+    // Its own words coming back late don't undo what was typed since.
+    if (asked !== wrote) {
+      setWrote(asked)
+      setText(asked)
+    }
+  }
   useEffect(() => {
-    const settle = setTimeout(() => address({ [param]: text.trim() || null }), 300)
+    const settle = setTimeout(() => {
+      setWrote(text.trim())
+      address({ [param]: text.trim() || null })
+    }, 300)
     return () => clearTimeout(settle)
   }, [param, text])
   return [text, setText]
@@ -36,8 +50,14 @@ export function useSearchText(param = 'q'): [string, (next: string) => void] {
 
 /** Several chosen at once, said in the address too. */
 export function useChosen(param: string) {
-  const asked = useSearchParams().get(param)
-  const [ids, setIds] = useState<string[]>(() => asked?.split(',') ?? [])
-  useEffect(() => address({ [param]: ids.join(',') || null }), [param, ids])
+  const [joined, set] = useInAddress(param)
+  const ids = useMemo(() => joined?.split(',') ?? [], [joined])
+  const setIds = useCallback(
+    (next: string[] | ((before: string[]) => string[])) => {
+      const before = new URLSearchParams(window.location.search).get(param)?.split(',') ?? []
+      set((typeof next === 'function' ? next(before) : next).join(',') || null)
+    },
+    [param, set],
+  )
   return [ids, setIds] as const
 }

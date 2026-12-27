@@ -19,7 +19,7 @@ export function railStops(steps: AutomationStep[]): RailStop[] {
       last = step
       continue
     }
-    const detail = [c.text, c.body, c.template_name, c.title].find((v) => typeof v === 'string' && v)
+    const detail = [c.text, c.body, typeof c.template_name === 'string' && c.template_name.replace(/_/g, ' ').replace(/^./, (l) => l.toUpperCase()), c.title].find((v) => typeof v === 'string' && v)
     stops.push({ step, ...(wait && { wait }), ...(detail ? { detail: detail as string } : {}) })
     wait = last = undefined
   }

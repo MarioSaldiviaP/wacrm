@@ -1010,7 +1010,7 @@ export function MessageThread({
             {/* Their file, with what comes next: on a phone there is no panel beside to say it. */}
             <h2 title={displayName} className="text-sm font-semibold text-foreground">
               {contact ? (
-                <Link href={`/contacts?id=${contact.id}`} className="block truncate rounded pointer-coarse:-my-3 pointer-coarse:py-3 underline decoration-(--ink-3) decoration-dotted underline-offset-4 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                <Link href={`/contacts?id=${contact.id}`} className="relative block truncate rounded pointer-coarse:-my-3 pointer-coarse:py-3 underline decoration-(--ink-3) decoration-dotted underline-offset-4 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                   {displayName}
                 </Link>
               ) : displayName}

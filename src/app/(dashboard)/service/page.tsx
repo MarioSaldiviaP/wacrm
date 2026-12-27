@@ -124,7 +124,7 @@ function Service() {
       ) : (
         <>
           <StatRow className="sm:grid-cols-3 lg:grid-cols-6">
-            <StatTile title={t('tiles.late')} value={late.length} pressed={view === 'late'} onSelect={() => pick('late')} />
+            <StatTile lead title={t('tiles.late')} value={late.length} pressed={view === 'late'} onSelect={() => pick('late')} />
             {TILES.map((k, i) => (
               <StatTile key={k} index={i + 1} title={t(`tiles.${k}`)} value={open.filter(({ item }) => item.kind === k).length} pressed={view === k} onSelect={() => pick(k)} />
             ))}

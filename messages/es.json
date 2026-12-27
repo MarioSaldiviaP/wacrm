@@ -2914,7 +2914,7 @@
     },
     "sources": {
       "title": "Fuentes",
-      "description": "De dónde llega cada persona que escribió, en los últimos 90 días. El enlace de cada medio va donde dice su nombre.",
+      "description": "De dónde llega cada persona, en los últimos 90 días. El enlace de cada medio va donde dice su nombre.",
       "tools": "Conectar otra herramienta",
       "toolsHint": "Formularios, HubSpot, Make y otras herramientas mandan a cada persona con su medio y su campaña.",
       "copy": "Copiar el enlace de {medium}",
@@ -3948,7 +3948,7 @@
     "pause": "Pausar el movimiento",
     "play": "Reanudar el movimiento",
     "talking": "Conver\u00adsando",
-    "leak": "De {total} que siguen en camino, {lost} todavía no pasan de «{step}». Ahí está tu mayor oportunidad.",
+    "leak": "{lost} de {total} en camino no pasan de «{step}». Ahí está tu oportunidad.",
     "moves": "{answered} respuestas · {followUp} seguimientos · {call} llamadas",
     "quiet": "Nadie ha escrito en este período.",
     "events": {
@@ -4097,7 +4097,15 @@
     "visitsOff": "Las visitas automáticas están apagadas.",
     "sold": "{count, plural, =0 {Este mes todavía no hay ventas.} =1 {Este mes, una venta por {value}.} other {Este mes, # ventas por {value}.}}",
     "seeReport": "Ver el reporte",
-    "callsNow": "La llamada sale al momento de confirmarla; no queda para otro día. ¿La preparo ahora?"
+    "callsNow": "La llamada sale al momento de confirmarla; no queda para otro día. ¿La preparo ahora?",
+    "lost": "{count, plural, =0 {Este mes no se ha perdido ningún negocio.} =1 {Este mes se perdió un negocio, por {value}.} other {Este mes se perdieron # negocios, por {value}.}}",
+    "owed": "{what}: {count, plural, =0 {nada pendiente} other {#}}.",
+    "noLapsed": "No hay clientes por recuperar.",
+    "monthly": "Tus clientes compran {value} al mes.",
+    "whyNot": "{count, plural, =0 {Nadie ha dejado un motivo todavía.} other {Esto dijeron los que no compraron o dejaron de comprar:}}",
+    "callsMade": "{count, plural, =0 {Todavía no hay llamadas.} other {Se han hecho # llamadas. {missed, plural, =0 {Todos contestaron.} =1 {Una persona no contestó.} other {# no contestaron.}}}}",
+    "sources": "En los últimos 90 días llegaron por:",
+    "canCall": "Sí. Dime a quién, por ejemplo «llama a Ana». Nadie recibe una llamada hasta que la confirmes."
   },
   "CommandMenu": {
     "title": "Buscar o ir a",

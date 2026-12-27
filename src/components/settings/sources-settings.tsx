@@ -71,7 +71,7 @@ function TellMeta() {
 export function SourcesSettings() {
   const t = useTranslations('Settings.sources')
   const tMedia = useTranslations('Origins')
-  const { data } = usePolled<{ sources: Source[] }>('/api/engine/funnel?range=90', 60_000)
+  const { data } = usePolled<{ sources: Source[] }>('/api/engine/funnel?range=90&all=1', 60_000)
   const phone = usePhoneHealth()?.displayPhoneNumber
   const [own, setOwn] = useOwnMedium()
   const [copied, setCopied] = useState<Medium | null>(null)

@@ -31,6 +31,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { GatedButton } from "@/components/ui/gated-button";
 import { useCan } from "@/hooks/use-can";
+import { useChosen, useInAddress, useSearchText } from "@/hooks/use-in-address";
 
 interface ConversationListProps {
   activeConversationId: string | null;
@@ -84,7 +85,7 @@ export function ConversationList({
     },
   ], [t, demoCount]);
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useSearchText();
   const [filter, setFilter] = useState<InboxFilter>(initialFilter);
   const [now, setNow] = useState(() => Date.now());
 
@@ -97,8 +98,8 @@ export function ConversationList({
   // matches if its contact carries any selected tag), consistent with
   // Broadcast audience filtering. Company is an exact match on the field.
   const [tags, setTags] = useState<Tag[]>([]);
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
-  const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
+  const [selectedTagIds, setSelectedTagIds] = useChosen("tags");
+  const [selectedCompany, setSelectedCompany] = useInAddress("company");
 
   // Keep the latest callback in a ref so the fetch effect below can
   // have a stable, empty-dep identity. Previously the fetch useCallback
@@ -211,12 +212,12 @@ export function ConversationList({
     setSelectedTagIds((prev) =>
       prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
     );
-  }, []);
+  }, [setSelectedTagIds]);
 
   const clearContactFilters = useCallback(() => {
     setSelectedTagIds([]);
     setSelectedCompany(null);
-  }, []);
+  }, [setSelectedTagIds, setSelectedCompany]);
 
   const hasContactFilters = selectedTagIds.length > 0 || selectedCompany !== null;
 
@@ -224,7 +225,7 @@ export function ConversationList({
     (e: React.ChangeEvent<HTMLInputElement>) => {
       setSearch(e.target.value);
     },
-    []
+    [setSearch]
   );
 
   const handleSelect = useCallback(

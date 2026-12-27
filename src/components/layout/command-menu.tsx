@@ -8,6 +8,7 @@ import { Briefcase, MessageSquare, MessageSquareCode, Radio, Search, UserPlus, Z
 
 import { digitIndex, likeTerm, matches } from '@/lib/command/match'
 import { looseText } from '@/lib/contacts/search-filter'
+import { named } from '@/lib/control/pick'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { bottomNavItems, innerNavItems, navItems } from './nav'
@@ -137,16 +138,17 @@ function Palette({ close, onOpenControl }: { close: () => void; onOpenControl: (
     const like = likeTerm(term)
     const loose = looseText(term)
     const wait = setTimeout(async () => {
-      const { data } = await createClient()
-        .from('contacts')
-        .select('id, name, company, phone, conversations(id)')
+      const contacts = () => createClient().from('contacts').select('id, name, company, phone, conversations(id)')
+      const { data } = await contacts()
         .or(`name.imatch."${loose}",company.imatch."${loose}",phone.ilike.${like}`)
         .limit(6)
-      if (!alive) return
       type Row = { id: string; name: string | null; company: string | null; phone: string | null; conversations: { id: string }[] | null }
+      // Nobody as it was typed: whoever it is a letter or two away from.
+      const near = data?.length === 0 && term.length > 3 ? named(term, ((await contacts().order('updated_at', { ascending: false }).limit(1000)).data ?? []) as unknown as Row[]).slice(0, 6) : null
+      if (!alive) return
       setFound({
         query: term,
-        people: ((data ?? []) as unknown as Row[]).map((c) => ({
+        people: (near ?? ((data ?? []) as unknown as Row[])).map((c) => ({
           id: c.id,
           label: c.name || c.phone || '—',
           detail: [c.company, c.name ? c.phone : null].filter(Boolean).join(' · ') || undefined,

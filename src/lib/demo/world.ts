@@ -365,8 +365,8 @@ export function demoRows(world: DemoWorld, accountId: string, userId: string, no
         id: chatId, ...own, contact_id: contactId,
         status: closed ? 'closed' : 'open',
         closed_at: closed ? iso(last.at) : null,
-        // What just came in is still nobody's.
-        assigned_agent_id: last.ago < 1 && !p.handoff ? null : userId,
+        // The assistant has them all. Only what a person has to decide is somebody's.
+        assigned_agent_id: p.handoff ? userId : null,
         last_message_text: last.text, last_message_at: iso(last.at),
         unread_count: 0, created_at: came, first_inbound_at: wrote ? at(wrote) : null,
         ai_autoreply_disabled: !!p.handoff, ai_handoff_summary: p.handoff ? say(p.handoff, last.ago) : null,

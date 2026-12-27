@@ -41,7 +41,7 @@ export function DealFacts({ deal, file, origin, now, brief = false, away = false
   if (brief) {
     return (
       <span className="flex items-baseline gap-2">
-        <span title={line} className="truncate">{again && `${t(`next.${label!}`)}: `}{line}</span>
+        <span title={line} className="line-clamp-2 min-w-0">{again && `${t(`next.${label!}`)}: `}{line}</span>
         {since}
       </span>
     );

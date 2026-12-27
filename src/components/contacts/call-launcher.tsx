@@ -187,25 +187,29 @@ export function CallLauncher({
           <div className="space-y-2 rounded-md border border-border bg-muted/50 p-3 text-sm">
             <p>{t('opening', { origen: brief.origen })}</p>
             <p className="font-medium">{t(config?.sample ? 'sampleWarning' : 'warning', { phone: brief.phone })}</p>
-            <Label htmlFor="call-confirm">{t('confirmLabel')}</Label>
-            <Input
-              id="call-confirm"
-              className="w-28"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={4}
-              value={confirmation}
-              disabled={busy !== null}
-              onChange={(e) => setConfirmation(e.target.value)}
-            />
           </div>
         )}
 
         <DialogFooter className="sticky -bottom-4 z-1 items-center bg-popover">
           {missing.length > 0 && (
-            <p role="status" className="text-sm sm:mr-auto">
+            <p role="status" className="text-sm max-sm:order-last sm:mr-auto">
               {t('missing', { fields: missing.map((name) => t(`fields.${name}`)).join(', ') })}
             </p>
+          )}
+          {missing.length === 0 && (
+            <div className="flex items-center gap-3 text-sm max-sm:order-last sm:mr-auto">
+              <Label htmlFor="call-confirm" className="leading-snug">{t('confirmLabel')}</Label>
+              <Input
+                id="call-confirm"
+                className="w-20 shrink-0"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={4}
+                value={confirmation}
+                disabled={busy !== null}
+                onChange={(e) => setConfirmation(e.target.value)}
+              />
+            </div>
           )}
           <Button variant="outline" onClick={onClose} disabled={busy !== null}>
             {t('cancel')}

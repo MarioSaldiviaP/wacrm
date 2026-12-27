@@ -636,7 +636,7 @@
   "Contacts": {
     "page": {
       "title": "Contatos",
-      "subtitle": "{count} contatos",
+      "subtitle": "{count, plural, =1 {# contato} other {# contatos}}",
       "subtitleZero": "Gerencie sua lista de contatos.",
       "customFieldsBtn": "Campos personalizados",
       "selectAllOnPage": "Selecionar todos os contatos desta página",
@@ -1442,7 +1442,9 @@
       },
       "loadFailed": "Falha ao carregar as automações",
       "flows": "Fluxos",
-      "undo": "Desfazer"
+      "undo": "Desfazer",
+      "halfBuilt": "Continuar a que ficou pela metade",
+      "unsaved": "Rascunho não salvo"
     },
     "edit": {
       "loading": "Carregando...",
@@ -2912,7 +2914,7 @@
     },
     "sources": {
       "title": "Fontes",
-      "description": "De onde vem cada pessoa, nos últimos 90 dias. O link de cada canal vai onde diz seu nome.",
+      "description": "De onde vem cada pessoa que escreveu, nos últimos 90 dias. O link de cada canal vai onde diz seu nome.",
       "tools": "Conectar outra ferramenta",
       "toolsHint": "Formulários, HubSpot, Make e outras ferramentas enviam cada pessoa com seu canal e sua campanha.",
       "copy": "Copiar o link de {medium}",
@@ -3946,7 +3948,7 @@
     "pause": "Pausar o movimento",
     "play": "Retomar o movimento",
     "talking": "Conver\u00adsando",
-    "leak": "{lost} de {total} ainda não passam de «{step}». Aí está sua maior oportunidade.",
+    "leak": "De {total} que seguem no caminho, {lost} ainda não passam de «{step}». Aí está sua maior oportunidade.",
     "moves": "{answered} respostas · {followUp} acompanhamentos · {call} chamadas",
     "quiet": "Ninguém escreveu neste período.",
     "events": {
@@ -4090,7 +4092,12 @@
     "play": "{count, plural, =0 {Não há negócios em jogo.} =1 {Um negócio em jogo, por {value}.} other {# negócios em jogo, por {value}.}}",
     "portfolio": "{count, plural, =0 {Você ainda não tem clientes.} =1 {Você tem um cliente.} other {Você tem # clientes.}}",
     "takeMe": "Leve-me",
-    "stayed": "Está pronto. Não tirei você de onde estava."
+    "stayed": "Está pronto. Não tirei você de onde estava.",
+    "visitsOn": "As visitas automáticas estão ativas.",
+    "visitsOff": "As visitas automáticas estão desligadas.",
+    "sold": "{count, plural, =0 {Ainda não há vendas este mês.} =1 {Este mês, uma venda de {value}.} other {Este mês, # vendas por {value}.}}",
+    "seeReport": "Ver o relatório",
+    "callsNow": "A chamada sai assim que você confirma; não fica para outro dia. Preparo agora?"
   },
   "CommandMenu": {
     "title": "Buscar ou ir para",

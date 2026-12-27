@@ -26,7 +26,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
 import { useVoiceConfig } from '@/hooks/use-voice-config';
-import { useInAddress } from '@/hooks/use-in-address';
+import { useInAddress, useSearchText } from '@/hooks/use-in-address';
 import { address } from '@/lib/address';
 import { matches as says } from '@/lib/command/match';
 import { createClient } from '@/lib/supabase/client';
@@ -74,7 +74,7 @@ function Calls() {
   const [asked, setAsked] = useInAddress('show');
   const filter: Filter = FILTERS.find((f) => f === asked) ?? 'all';
   const setFilter = (next: Filter) => setAsked(next === 'all' ? null : next);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useSearchText();
   const [launching, setLaunching] = useState(false);
 
   const load = useCallback(async () => {

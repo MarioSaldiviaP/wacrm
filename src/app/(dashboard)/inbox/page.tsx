@@ -26,6 +26,14 @@ import {
   prependOlderMessages,
 } from "@/lib/inbox/optimistic-messages";
 
+/** That chat, or none, with what the list was being searched for. */
+function inboxWith(id: string | null) {
+  const query = new URLSearchParams(window.location.search);
+  if (id) query.set("c", id);
+  else query.delete("c");
+  return query.size ? `/inbox?${query}` : "/inbox";
+}
+
 // Remembers the agent's show/hide choice for the desktop contact panel
 // across reloads and sessions (device-scoped, like the theme prefs).
 const CONTACT_PANEL_STORAGE_KEY = "wacrm:inbox:contact-panel-open";
@@ -531,7 +539,7 @@ function InboxPageInner() {
       // Reflect the selection in the URL so a refresh lands the user
       // back in the same thread, and so copy-paste links work. Use
       // From one chat to another there is a step back; the first one takes the list's place.
-      router[activeConversation ? "push" : "replace"](`/inbox?c=${conv.id}`, { scroll: false });
+      router[activeConversation ? "push" : "replace"](inboxWith(conv.id), { scroll: false });
     },
     [activeConversation?.id, router]
   );
@@ -577,7 +585,7 @@ function InboxPageInner() {
     // Clearing the ref lets the deep-link auto-selector fire again if
     // the user later visits /inbox?c=<same-id> — desirable UX.
     autoSelectedForDeepLinkRef.current = null;
-    router.replace("/inbox", { scroll: false });
+    router.replace(inboxWith(null), { scroll: false });
   }, [router]);
 
 

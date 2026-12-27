@@ -24,6 +24,7 @@ import {
 
 import { createClient } from "@/lib/supabase/client"
 import { useCan } from "@/hooks/use-can"
+import { readDraft } from "@/hooks/use-draft"
 import { useTranslations } from "next-intl"
 import type { Automation, AutomationStep } from "@/types"
 import { SequenceRail } from "@/components/automations/sequence-rail"
@@ -183,6 +184,9 @@ export default function AutomationsPage() {
     return phase ? !covered.has(phase) : automations.length < 3
   })
 
+  // Half built and never saved: it is nowhere else.
+  const halfBuilt = (JSON.parse(readDraft("draft:automation:new") || "null") as { href?: string } | null)?.href
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -211,6 +215,12 @@ export default function AutomationsPage() {
 
       {/* What runs comes first; what could, after it. */}
       <div className="flex flex-col gap-3">
+      {halfBuilt && (
+        <Link href={halfBuilt} className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
+          <Pencil className="size-4" />
+          {t("halfBuilt")}
+        </Link>
+      )}
       {automations.length === 0 ? (
         <EmptyState icon={Zap} title={t("emptyTitle")} hint={t("emptyDesc")} />
       ) : (
@@ -324,6 +334,7 @@ function AutomationCard({
             <p className="mt-0.5 truncate text-xs text-muted-foreground">{automation.description}</p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {readDraft(`draft:automation:${automation.id}`) && <span className="font-medium text-foreground">{t("unsaved")}</span>}
             <span>{triggerLabel}</span>
             <span aria-hidden>·</span>
             {ruleCount > 0 && (

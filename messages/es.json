@@ -636,7 +636,7 @@
   "Contacts": {
     "page": {
       "title": "Contactos",
-      "subtitle": "{count} contactos",
+      "subtitle": "{count, plural, =1 {# contacto} other {# contactos}}",
       "subtitleZero": "Administra tu lista de contactos.",
       "customFieldsBtn": "Campos personalizados",
       "selectAllOnPage": "Seleccionar todos los contactos de esta página",
@@ -1442,7 +1442,9 @@
       },
       "loadFailed": "No se pudieron cargar las automatizaciones",
       "flows": "Flujos",
-      "undo": "Deshacer"
+      "undo": "Deshacer",
+      "halfBuilt": "Seguir con la que dejaste a medias",
+      "unsaved": "Borrador sin guardar"
     },
     "edit": {
       "loading": "Cargando...",
@@ -2912,7 +2914,7 @@
     },
     "sources": {
       "title": "Fuentes",
-      "description": "De dónde llega cada persona, en los últimos 90 días. El enlace de cada medio va donde dice su nombre.",
+      "description": "De dónde llega cada persona que escribió, en los últimos 90 días. El enlace de cada medio va donde dice su nombre.",
       "tools": "Conectar otra herramienta",
       "toolsHint": "Formularios, HubSpot, Make y otras herramientas mandan a cada persona con su medio y su campaña.",
       "copy": "Copiar el enlace de {medium}",
@@ -3946,7 +3948,7 @@
     "pause": "Pausar el movimiento",
     "play": "Reanudar el movimiento",
     "talking": "Conver\u00adsando",
-    "leak": "{lost} de {total} todavía no pasan de «{step}». Ahí está tu mayor oportunidad.",
+    "leak": "De {total} que siguen en camino, {lost} todavía no pasan de «{step}». Ahí está tu mayor oportunidad.",
     "moves": "{answered} respuestas · {followUp} seguimientos · {call} llamadas",
     "quiet": "Nadie ha escrito en este período.",
     "events": {
@@ -4090,7 +4092,12 @@
     "play": "{count, plural, =0 {No hay negocios en juego.} =1 {Un negocio en juego, por {value}.} other {# negocios en juego, por {value}.}}",
     "portfolio": "{count, plural, =0 {Todavía no tienes clientes.} =1 {Tienes un cliente.} other {Tienes # clientes.}}",
     "takeMe": "Llévame",
-    "stayed": "Está listo. No te moví de donde estabas."
+    "stayed": "Está listo. No te moví de donde estabas.",
+    "visitsOn": "Las visitas automáticas están activas.",
+    "visitsOff": "Las visitas automáticas están apagadas.",
+    "sold": "{count, plural, =0 {Este mes todavía no hay ventas.} =1 {Este mes, una venta por {value}.} other {Este mes, # ventas por {value}.}}",
+    "seeReport": "Ver el reporte",
+    "callsNow": "La llamada sale al momento de confirmarla; no queda para otro día. ¿La preparo ahora?"
   },
   "CommandMenu": {
     "title": "Buscar o ir a",

@@ -161,6 +161,12 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
     top.current?.querySelector('h2')?.focus({ preventScroll: true })
   }, [id])
 
+  // What to do next is never left under the bar.
+  const shown = told?.id
+  useEffect(() => {
+    if (shown && shown === id) document.querySelector('[data-next-step]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [shown, id])
+
   useEffect(() => {
     if (!id) return
     const onKey = (e: KeyboardEvent) => {
@@ -218,7 +224,7 @@ export function useThread(who: Who | null, { now, onClose, onStep, onEdit, editi
             )}
             {!lost && why && <p className="text-(--ink-2)">{`${tCard('holdsBack')} ${why}`}</p>}
             {k.href && (
-              <Link href={k.href} className={cn(buttonVariants(), 'mt-1')}>
+              <Link href={k.href} data-next-step className={cn(buttonVariants(), 'mt-1 scroll-mb-2')}>
                 <MessageSquare />
                 {k.move === 'waiting' ? tThread('reply') : t('openChat')}
               </Link>

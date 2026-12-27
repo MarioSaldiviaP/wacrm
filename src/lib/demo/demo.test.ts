@@ -32,6 +32,7 @@ describe.each(INDUSTRIES.map((i) => [i.id, i.erp] as const))('%s', (id, erp) => 
     // Without what they buy in a month, Clientes would count the sale as if it came every month.
     expect(rows.deals.filter((d) => d.status === 'won').every((d) => of('customer_care', d.contact_id).length)).toBe(true)
     expect(rows.conversations.filter((c) => c.ai_handoff_summary), 'one thing only a person can decide').toHaveLength(1)
+    expect(rows.conversations.filter((c) => c.assigned_agent_id), 'the assistant has every other chat').toHaveLength(1)
     expect(rows.notifications.some((n) => n.type === 'ai_agent_hot_lead')).toBe(true)
     // What the system wrote on its own, and which of it came from its automation.
     expect(rows.messages.filter((m) => m.sender_type === 'bot' && !m.ai_generated).length).toBeGreaterThan(5)

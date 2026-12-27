@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { named, orderOf, pickOption, placeOf } from './pick'
+import { laterIn, named, orderOf, pickOption, placeOf } from './pick'
 
 const LABELS = ['Clientes que esperan', 'Buscar un cliente', 'Secuencias', 'Sí, apágala', 'No']
 
@@ -42,10 +42,15 @@ it('finds whoever is named inside an order, even misspelled', () => {
   const people = [{ name: 'Carolina Mella' }, { name: 'Omar Quezada' }, { name: 'Germán Salinas' }]
   for (const [text, who] of [['carolna', 0], ['mandale la cotizacion a omar', 1], ['q hay con german', 2]] as const) expect(named(text, people), text).toEqual([people[who]])
   for (const text of ['exporta el inventario', 'amar', 'hola']) expect(named(text, people), text).toEqual([])
-  expect(orderOf('abre el chat de german')).toEqual({ call: false, open: true, what: 'german' })
+  expect(orderOf('abre el chat de german')).toEqual({ call: false, open: true, chat: true, what: 'german' })
+  expect(orderOf('chat german')).toEqual({ call: false, open: true, chat: true, what: 'german' })
+  expect(orderOf('ficha victor')).toEqual({ call: false, open: true, what: 'victor' })
+  expect(placeOf('¿Qué espera Rodrigo?')).toBeNull()
+  expect(laterIn('nicole mañana')).toBe('manana')
+  expect(laterIn('Nicole Vergara')).toBeNull()
   expect(orderOf('ficha de Ximena')).toEqual({ call: false, open: true, what: 'Ximena' })
 })
 
 it('knows the questions it can answer', () => {
-  for (const [text, place] of [['¿Quién espera respuesta?', 'waiting'], ['¿Cómo va el pipeline?', 'play'], ['¿Cuánto tengo en juego?', 'play'], ['¿Cuántos clientes tengo?', 'portfolio'], ['¿Están activas las visitas?', '/automations'], ['q hay pa hoy', '/service?kind=late']]) expect(placeOf(text), text).toBe(place)
+  for (const [text, place] of [['¿Quién espera respuesta?', 'waiting'], ['¿Cómo va el pipeline?', 'play'], ['¿Cuánto tengo en juego?', 'play'], ['¿Cuánto vendí?', 'sold'], ['cuanto vendi hoy', 'sold'], ['pedidso', '/service?kind=order'], ['¿Cuánto tengo por recuperar?', '/customers?view=lapsed'], ['¿Cuántos clientes tengo?', 'portfolio'], ['¿Están activas las visitas?', 'visits'], ['clientes activos', 'portfolio'], ['q hay pa hoy', '/service?kind=late']]) expect(placeOf(text), text).toBe(place)
 })

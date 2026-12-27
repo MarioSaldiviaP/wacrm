@@ -1008,9 +1008,9 @@ export function MessageThread({
           </div>
           <div className="min-w-0">
             {/* Their file, with what comes next: on a phone there is no panel beside to say it. */}
-            <h2 title={displayName} className="truncate text-sm font-semibold text-foreground">
+            <h2 title={displayName} className="text-sm font-semibold text-foreground">
               {contact ? (
-                <Link href={`/contacts?id=${contact.id}`} className="rounded pointer-coarse:py-3.5 underline decoration-(--ink-3) decoration-dotted underline-offset-4 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                <Link href={`/contacts?id=${contact.id}`} className="block truncate rounded pointer-coarse:-my-3 pointer-coarse:py-3 underline decoration-(--ink-3) decoration-dotted underline-offset-4 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                   {displayName}
                 </Link>
               ) : displayName}
@@ -1075,7 +1075,7 @@ export function MessageThread({
               aria-label={t("refreshConversation")}
               title={t("refresh")}
               className={cn(
-                "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60",
+                "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60 pointer-coarse:size-11",
               )}
             >
               <RefreshCw
@@ -1087,7 +1087,7 @@ export function MessageThread({
           {/* Status dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger className={cn(
-                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
+                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted pointer-coarse:h-11",
                   currentStatus?.color ?? "text-muted-foreground"
                 )}>
                 {currentStatus ? t(`status${currentStatus.label}`) : t("status")}
@@ -1113,7 +1113,7 @@ export function MessageThread({
           <DropdownMenu>
             <DropdownMenuTrigger
               className={cn(
-                "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
+                "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted pointer-coarse:h-11",
                 assignedAgentId ? "text-primary" : "text-muted-foreground"
               )}
             >

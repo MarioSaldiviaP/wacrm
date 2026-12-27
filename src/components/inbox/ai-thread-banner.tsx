@@ -53,7 +53,7 @@ export function AiThreadBanner({
 }: AiThreadBannerProps) {
   const t = useTranslations("Inbox.aiBanner");
   const format = useFormatter();
-  const { accountId } = useAuth();
+  const { accountId, account } = useAuth();
   const [autoReplyOn, setAutoReplyOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   // Optimistic local mirror of the pause flag so the banner flips
@@ -127,7 +127,8 @@ export function AiThreadBanner({
   );
 
   // Account has no auto-reply → nothing to show. (Still loading → nothing.)
-  if (!autoReplyOn) return null;
+  // A demo shows it on; it can't hold the credentials.
+  if (!autoReplyOn && !account?.demo_world) return null;
 
   // Paused here (a human took over, or the model handed off).
   if (paused) {
@@ -234,7 +235,7 @@ function BannerButton({
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="inline-flex flex-shrink-0 items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+      className="inline-flex flex-shrink-0 items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60 pointer-coarse:min-h-11"
     >
       {busy ? (
         <Loader2 className="h-3 w-3 animate-spin" />

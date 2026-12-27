@@ -162,6 +162,7 @@ function ItemCard({ file, item, visit, now, onOpen, onMove }: { file: ClientFile
   const t = useTranslations('Care')
   const tVisits = useTranslations('Visits')
   const Icon = KIND_ICON[item.kind]
+  const seller = item.seller ?? file.customer_care?.seller
   return (
     <li
       style={{ viewTransitionName: `care-${item.id}` }}
@@ -173,8 +174,8 @@ function ItemCard({ file, item, visit, now, onOpen, onMove }: { file: ClientFile
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-foreground">{item.title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{[file.name ?? file.phone, file.company, item.seller ?? file.customer_care?.seller].filter(Boolean).join(' · ')}</span>
-          <DueLine item={item} now={now} />
+          <span className="block truncate text-xs text-muted-foreground">{[file.name ?? file.phone, file.company].filter(Boolean).join(' · ')}</span>
+          <span className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground *:empty:hidden"><DueLine item={item} now={now} />{seller && <span>{seller}</span>}</span>
         </span>
       </button>
       {onMove && item.status !== 'done' && (

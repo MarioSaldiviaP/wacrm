@@ -786,7 +786,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
       if (!kept || kept.from !== shapeOf(initial)) return
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setState(kept.state)
-      toast(t("restored"), { action: { label: t("startOver"), onClick: () => setState(initial) }, duration: UNDO_MS })
+      toast(t("restored"), { action: { label: t("startOver"), onClick: () => setState(initial) }, duration: UNDO_MS, position: "top-center" })
     } catch {
       // Nothing that can be read: it starts as it was saved.
     }
@@ -795,7 +795,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
     if (!restored.current) return
     try {
       if (JSON.stringify(state) === start.current) sessionStorage.removeItem(draftKey)
-      else sessionStorage.setItem(draftKey, JSON.stringify({ from: shapeOf(initial), state }))
+      else sessionStorage.setItem(draftKey, JSON.stringify({ from: shapeOf(initial), state, href: window.location.pathname + window.location.search }))
     } catch {
       // Without storage it lives as long as the screen.
     }

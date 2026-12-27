@@ -15,7 +15,7 @@ import { useVoiceConfig } from '@/hooks/use-voice-config'
 import { isCustomerDeal, loadFiles, loadStages } from '@/lib/clients/file'
 import { isScreen, loadBriefing, SCREENS, stopsOf, type BriefingFacts, type StopKey } from '@/lib/control/briefing'
 import { canDictate, dictate } from '@/lib/control/dictate'
-import { named, orderOf, pickOption, placeOf } from '@/lib/control/pick'
+import { asks as isQuestion, laterIn, named, orderOf, pickOption, placeOf } from '@/lib/control/pick'
 import { hush, speak } from '@/lib/control/speech'
 import { formatCurrency } from '@/lib/currency'
 import { browserTimeZone, loadOverview } from '@/lib/dashboard/overview'
@@ -594,10 +594,32 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     return [...new Map([...(byName.data ?? []), ...(byCompany.data ?? [])].map((c) => [c.id as string, c])).values()].slice(0, 6)
   }
 
+  /** ponytail: the latest 1000; ask the database for the nearest when a list outgrows that. */
+  async function everybody() {
+    const { data } = await createClient().from('contacts').select('id, name, company, phone').order('updated_at', { ascending: false }).limit(1000)
+    return (data ?? []) as { id: string; name: string | null; company: string | null; phone: string }[]
+  }
+
+  /** Whether visits are looked after, said and not only shown. */
+  async function visits(): Promise<Step> {
+    const { on } = (await call('/api/visits/settings', 'GET')) as { on: boolean }
+    return { text: t(on ? 'visitsOn' : 'visitsOff'), options: [go(pageName('automations'), '/automations'), back()] }
+  }
+
   /** How much is being sold, as the pipeline says it. */
   async function inPlay(): Promise<Step> {
     const { deals } = await loadBriefing(createClient(), browserTimeZone())
     return { text: t('play', { count: deals.count, value: formatCurrency(deals.value, defaultCurrency) }), options: [go(pageName('pipelines'), '/pipelines'), back()] }
+  }
+
+  /** What was sold this month, as the report counts it. */
+  async function sold(): Promise<Step> {
+    const now = new Date()
+    const { data, error } = await createClient().from('deals').select('value').eq('status', 'won')
+      .gte('updated_at', new Date(now.getFullYear(), now.getMonth(), 1).toISOString()).limit(1000)
+    if (error) throw error
+    const value = (data as { value: number | null }[]).reduce((sum, d) => sum + Number(d.value || 0), 0)
+    return { text: t('sold', { count: data.length, value: formatCurrency(value, defaultCurrency) }), options: [go(t('seeReport'), '/pipelines?view=report'), back()] }
   }
 
   async function portfolio(): Promise<Step> {
@@ -650,19 +672,42 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     const from = window.location.pathname
     const here = () => window.location.pathname === from && !strayed.current
     const take = (label: string, href: string) => (here() ? go(label, href).run() : { text: t('stayed'), options: [go(label, href), back()] })
-    const { call, open: opens, what } = orderOf(text)
+    const { call, open: opens, chat, what } = orderOf(text)
     const since = closes.current
     const first = await home()
     // Closed meanwhile: nothing of it is done.
     if (closes.current !== since) return null
+    const meet = async (who: { id: string; name: string | null }) => {
+      const step = await client({ contactId: who.id })
+      const way = (label: string) => step.options.find((o) => o.label === label)
+      if (opens && closes.current === since && here()) {
+        const talk = chat && way(t('openChat'))
+        if (talk) await talk.run()
+        else lead(`/contacts?id=${who.id}`)
+      }
+      if (!call || closes.current !== since) return step
+      // A call goes out at once: one for another moment is never made now instead.
+      const later = laterIn(what)
+      if (later && !laterIn(who.name ?? '')) return { ...step, text: t('callsNow'), asks: true }
+      // The card of the call asks before it calls.
+      return (await way(t('callThem'))?.run()) || step
+    }
     if (!call) {
       const page = pickOption(what, PAGES.map((p) => pageName(p)))
       if (page !== null && !/^\d/.test(what)) return take(pageName(PAGES[page]), `/${PAGES[page]}`)
       const can = pickOption(what, first.options.map((o) => o.label))
       if (can !== null && !/^\d/.test(what)) return first.options[can].run()
+      // Somebody named goes before any word of a page: it is about them.
+      const spoken = /\s/.test(what.trim()) ? named(what, await everybody(), true) : []
+      if (spoken.length === 1) {
+        if (closes.current !== since) return null
+        const whole = (await people(what)).length > 0
+        const step = await meet(spoken[0])
+        return opens || whole || isQuestion(what) ? step : { ...step, text: t('beyond', { name: spoken[0].name || spoken[0].phone }), missed: true }
+      }
       const place = placeOf(what)
       if (place) {
-        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio }
+        const told: Record<string, () => Promise<Step>> = { stopped: stoppedOnes, waiting: waitingClients, play: inPlay, portfolio, sequences, visits, sold }
         return told[place]?.() ?? take(t('takeMe'), place)
       }
     }
@@ -670,9 +715,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     // Not as it was said: whoever is named in it, even misspelled.
     let beyond = false
     if (found.length === 0) {
-      // ponytail: the latest 1000; ask the database for the nearest when a list outgrows that.
-      const { data } = await createClient().from('contacts').select('id, name, company, phone').order('updated_at', { ascending: false }).limit(1000)
-      found = named(what, data ?? []).slice(0, 6)
+      found = named(what, await everybody()).slice(0, 6)
       beyond = !call && !opens && what.trim().includes(' ')
     }
     if (closes.current !== since) return null
@@ -681,19 +724,13 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
       const step = await client({ contactId: found[0].id })
       return { ...step, text: t('beyond', { name: found[0].name || found[0].phone }), missed: true }
     }
-    const meet = async (contactId: string) => {
-      const step = await client({ contactId })
-      if (opens && closes.current === since && here()) lead(`/contacts?id=${contactId}`)
-      // The card of the call asks before it calls.
-      return (call && closes.current === since && step.options.find((o) => o.label === t('callThem'))?.run()) || step
-    }
-    if (found.length === 1) return meet(found[0].id)
+    if (found.length === 1) return meet(found[0])
     return {
       text: t('pickClient'),
       options: [
         ...found.map((c) => ({
           label: [c.name || c.phone, c.company].filter(Boolean).join(' · '),
-          run: () => meet(c.id),
+          run: () => meet(c),
         })),
         back(),
       ],
@@ -764,14 +801,18 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
     // The answer before it stays long enough to be read.
     const turnOf = setTimeout(() => {
       const { text, from } = queue[0]
-      setQueue((all) => all.slice(1))
+      const done = () => setQueue((all) => all.slice(1))
       // Whoever went somewhere else meanwhile is not taken out of there.
       if (pathname !== from && pathname !== led.current) {
         say(false, t('elsewhere', { text }))
         setAsked('')
-        setOptions([{ label: t('goOn'), run: () => resume.current(text) }, { label: t('leaveIt'), run: () => greeting.current() }])
+        // It stays pending until they say, however many times the page is left.
+        setOptions([{ label: t('goOn'), run: () => (done(), resume.current(text)) }, { label: t('leaveIt'), run: () => (done(), greeting.current()) }])
         setEnd('asks')
-      } else next.current(text)
+      } else {
+        done()
+        next.current(text)
+      }
     }, !queue[0].from ? 0 : Math.min(6000, 1600 + 30 * (lines.at(-1)?.text.length ?? 0)))
     return () => clearTimeout(turnOf)
   }, [busy, asks, queue, lines, pathname, say, t])
@@ -938,7 +979,8 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
                   ))}
                 </ol>
               )}
-              {queue.map(({ text }, i) => <p key={i} className="rise shrink-0 text-sm text-(--ink-3)">{t('queued', { text })}</p>)}
+              {/* The one being asked about is already on screen. */}
+              {queue.slice(options[0]?.label === t('goOn') ? 1 : 0).map(({ text }, i) => <p key={i} className="rise shrink-0 text-sm text-(--ink-3)">{t('queued', { text })}</p>)}
             </div>
           </div>
         )}
@@ -956,7 +998,7 @@ export function ControlChat({ open, onOpen, onClose }: { open: boolean; onOpen: 
               onOpen()
             }}
             onClick={onOpen}
-            placeholder={t(dictating ? 'dictating' : 'ask')}
+            placeholder={!open && queue.length > 0 ? t('elsewhere', { text: queue[0].text }) : t(dictating ? 'dictating' : 'ask')}
             aria-label={t('ask')}
             maxLength={200}
             className={cn('h-full min-w-0 flex-1 bg-transparent px-1 text-base text-ellipsis outline-none placeholder:text-(--ink-3)', dictating && 'text-(--ink-2) italic')}

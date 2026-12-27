@@ -636,7 +636,7 @@
   "Contacts": {
     "page": {
       "title": "Contacts",
-      "subtitle": "{count} contacts",
+      "subtitle": "{count, plural, =1 {# contact} other {# contacts}}",
       "subtitleZero": "Manage your contact list.",
       "customFieldsBtn": "Custom fields",
       "selectAllOnPage": "Select all contacts on this page",
@@ -1442,7 +1442,9 @@
       },
       "loadFailed": "Failed to load automations",
       "flows": "Flows",
-      "undo": "Undo"
+      "undo": "Undo",
+      "halfBuilt": "Go on with the one you left half built",
+      "unsaved": "Unsaved draft"
     },
     "edit": {
       "loading": "Loading...",
@@ -2912,7 +2914,7 @@
     },
     "sources": {
       "title": "Sources",
-      "description": "Where each person comes from, over the last 90 days. The link of each medium goes where its name says.",
+      "description": "Where each person who wrote comes from, over the last 90 days. The link of each medium goes where its name says.",
       "tools": "Connect another tool",
       "toolsHint": "Forms, HubSpot, Make and other tools send each person with their medium and campaign.",
       "copy": "Copy the {medium} link",
@@ -3946,7 +3948,7 @@
     "pause": "Pause the motion",
     "play": "Resume the motion",
     "talking": "Talking",
-    "leak": "{lost} of {total} are not past “{step}” yet. That is your biggest opportunity.",
+    "leak": "Of {total} still on their way, {lost} have not gone past “{step}”. That is your biggest opportunity.",
     "moves": "{answered} replies · {followUp} follow-ups · {call} calls",
     "quiet": "Nobody has written in this period.",
     "events": {
@@ -4090,7 +4092,12 @@
     "play": "{count, plural, =0 {No deals in play.} =1 {One deal in play, worth {value}.} other {# deals in play, worth {value}.}}",
     "portfolio": "{count, plural, =0 {You have no customers yet.} =1 {You have one customer.} other {You have # customers.}}",
     "takeMe": "Take me there",
-    "stayed": "It is ready. I left you where you were."
+    "stayed": "It is ready. I left you where you were.",
+    "visitsOn": "Automatic visits are on.",
+    "visitsOff": "Automatic visits are off.",
+    "sold": "{count, plural, =0 {No sales yet this month.} =1 {One sale this month, worth {value}.} other {# sales this month, worth {value}.}}",
+    "seeReport": "See the report",
+    "callsNow": "A call goes out as soon as you confirm it; it can’t be left for another day. Shall I prepare it now?"
   },
   "CommandMenu": {
     "title": "Search or go to",

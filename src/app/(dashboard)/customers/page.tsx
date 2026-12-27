@@ -20,7 +20,7 @@ import { clientState, customerValue, loadCustomers, type ClientFile } from '@/li
 import { formatCurrency, formatCurrencyShort } from '@/lib/currency'
 import { morph } from '@/lib/morph'
 import { matches } from '@/lib/command/match'
-import { useInAddress } from '@/hooks/use-in-address'
+import { useInAddress, useSearchText } from '@/hooks/use-in-address'
 import { createClient } from '@/lib/supabase/client'
 import { Title } from '@/components/layout/title'
 
@@ -45,7 +45,7 @@ function Customers() {
   const [failed, setFailed] = useState(false)
   const [asked, setView] = useInAddress('view')
   const view: View = VIEWS.find((v) => v === asked) ?? 'all'
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useSearchText()
   const [seller, setSeller] = useInAddress('seller')
   const [reason, setReason] = useInAddress('why')
 

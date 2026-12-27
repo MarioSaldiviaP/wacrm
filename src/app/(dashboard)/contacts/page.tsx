@@ -63,6 +63,7 @@ import { PhoneCountrySelect } from '@/components/contacts/phone-country-select';
 import { phoneCountryLikePattern } from '@/lib/contacts/phone-country';
 import { CallLauncher } from '@/components/contacts/call-launcher';
 import { useCan } from '@/hooks/use-can';
+import { useChosen, useInAddress, useSearchText } from '@/hooks/use-in-address';
 import { useOpened } from '@/hooks/use-opened';
 import { useVoiceConfig } from '@/hooks/use-voice-config';
 import { GatedButton } from '@/components/ui/gated-button';
@@ -106,17 +107,12 @@ function Contacts() {
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [origins, setOrigins] = useState<Map<string, Origin>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState(params.get('q') ?? '');
-  useEffect(() => {
-    // Written once they stop typing.
-    const settle = setTimeout(() => address({ q: search.trim() || null }), 300);
-    return () => clearTimeout(settle);
-  }, [search]);
+  const [search, setSearch] = useSearchText();
   const [page, setPage] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
-  const [countryCode, setCountryCode] = useState<string | null>(null);
+  const [selectedTagIds, setSelectedTagIds] = useChosen('tags');
+  const [countryCode, setCountryCode] = useInAddress('country');
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -156,7 +152,7 @@ function Contacts() {
         return pruned.length === prev.length ? prev : pruned;
       });
     }
-  }, [supabase]);
+  }, [supabase, setSelectedTagIds]);
 
   const fetchContacts = useCallback(async () => {
     const seq = ++fetchSeq.current;

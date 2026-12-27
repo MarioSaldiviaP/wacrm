@@ -19,29 +19,32 @@ export function pickOption(typed: string, labels: string[]): number | null {
 const CALL = /^(?:ll[aá]ma(?:r|le|l[oa])?|call|phone|liga(?:r)?|ligue)\s+(?:(?:a|al|la|las|el|los|para|o|os|as|to|the)\s+)*/i
 const SHOW = /^(?:abre|abrir|abra|muestra(?:me)?|mu[eé]stra(?:me)?|mostrar|mostre|ver|ve|ir|vamos|busca(?:r)?|busque|encuentra|open|show(?: me)?|go|find|look for)\s+(?:(?:a|al|la|las|el|los|to|the|o|os|as|para)\s+)*/i
 
-const OF = /^(?:(?:el|la|los|las|the|o|a)\s+)?(?:chat|conversaci[oó]n|whatsapp|ficha|datos|perfil|file|conversa)\s+(?:de|del|con|com|do|da|of|with)\s+/i
+const OF = /^(?:(?:el|la|los|las|the|o|a)\s+)?(?:chat|conversaci[oó]n|whatsapp|ficha|datos|perfil|file|conversa)\s+(?:(?:de|del|con|com|do|da|of|with)\s+)?/i
+const CHAT = /^(?:(?:el|la|los|las|the|o|a)\s+)?(?:chat|conversa|whatsapp)/i
 const OPEN = /^(?:abre|abrir|abra|open)\s/i
 
 /** An order in plain words: whether it asks to call or to open somebody, and what is left once the verb is gone. */
-export function orderOf(text: string): { call: boolean; open: boolean; what: string } {
+export function orderOf(text: string): { call: boolean; open: boolean; /** It is their conversation that is asked for. */ chat?: true; what: string } {
   const said = text.trim().replace(/[.!?¿¡]+$/, '')
   const call = said.replace(CALL, '')
   if (call !== said && call) return { call: true, open: false, what: call }
   const what = said.replace(SHOW, '') || said
   // «El chat de Ana», «la ficha de Ana»: it is Ana they want in front.
   const of = what.replace(OF, '')
-  return { call: false, open: OPEN.test(said) || of !== what, what: of || what }
+  return { call: false, open: OPEN.test(said) || of !== what, ...(of !== what && CHAT.test(what) && { chat: true as const }), what: of || what }
 }
 
 /** The words the pages use for what is in them, and where it is. Without a slash, it is for the bar to tell. */
 const PLACES: [RegExp, string][] = [
-  [/\b(espera\w*|sin respon|waiting)/, 'waiting'],
-  [/\b(en juego|como va el pipeline|how is the pipeline|cuanto (hay|tengo|vendi))/, 'play'],
-  [/\b(cuant[oa]s (clientes|personas)|how many (clients|customers))/, 'portfolio'],
-  // Whether something is on is said where it is turned on.
-  [/\b(activ[oa]s?|activad|prendid|encendid|apagad)/, '/automations'],
+  // From the most precise to the least: the first that fits is the one.
+  [/\b(por recuperar|recuperar|win back)/, '/customers?view=lapsed'],
+  [/\bvisitas?\b.*\b(activ|prendid|encendid|apagad)|\b(activ|prendid|encendid|apagad).*\bvisitas?\b/, 'visits'],
+  [/\b(automatizacion|secuencia)\w*\b.*\b(activ|prendid|encendid|apagad)|\b(activ|prendid|encendid|apagad).*\b(automatizacion|secuencia)/, 'sequences'],
+  [/\b(quien(es)? (me )?(esta(n)? )?espera\w*|esperan? respuesta|sin respon\w+|quem espera|who is waiting)/, 'waiting'],
+  [/\b(en juego|em jogo|in play|como va el pipeline|how is the pipeline)/, 'play'],
+  [/\b(vendi|vendimos|vendido|ventas|vendas|sold|sales)\b/, 'sold'],
+  [/\b(clientes|clients|customers)\b/, 'portfolio'],
   [/\b(detenid|parad[oa]s?\b|stopped|stuck)/, 'stopped'],
-  [/\b(por recuperar|recuperar|win back)/, '/customers'],
   [/\b(fuera del camino|fora do caminho|no compraron|off the path)/, '/pipelines?stage=out'],
   [/\b(pedidos?|orders?)\b/, '/service?kind=order'],
   [/\b(visitas?|visits?)\b/, '/service?kind=visit'],
@@ -50,9 +53,16 @@ const PLACES: [RegExp, string][] = [
   [/\b(hoy|hoje|today|pendientes?)\b/, '/service?kind=late'],
   [/\b(reporte|informe|relatorio|report)\b/, '/pipelines?view=report'],
 ]
+/** The ones typed on their own in a hurry, with a letter wrong or two swapped. */
+const WORDS = ['pedidos', 'visitas', 'reclamos', 'entregas', 'despachos', 'reporte', 'detenidos', 'pendientes', 'ventas']
+/** When something is asked for another moment, the words that say so. */
+export const laterIn = (text: string) =>
+  /\b(manana|pasado manana|mas tarde|(el |the )?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)|proxima semana|a las \d+|tomorrow|later|next week|amanha|mais tarde)\b/.exec(plain(text))?.[0] ?? null
 /** Where what was asked for is, when it is one of those. A sentence that asks for more than that is not. */
 export function placeOf(what: string): string | null {
-  const said = plain(what)
+  const typed = plain(what)
+  const sorted = (w: string) => [...w].sort().join('')
+  const said = WORDS.find((w) => typed.length > 5 && (apart(typed, w) === 1 || sorted(typed) === sorted(w))) ?? typed
   return said.split(' ').length > 5 ? null : (PLACES.find(([words]) => words.test(said))?.[1] ?? null)
 }
 
@@ -68,7 +78,7 @@ function apart(a: string, b: string): number {
 }
 
 /** Whoever an order names, in any of its words and with a letter or two wrong. The nearest ones only. */
-export function named<T extends { name: string | null }>(text: string, people: T[]): T[] {
+export function named<T extends { name: string | null }>(text: string, people: T[], exact = false): T[] {
   const words = plain(text).split(' ').filter((w) => w.length >= 4)
   let best = Infinity
   let near: T[] = []
@@ -78,7 +88,7 @@ export function named<T extends { name: string | null }>(text: string, people: T
       for (const w of words) {
         const far = apart(w, part)
         // Short names need to be right: one letter there is already somebody else.
-        if (far > (part.length < 5 ? 0 : part.length < 8 ? 1 : 2) || far > best) continue
+        if (far > (exact || part.length < 5 ? 0 : part.length < 8 ? 1 : 2) || far > best) continue
         if (far < best) near = []
         best = far
         if (!near.includes(p)) near.push(p)
@@ -87,3 +97,6 @@ export function named<T extends { name: string | null }>(text: string, people: T
   }
   return near
 }
+
+/** Whether it is asked rather than ordered. */
+export const asks = (text: string) => /\?\s*$/.test(text) || /^(en )?(que|como|quien|cuant[oa]s?|cuando|donde|cual|q|what|how|who|when|where|quem|quanto|quando|onde)\b/.test(plain(text))
